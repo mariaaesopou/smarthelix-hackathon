@@ -26,7 +26,7 @@ _ACCENTED = "άέήίόύώϊϋΐΰς"
 _PLAIN = "αεηιουωιυιυσ"
 
 # Split on runs of anything that is not a Unicode letter or digit.
-_SPLIT = r"[^\p{L}\p{N}]+"
+SPLIT_PATTERN = r"[^\p{L}\p{N}]+"
 
 DEFAULT_TEXT_COLUMNS = ("description", "services", "skills")
 
@@ -46,7 +46,7 @@ def _as_text(df: DataFrame, name: str) -> Column:
 
 def _split(text: Column) -> Column:
     return F.filter(
-        F.split(text, _SPLIT),
+        F.split(text, SPLIT_PATTERN),
         lambda t: (F.length(t) >= 2) & ~t.rlike(r"^\d+$"),
     )
 

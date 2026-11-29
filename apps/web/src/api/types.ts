@@ -16,15 +16,78 @@ export const TYPE_LABELS: Record<ProfileType, string> = {
     freelancer: "Freelancer",
 };
 
+// Display names of the sources the connectors import from (see db/migrations/*_sources.sql).
+export const SOURCE_LABELS: Record<string, string> = {
+    source_a: "Source A",
+    source_b: "Source B",
+};
+
+// Falls back to the raw name, so a newly added source still shows up.
+export function sourceLabel(name: string): string {
+    return SOURCE_LABELS[name] ?? name;
+}
+
+// The 13 administrative regions; the pipeline cleans every region to one of these names.
+export const REGIONS = [
+    "Attica",
+    "Central Greece",
+    "Central Macedonia",
+    "Crete",
+    "Eastern Macedonia and Thrace",
+    "Epirus",
+    "Ionian Islands",
+    "North Aegean",
+    "Peloponnese",
+    "South Aegean",
+    "Thessaly",
+    "Western Greece",
+    "Western Macedonia",
+];
+
+// Sectors used by the seed data and the mock sources.
+export const SECTORS = [
+    "advertising",
+    "agriculture",
+    "agritech",
+    "consulting",
+    "crafts",
+    "creative",
+    "design",
+    "finance",
+    "food",
+    "hospitality",
+    "it_services",
+    "logistics",
+    "marketing",
+    "media",
+    "retail",
+    "software",
+    "tourism",
+    "transport",
+];
+
+// "food" becomes "Food" and "it_services" becomes "IT services" for display.
+export function sectorLabel(sector: string): string {
+    if (sector === "it_services") return "IT services";
+    const text = sector.replace(/_/g, " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 // Query parameters of GET /profiles.
 export interface SearchParams {
     q?: string;
     type?: ProfileType;
-    sector?: string;
-    region?: string;
+    // Several values match any of them; sent as repeated parameters: ?region=Crete&region=Attica
+    sector?: string[];
+    region?: string[];
+    skill?: string; // exact skill, e.g. "React"
+    source?: string[]; // e.g. ["source_a"]
     page?: number; // starts at 1
     per_page?: number; // 1 to 100
 }
+
+// The API refuses to skip more than this many results (architecture rule 23).
+export const MAX_OFFSET = 1000;
 
 // Thrown when a profile does not exist, so pages can show "not found".
 export class NotFoundError extends Error {}

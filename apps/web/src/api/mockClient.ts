@@ -1,5 +1,5 @@
 import type {ApiClient} from "./client";
-import {NotFoundError, type Profile, type ProfileCard, type SearchParams} from "./types";
+import {NotFoundError, type Profile, type ProfileCard, type Recommendation, type SearchParams} from "./types";
 import data from "./mock/profiles.json";
 
 const profiles = data as Profile[];
@@ -19,8 +19,12 @@ function searchableText(p: Profile): string {
 
 function matches(p: Profile, params: SearchParams): boolean {
     if (params.type && p.type !== params.type) return false;
-    if (params.sector && p.sector !== params.sector) return false;
-    if (params.region && p.region !== params.region) return false;
+    // A list matches any of its values, like the API.
+    if (params.sector?.length && !params.sector.includes(p.sector ?? "")) return false;
+    if (params.region?.length && !params.region.includes(p.region ?? "")) return false;
+    // Exact match, like the API: "React" finds React, "react" does not.
+    if (params.skill && !p.skills.includes(params.skill)) return false;
+    if (params.source?.length && !p.sources.some((s) => params.source!.includes(s.name))) return false;
     if (!params.q) return true;
     const text = searchableText(p);
     // Every word of the query must appear somewhere, like the real API.
@@ -43,6 +47,22 @@ function toCard(p: Profile): ProfileCard {
         skills: p.skills,
         sources: [first.name, ...rest.map((s) => s.name)],
     };
+}
+
+// Same limits as the API: 10 by default, at most 20 (what the ML job stores).
+const DEFAULT_SIMILAR = 10;
+const MAX_SIMILAR = 20;
+
+// Stand-in for the ML similarity job: shared skills count most, then same sector and region.
+function similarity(a: Profile, b: Profile): number {
+    const skillsA = new Set(a.skills.map((s) => s.toLowerCase()));
+    const skillsB = new Set(b.skills.map((s) => s.toLowerCase()));
+    const shared = [...skillsA].filter((s) => skillsB.has(s)).length;
+    const union = new Set([...skillsA, ...skillsB]).size;
+    const jaccard = union > 0 ? shared / union : 0;
+    const sameSector = a.sector !== null && a.sector === b.sector ? 1 : 0;
+    const sameRegion = a.region !== null && a.region === b.region ? 1 : 0;
+    return 0.6 * jaccard + 0.25 * sameSector + 0.15 * sameRegion;
 }
 
 // Pretend to be a network call, so loading states are visible.
@@ -71,5 +91,27 @@ export const mockClient: ApiClient = {
         await delay(null);
         if (!profile) throw new NotFoundError(`Profile ${id} not found`);
         return profile;
+    },
+
+    async getSimilar(id, limit = DEFAULT_SIMILAR) {
+        const profile = profiles.find((p) => p.id === id);
+        if (!profile) {
+            await delay(null);
+            throw new NotFoundError(`Profile ${id} not found`);
+        }
+        const n = Math.min(MAX_SIMILAR, Math.max(1, Math.floor(limit)));
+        const items: Recommendation[] = profiles
+            .filter((p) => p.id !== id)
+            .map((p) => ({p, score: similarity(profile, p)}))
+            .filter(({score}) => score > 0)
+            .sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name))
+            .slice(0, n)
+            .map(({p, score}, i) => ({
+                profile: toCard(p),
+                rank: i + 1,
+                score: Math.round(score * 100) / 100,
+                matched_needs: [], // only filled for potential partners
+            }));
+        return delay(items, 450);
     },
 };

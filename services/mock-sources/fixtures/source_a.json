@@ -120,6 +120,33 @@
   "last_modified": "2026-05-28T20:20:00Z"
  },
  {
+  "id": "a-seed-2005",
+  "company_name": "Alonissos Agri Sensors",
+  "category": "Startup",
+  "summary": "Στην Alonissos Agri Sensors προσφέρουμε πλατφόρμα δεδομένων αγρότη, ηλεκτρονικό κατάστημα και υπηρεσίες γύρω από remote sensing. Ευέλικτη συνεργασία με νέες ομάδες.",
+  "industry": "agritech",
+  "location": "Attica",
+  "capabilities": [
+   "remote sensing",
+   "machien learning",
+   "ανάπτυξη backend"
+  ],
+  "products": [
+   "πλατφόρμα δεδομένων αγρότη",
+   "ηλεκτρονικό κατάστημα",
+   "παρακολούθηση καλλιεργειών",
+   "συστήματα άρδευσης"
+  ],
+  "looking_for": [],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.alonissosagrisensors2005.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2005",
+  "last_modified": "2026-05-28T22:08:00Z"
+ },
+ {
   "id": "a-seed-930",
   "company_name": "Αρτοποιείο Aeolus",
   "category": "SME",
@@ -1976,6 +2003,35 @@
   "last_modified": "2026-06-06T16:11:00Z"
  },
  {
+  "id": "a-seed-2029",
+  "company_name": "Επικοινωνία Aeolus",
+  "category": "Startup",
+  "summary": "Εμπειρία σε email marketing και στρατηγική περιεχομένου. Οι υπηρεσίες μας: διαφημιστικές καμπάνιες, ομαδική εργασία.",
+  "industry": "marketing",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "email marketing",
+   "στρατηγική περιεχομένου",
+   "SEO"
+  ],
+  "products": [
+   "διαφημιστικές καμπάνιες",
+   "ομαδική εργασία",
+   "διαχείριση social media",
+   "στρατηγική επωνυμίας"
+  ],
+  "looking_for": [
+   "φωτογραφία ξενοδοχείων",
+   "προσαρμοσμένο λογισμικό"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.aeolus2029.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2029",
+  "last_modified": "2026-06-06T17:58:00Z"
+ },
+ {
   "id": "a-seed-670",
   "company_name": "Alonissos Bakery",
   "category": "SME",
@@ -2324,6 +2380,38 @@
   "website": "https://www.novacatering660.gr",
   "profile_url": "https://example.org/source_a/a-seed-660",
   "last_modified": "2026-06-09T12:30:00Z"
+ },
+ {
+  "id": "a-seed-2027",
+  "company_name": "Ταξίδια Iris",
+  "category": "SME",
+  "summary": "Εμπειρία σε φιλοξενία και ξένες γλώσσες.",
+  "industry": "tourism",
+  "location": "Peloponnese",
+  "capabilities": [
+   "φιλοξενία",
+   "ξένες γλώσσες",
+   "διοργάνωση εκδηλώσεων",
+   "customer service"
+  ],
+  "products": [
+   "εμπειρίες κρασιού",
+   "μεταφορές επισκεπτών",
+   "διαμονή σε παραδοσιακό ξενώνα",
+   "creativity"
+  ],
+  "looking_for": [
+   "custom software",
+   "συντήρηση ιστοσελίδων",
+   "διαχείριση social media"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.iris2027.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2027",
+  "last_modified": "2026-06-09T13:14:00Z"
  },
  {
   "id": "a-seed-67",
@@ -4893,6 +4981,37 @@
   "last_modified": "2026-06-22T02:27:00Z"
  },
  {
+  "id": "a-seed-2011",
+  "company_name": "Navarino Logistics",
+  "category": "SME",
+  "summary": "Navarino Logistics specialises in δρομολόγηση and fleet management.",
+  "industry": null,
+  "location": "Attica",
+  "capabilities": [
+   "δρομολόγηση",
+   "fleet management",
+   "αποθήκευση"
+  ],
+  "products": [
+   "διαχείριση έργων",
+   "guest transfers",
+   "αποθηκευτικός χώρος",
+   "συσκευασία και αποστολή"
+  ],
+  "looking_for": [
+   "προσαρμοσμένο λογισμικό",
+   "νομική υποστήριξη",
+   "online store"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.navarinologistics2011.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2011",
+  "last_modified": "2026-06-22T04:44:00Z"
+ },
+ {
   "id": "a-seed-1297",
   "company_name": "Lyra Crafts",
   "category": "Startup",
@@ -5306,6 +5425,36 @@
   "last_modified": "2026-06-24T01:09:00Z"
  },
  {
+  "id": "a-seed-2033",
+  "company_name": "Νομικό Γραφείο Hermes",
+  "category": "SME",
+  "summary": "Στην Νομικό Γραφείο Hermes προσφέρουμε σύσταση εταιρείας, δημιουργικότητα και υπηρεσίες γύρω από λογιστική.",
+  "industry": "finance",
+  "location": "Peloponnese",
+  "capabilities": [
+   "λογιστική",
+   "επιχειρηματικό σχέδιο",
+   "φορολογική νομοθεσία",
+   "χρηματοδοτικά προγράμματα ΕΣΠΑ",
+   "συμβάσεις"
+  ],
+  "products": [
+   "σύσταση εταιρείας",
+   "δημιουργικότητα",
+   "νομική υποστήριξη"
+  ],
+  "looking_for": [
+   "βελτιστοποίηση SEO",
+   "διαφημιστικές καμπάνιες"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.hermes2033.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2033",
+  "last_modified": "2026-06-24T01:48:00Z"
+ },
+ {
   "id": "a-seed-720",
   "company_name": "Ζαχαροπλαστείο Kosmos",
   "category": "SME",
@@ -5331,6 +5480,34 @@
   "website": null,
   "profile_url": "https://example.org/source_a/a-seed-720",
   "last_modified": "2026-06-24T02:35:00Z"
+ },
+ {
+  "id": "a-seed-2043",
+  "company_name": "Kymata Design Studio",
+  "category": "SME",
+  "summary": "Kymata Design Studio specialises in prototyping and user research. We offer UX design and usability testing.",
+  "industry": "design",
+  "location": "Peloponnese",
+  "capabilities": [
+   "prototyping",
+   "user research",
+   "visual identity"
+  ],
+  "products": [
+   "UX design",
+   "usability testing",
+   "logo and branding",
+   "app prototypes"
+  ],
+  "looking_for": [
+   "SEO optimization"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.kymatadesignstudio2043.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2043",
+  "last_modified": "2026-06-24T04:05:00Z"
  },
  {
   "id": "a-seed-182",
@@ -6409,6 +6586,37 @@
   "last_modified": "2026-06-29T06:56:00Z"
  },
  {
+  "id": "a-seed-2039",
+  "company_name": "Κεραμικά Cypress",
+  "category": "SME",
+  "summary": "Εμπειρία σε κεραμική και υφαντική. Οι υπηρεσίες μας: χειροποίητα δώρα, ηλεκτρονικό κατάστημα χειροτεχνίας. Εξυπηρετούμε πελάτες σε όλη την Ελλάδα.",
+  "industry": "crafts",
+  "location": "Western Greece",
+  "capabilities": [
+   "κεραμική",
+   "υφαντική",
+   "χειροποίητα κοσμήματα",
+   "παορυσίαση προϊόντων",
+   "λιανική πώληση"
+  ],
+  "products": [
+   "χειροποίητα δώρα",
+   "ηλεκτρονικό κατάστημα χειροτεχνίας",
+   "εργαστήρια δημιουργίας"
+  ],
+  "looking_for": [
+   "εναέρια λήψη",
+   "ενσωμάτωση API",
+   "ηλεκτρονικό κατάστημα"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.cypress2039.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2039",
+  "last_modified": "2026-06-29T08:41:00Z"
+ },
+ {
   "id": "a-seed-1165",
   "company_name": "Athena Digital",
   "category": "SME",
@@ -6665,6 +6873,66 @@
   "website": "https://www.paros834.gr",
   "profile_url": "https://example.org/source_a/a-seed-834",
   "last_modified": "2026-06-30T06:30:00Z"
+ },
+ {
+  "id": "a-seed-2007",
+  "company_name": "Atlas Accounting",
+  "category": "Startup",
+  "summary": "Atlas Accounting: εξειδικευόμαστε σε χρηματοδοτικά προγράμματα ΕΣΠΑ και ομαδική εργασία. Προσφέρουμε νομική υποστήριξη και σύσταση εταιρείας.",
+  "industry": "finance",
+  "location": "North Aegean",
+  "capabilities": [
+   "χρηματοδοτικά προγράμματα ΕΣΠΑ",
+   "ομαδική εργασία",
+   "επιχειρηματικό σχέδιο",
+   "ξεναγήσεις",
+   "λογιστική"
+  ],
+  "products": [
+   "νομική υποστήριξη",
+   "σύσταση εταιρείας",
+   "συμβουλευτική χρηματοδότησης"
+  ],
+  "looking_for": [
+   "κατασκευή ιστοσελίδων"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.atlasaccounting2007.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2007",
+  "last_modified": "2026-06-30T11:45:00Z"
+ },
+ {
+  "id": "a-seed-2047",
+  "company_name": "Mani Guesthouse",
+  "category": "SME",
+  "summary": "At Mani Guesthouse we provide sightseeing tours, courier delivery and services built around hospitality.",
+  "industry": "tourism",
+  "location": "Western Greece",
+  "capabilities": [
+   "hospitality",
+   "graphic design",
+   "foreign languages",
+   "customer service"
+  ],
+  "products": [
+   "sightseeing tours",
+   "courier delivery",
+   "room rentals"
+  ],
+  "looking_for": [
+   "ενσωμάτωση API",
+   "εναέρια λήψη",
+   "brand strategy"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.maniguesthouse2047.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2047",
+  "last_modified": "2026-07-01T00:02:00Z"
  },
  {
   "id": "a-seed-1821",
@@ -8127,6 +8395,37 @@
   "website": null,
   "profile_url": "https://example.org/source_a/a-seed-392",
   "last_modified": "2026-07-08T15:43:00Z"
+ },
+ {
+  "id": "a-seed-2037",
+  "company_name": "Kosmos Accounting",
+  "category": "SME",
+  "summary": "Kosmos Accounting specialises in smart farming and innovation.",
+  "industry": "consulting",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "smart farming",
+   "innovation",
+   "communication",
+   "contracts"
+  ],
+  "products": [
+   "legal support",
+   "bookkeeping",
+   "funding consulting",
+   "storage space"
+  ],
+  "looking_for": [
+   "online store",
+   "website development",
+   "brand strategy"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.kosmosaccounting2037.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2037",
+  "last_modified": "2026-07-08T16:04:00Z"
  },
  {
   "id": "a-seed-436",
@@ -9882,6 +10181,34 @@
   "website": "https://www.kritishandmade1117.gr",
   "profile_url": "https://example.org/source_a/a-seed-1117",
   "last_modified": "2026-07-19T01:35:00Z"
+ },
+ {
+  "id": "a-seed-2061",
+  "company_name": "Lyra Catering",
+  "category": "SME",
+  "summary": "Lyra Catering specialises in local produce and δημιουργικότητα. We offer custom cakes and home delivery. Flexible collaboration with new teams.",
+  "industry": "food",
+  "location": "Crete",
+  "capabilities": [
+   "local produce",
+   "δημιουργικότητα",
+   "project management",
+   "ψήσιμο ψωμιού"
+  ],
+  "products": [
+   "custom cakes",
+   "home delivery"
+  ],
+  "looking_for": [
+   "brand strategy"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.lyracatering2061.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2061",
+  "last_modified": "2026-07-19T01:51:00Z"
  },
  {
   "id": "a-seed-599",
@@ -11686,6 +12013,35 @@
   "last_modified": "2026-07-27T17:12:00Z"
  },
  {
+  "id": "a-seed-2041",
+  "company_name": "Αρτοποιείο Notos",
+  "category": "SME",
+  "summary": "Αρτοποιείο Notos: εξειδικευόμαστε σε Figma και διαχείριση αποθήκης. Προσφέρουμε διανομή στο σπίτι και χονδρική πώληση.",
+  "industry": "food",
+  "location": "Crete",
+  "capabilities": [
+   "Figma",
+   "διαχείριση αποθήκης",
+   "συσκευασία",
+   "τοπικά προϊόντα"
+  ],
+  "products": [
+   "διανομή στο σπίτι",
+   "χονδρική πώληση",
+   "παραδοσιακές συνταέγς",
+   "γλυκά κατά παραγγελία"
+  ],
+  "looking_for": [
+   "μεταφορά εμπορευμάτων"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.notos2041.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2041",
+  "last_modified": "2026-07-27T19:06:00Z"
+ },
+ {
   "id": "a-seed-1771",
   "company_name": "Olympus Smart Farming",
   "category": "Startup",
@@ -11740,6 +12096,35 @@
   "website": "https://www.delossmartfarming1681.gr",
   "profile_url": "https://example.org/source_a/a-seed-1681",
   "last_modified": "2026-07-28T04:03:00Z"
+ },
+ {
+  "id": "a-seed-2053",
+  "company_name": "Ξενώνας Rodon",
+  "category": "Startup",
+  "summary": "Experienced in ξένες γλώσσες and φιλοξενία.",
+  "industry": null,
+  "location": "South Aegean",
+  "capabilities": [
+   "ξένες γλώσσες",
+   "φιλοξενία",
+   "ξεναγήσεις",
+   "customer service"
+  ],
+  "products": [
+   "διαμονή σε παραδοσιακό ξενώνα",
+   "room rentals"
+  ],
+  "looking_for": [
+   "promotional videos",
+   "event photography"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.rodon2053.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2053",
+  "last_modified": "2026-07-28T09:28:00Z"
  },
  {
   "id": "a-seed-1141",
@@ -12300,6 +12685,33 @@
   "website": "https://www.orfeassocial295.gr",
   "profile_url": "https://example.org/source_a/a-seed-295",
   "last_modified": "2026-07-30T22:47:00Z"
+ },
+ {
+  "id": "a-seed-2017",
+  "company_name": "Ταξίδια Meltemi",
+  "category": "Startup",
+  "summary": "Εμπειρία σε διοργάνωση εκδηλώσεων και καινοτομία. Οι υπηρεσίες μας: ενοικιαζόμενα δωμάτια, τουριστικές εκδρομές. Ανοιχτοί σε συνεργασίες.",
+  "industry": "hospitality",
+  "location": "Eastern Macedonia and Thrace",
+  "capabilities": [
+   "διοργάνωση εκδηλώσεων",
+   "καινοτομία",
+   "διαχείριση κρατήσεων"
+  ],
+  "products": [
+   "ενοικιαζόμενα δωμάτια",
+   "τουριστικές εκδρομές"
+  ],
+  "looking_for": [
+   "κατασκευή σιτοσελίδων",
+   "φωτογράφιση εκδηλώσεων"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.meltemi2017.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2017",
+  "last_modified": "2026-07-30T23:35:00Z"
  },
  {
   "id": "a-seed-1405",
@@ -13352,6 +13764,36 @@
   "last_modified": "2026-08-05T17:34:00Z"
  },
  {
+  "id": "a-seed-2049",
+  "company_name": "Ιστοσελίδες Lesvos",
+  "category": "SME",
+  "summary": "Στην Ιστοσελίδες Lesvos προσφέρουμε website maintenance, online store και υπηρεσίες γύρω από βάσεις δεδομένων.",
+  "industry": "software",
+  "location": "Attica",
+  "capabilities": [
+   "βάσεις δεδομένων",
+   "ανάπτυξη ιστοσελίδων",
+   "φορολογική νομοθεσία"
+  ],
+  "products": [
+   "website maintenance",
+   "online store",
+   "website development",
+   "API integration"
+  ],
+  "looking_for": [
+   "bookkeeping",
+   "legal support"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.lesvos2049.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2049",
+  "last_modified": "2026-08-05T18:07:00Z"
+ },
+ {
   "id": "a-seed-1626",
   "company_name": "Νομικό Γραφείο Ilios",
   "category": "SME",
@@ -13496,6 +13938,35 @@
   "website": "https://www.notos1110.gr",
   "profile_url": "https://example.org/source_a/a-seed-1110",
   "last_modified": "2026-08-06T13:02:00Z"
+ },
+ {
+  "id": "a-seed-2071",
+  "company_name": "Rodon Crafts",
+  "category": "Startup",
+  "summary": "At Rodon Crafts we provide crop monitoring, handicraft e-shop and services built around organisation.",
+  "industry": "crafts",
+  "location": "Peloponnese",
+  "capabilities": [
+   "organisation",
+   "visual merchandising",
+   "ceramics"
+  ],
+  "products": [
+   "crop monitoring",
+   "handicraft e-shop",
+   "craft workshops",
+   "custom-made pieces"
+  ],
+  "looking_for": [
+   "aerial filming",
+   "SEO optimization"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.rodoncrafts2071.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2071",
+  "last_modified": "2026-08-06T14:45:00Z"
  },
  {
   "id": "a-seed-833",
@@ -14293,6 +14764,36 @@
   "website": null,
   "profile_url": "https://example.org/source_a/a-seed-1007",
   "last_modified": "2026-08-09T18:25:00Z"
+ },
+ {
+  "id": "a-seed-2003",
+  "company_name": "Kosmos Creative",
+  "category": "SME",
+  "summary": "Kosmos Creative: εξειδικευόμαστε σε προσβασιμότητα και project management. Προσφέρουμε καινοτομία και UX design.",
+  "industry": "software",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "προσβασιμότητα",
+   "project management",
+   "γραφιστική"
+  ],
+  "products": [
+   "καινοτομία",
+   "UX design",
+   "usability testing"
+  ],
+  "looking_for": [
+   "brand strategy",
+   "ηλεκτρονικό κατάστημα",
+   "κατασκευή ιστοσελίδων"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.kosmoscreative2003.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2003",
+  "last_modified": "2026-08-10T01:52:00Z"
  },
  {
   "id": "a-seed-1772",
@@ -16820,6 +17321,34 @@
   "last_modified": "2026-08-20T16:23:00Z"
  },
  {
+  "id": "a-seed-2035",
+  "company_name": "Elpida Logistics",
+  "category": "Startup",
+  "summary": "Elpida Logistics specialises in smart farming and route planning. We offer storage space and courier delivery. Open to partnerships.",
+  "industry": "transport",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "smart farming",
+   "route planning",
+   "supply chain",
+   "fleet management"
+  ],
+  "products": [
+   "storage space",
+   "courier delivery",
+   "custom software"
+  ],
+  "looking_for": [
+   "legal support"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.elpidalogistics2035.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2035",
+  "last_modified": "2026-08-20T20:07:00Z"
+ },
+ {
   "id": "a-seed-66",
   "company_name": "Nafsika Accounting",
   "category": "SME",
@@ -17811,6 +18340,34 @@
   "last_modified": "2026-08-25T23:05:00Z"
  },
  {
+  "id": "a-seed-2057",
+  "company_name": "Meteora Smart Farming",
+  "category": "SME",
+  "summary": "Meteora Smart Farming specialises in IoT sensors and machine learning.",
+  "industry": "agriculture",
+  "location": "Epirus",
+  "capabilities": [
+   "IoT sensors",
+   "machine learning",
+   "embedded systems",
+   "data analysis",
+   "remote sensing"
+  ],
+  "products": [
+   "συντήρηση ιστοσελίδων",
+   "πλατφόρμα δεδομένων αγρότη",
+   "irrigation systems"
+  ],
+  "looking_for": [],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.meteorasmartfarming2057.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2057",
+  "last_modified": "2026-08-26T00:18:00Z"
+ },
+ {
   "id": "a-seed-1086",
   "company_name": "Lesvos Consulting",
   "category": "SME",
@@ -18549,6 +19106,35 @@
   "last_modified": "2026-08-31T00:51:00Z"
  },
  {
+  "id": "a-seed-2001",
+  "company_name": "Vorias Web Studio",
+  "category": "SME",
+  "summary": "Vorias Web Studio: εξειδικευόμαστε σε databases και React. Προσφέρουμε ενσωμάτωση API και συντήρηση ιστοσελίδων.",
+  "industry": "software",
+  "location": "Western Greece",
+  "capabilities": [
+   "databases",
+   "React",
+   "Node.js",
+   "DevOps",
+   "ασφάλεια εφαρμογών"
+  ],
+  "products": [
+   "ενσωμάτωση API",
+   "συντήρηση ιστοσελίδων",
+   "ηλεκτρονικό κατάστημα",
+   "custom software"
+  ],
+  "looking_for": [],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.voriaswebstudio2001.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2001",
+  "last_modified": "2026-08-31T07:58:00Z"
+ },
+ {
   "id": "a-seed-1651",
   "company_name": "Naxos AgroTech",
   "category": "Startup",
@@ -19115,6 +19701,33 @@
   "last_modified": "2026-09-03T09:27:00Z"
  },
  {
+  "id": "a-seed-2055",
+  "company_name": "Λογιστικό Γραφείο Athena",
+  "category": "SME",
+  "summary": "Λογιστικό Γραφείο Athena: εξειδικευόμαστε σε μισθοδοσία και συμβάσεις. Προσφέρουμε σύσταση εταιρείας και φρέσκο ψωμί.",
+  "industry": "finance",
+  "location": "Thessaly",
+  "capabilities": [
+   "μισθοδοσία",
+   "συμβάσεις",
+   "SEO"
+  ],
+  "products": [
+   "σύσταση εταιρείας",
+   "φρέσκο ψωμί"
+  ],
+  "looking_for": [
+   "προσαρμοσμένο λογισμικό",
+   "διαχείριση social media"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2055",
+  "last_modified": "2026-09-03T11:30:00Z"
+ },
+ {
   "id": "a-seed-890",
   "company_name": "Kalli Bakery",
   "category": "SME",
@@ -19630,6 +20243,35 @@
   "website": "https://www.voriastours1094.gr",
   "profile_url": "https://example.org/source_a/a-seed-1094",
   "last_modified": "2026-09-06T14:15:00Z"
+ },
+ {
+  "id": "a-seed-2069",
+  "company_name": "Μεταφορές Nafsika",
+  "category": "SME",
+  "summary": "Μεταφορές Nafsika specialises in εφοδιαστική αλυσίδα and fleet management. We offer courier delivery and συσκευασία και αποστολή.",
+  "industry": null,
+  "location": "Central Macedonia",
+  "capabilities": [
+   "εφοδιαστική αλυσίδα",
+   "fleet management",
+   "αποθήκευση"
+  ],
+  "products": [
+   "courier delivery",
+   "συσκευασία και αποστολή",
+   "event catering"
+  ],
+  "looking_for": [
+   "API integration",
+   "τήρηση βιβλίων"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2069",
+  "last_modified": "2026-09-06T18:31:00Z"
  },
  {
   "id": "a-seed-1650",
@@ -20220,6 +20862,37 @@
   "last_modified": "2026-09-09T18:33:00Z"
  },
  {
+  "id": "a-seed-2065",
+  "company_name": "Paros Films",
+  "category": "Startup",
+  "summary": "Στην Paros Films προσφέρουμε φωτογράφιση εκδηλώσεων, διαφημιστικά βίντεο και υπηρεσίες γύρω από φωτογραφία προϊόντων.",
+  "industry": "media",
+  "location": "Attica",
+  "capabilities": [
+   "φωτογραφία προϊόντων",
+   "φωτογραφία",
+   "μοντάζ βίντεο",
+   "επικοινωνία",
+   "λήψεις με drone"
+  ],
+  "products": [
+   "φωτογράφιση εκδηλώσεων",
+   "διαφημιστικά βίντεο",
+   "φωτογραφία ξενοδοχείων",
+   "συντήρηση ιστοσελίδων"
+  ],
+  "looking_for": [
+   "προσαρμοσμένο λογισμικό",
+   "βελτιστοποίηση SEO"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.parosfilms2065.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2065",
+  "last_modified": "2026-09-09T23:30:00Z"
+ },
+ {
   "id": "a-seed-1466",
   "company_name": "Meteora Consulting",
   "category": "SME",
@@ -20421,6 +21094,33 @@
   "website": "https://www.elpida710.gr",
   "profile_url": "https://example.org/source_a/a-seed-710",
   "last_modified": "2026-09-11T01:49:00Z"
+ },
+ {
+  "id": "a-seed-2045",
+  "company_name": "Gaia Films",
+  "category": "SME",
+  "summary": "At Gaia Films we provide aerial filming, promotional videos and services built around drone filming.",
+  "industry": "media",
+  "location": "Ionian Islands",
+  "capabilities": [
+   "drone filming",
+   "data analysis",
+   "SEO"
+  ],
+  "products": [
+   "aerial filming",
+   "promotional videos"
+  ],
+  "looking_for": [
+   "brand strategy",
+   "custom software"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2045",
+  "last_modified": "2026-09-11T23:07:00Z"
  },
  {
   "id": "a-seed-1741",
@@ -20632,6 +21332,33 @@
   "last_modified": "2026-09-13T04:36:00Z"
  },
  {
+  "id": "a-seed-2073",
+  "company_name": "Anemos Photo",
+  "category": "SME",
+  "summary": "Anemos Photo: εξειδικευόμαστε σε σκηνοθεσία και μοντάζ βίντεο.",
+  "industry": "creative",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "σκηνοθεσία",
+   "μοντάζ βίντεο",
+   "φωτογραφία προϊόντων",
+   "διαχείριση στόλου"
+  ],
+  "products": [
+   "φωτογράφιση εκδηλώσεων",
+   "διαφημιστικά βίντεο"
+  ],
+  "looking_for": [
+   "διαφημιστικές καμπάνιες"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.anemosphoto2073.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2073",
+  "last_modified": "2026-09-13T04:44:00Z"
+ },
+ {
   "id": "a-seed-1088",
   "company_name": "Athena Logistics",
   "category": "SME",
@@ -20716,6 +21443,35 @@
   "website": "https://www.aeoluscourier488.gr",
   "profile_url": "https://example.org/source_a/a-seed-488",
   "last_modified": "2026-09-13T12:50:00Z"
+ },
+ {
+  "id": "a-seed-2019",
+  "company_name": "Samos UX",
+  "category": "Startup",
+  "summary": "Samos UX specialises in user research and prototyping. We offer UX design and logo and branding.",
+  "industry": "software",
+  "location": "Attica",
+  "capabilities": [
+   "user research",
+   "prototyping",
+   "graphic edsign",
+   "interface design",
+   "accessibility"
+  ],
+  "products": [
+   "UX design",
+   "logo and branding",
+   "packing and shipping"
+  ],
+  "looking_for": [
+   "advertising campaigns"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.samosux2019.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2019",
+  "last_modified": "2026-09-13T16:43:00Z"
  },
  {
   "id": "a-seed-360",
@@ -20857,6 +21613,35 @@
   "website": "https://www.meltemiagrisensors301.gr",
   "profile_url": "https://example.org/source_a/a-seed-301",
   "last_modified": "2026-09-14T14:04:00Z"
+ },
+ {
+  "id": "a-seed-2063",
+  "company_name": "Εργαστήριο Navarino",
+  "category": "SME",
+  "summary": "Experienced in weaving and retail sales. Our services: custom-made pieces, handicraft e-shop.",
+  "industry": "crafts",
+  "location": "Eastern Macedonia and Thrace",
+  "capabilities": [
+   "weaving",
+   "retail sales",
+   "χειροποίητα κοσμήματα",
+   "teamwork"
+  ],
+  "products": [
+   "custom-made pieces",
+   "handicraft e-shop",
+   "handmade gifts"
+  ],
+  "looking_for": [
+   "μεταφορά εμπορευμάτων"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.navarino2063.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2063",
+  "last_modified": "2026-09-14T18:30:00Z"
  },
  {
   "id": "a-seed-1",
@@ -21769,6 +22554,33 @@
   "website": "https://www.orfeastours1444.gr",
   "profile_url": "https://example.org/source_a/a-seed-1444",
   "last_modified": "2026-09-18T12:02:00Z"
+ },
+ {
+  "id": "a-seed-2059",
+  "company_name": "Nova Accounting",
+  "category": "Startup",
+  "summary": "At Nova Accounting we provide legal support, guset transfers and services built around payroll.",
+  "industry": "finance",
+  "location": "Crete",
+  "capabilities": [
+   "payroll",
+   "tax law",
+   "EU funding programmes",
+   "VAT filing"
+  ],
+  "products": [
+   "legal support",
+   "guset transfers"
+  ],
+  "looking_for": [
+   "custom software"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2059",
+  "last_modified": "2026-09-18T12:27:00Z"
  },
  {
   "id": "a-seed-1438",
@@ -24092,6 +24904,34 @@
   "last_modified": "2026-09-28T14:17:00Z"
  },
  {
+  "id": "a-seed-2021",
+  "company_name": "Rodon Courier",
+  "category": "SME",
+  "summary": "Rodon Courier specialises in fleet management and Node.js. We offer freight transport and storage space.",
+  "industry": "logistics",
+  "location": "Western Greece",
+  "capabilities": [
+   "fleet management",
+   "Node.js",
+   "warehousing"
+  ],
+  "products": [
+   "freight transport",
+   "storage space"
+  ],
+  "looking_for": [
+   "API integration",
+   "company registration",
+   "website development"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.rodoncourier2021.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2021",
+  "last_modified": "2026-09-28T15:56:00Z"
+ },
+ {
   "id": "a-seed-1623",
   "company_name": "Orfeas Design Studio",
   "category": "Startup",
@@ -24563,6 +25403,65 @@
   "last_modified": "2026-09-30T20:33:00Z"
  },
  {
+  "id": "a-seed-2075",
+  "company_name": "Επικοινωνία Pelion",
+  "category": "SME",
+  "summary": "Εμπειρία σε email marketing και μέσα κοινωνικής δικτύωσης. Οι υπηρεσίες μας: στρατηγική επωνυμίας, διαχείριση social media.",
+  "industry": "advertising",
+  "location": "South Aegean",
+  "capabilities": [
+   "email marketing",
+   "μέσα κοινωνικής δικτύωσης",
+   "χρηματοδοτικά προγράμματα ΕΣΠΑ"
+  ],
+  "products": [
+   "στρατηγική επωνυμίας",
+   "διαχείριση social media",
+   "γραφή κειμένων"
+  ],
+  "looking_for": [
+   "εναέρια λήψη",
+   "συντήρηση ιστοσελίδων"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": "https://www.pelion2075.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2075",
+  "last_modified": "2026-09-30T20:58:00Z"
+ },
+ {
+  "id": "a-seed-2079",
+  "company_name": "Ζαχαροπλαστείο Nova",
+  "category": "SME",
+  "summary": "Ζαχαροπλαστείο Nova specialises in τοπικά προϊόντα and packaging. We offer custom cakes and event catering.",
+  "industry": "food",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "τοπικά προϊόντα",
+   "packaging",
+   "βάσεις δεδομένων",
+   "έλεγχος ποιότητας"
+  ],
+  "products": [
+   "custom cakes",
+   "event catering",
+   "φρέσκο ψωμί"
+  ],
+  "looking_for": [
+   "online store",
+   "SEO optimization",
+   "courier delivery"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.nova2079.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2079",
+  "last_modified": "2026-10-01T02:43:00Z"
+ },
+ {
   "id": "a-seed-1707",
   "company_name": "Εργαστήριο Hermes",
   "category": "Startup",
@@ -24972,6 +25871,37 @@
   "last_modified": "2026-10-03T00:55:00Z"
  },
  {
+  "id": "a-seed-2009",
+  "company_name": "Εργαστήριο Helios",
+  "category": "SME",
+  "summary": "Εργαστήριο Helios: εξειδικευόμαστε σε υφαντική και λιανική πώληση. Προσφέρουμε κατασκευές κατά παραγγελία και χειροποίητα δώρα.",
+  "industry": "retail",
+  "location": "Ionian Islands",
+  "capabilities": [
+   "υφαντική",
+   "λιανική πώληση",
+   "επικοινωνία",
+   "καινοτομία"
+  ],
+  "products": [
+   "κατασκευές κατά παραγγελία",
+   "χειροποίητα δώρα",
+   "εργαστήρια δημιουργίας",
+   "ηλεκτρονικό κατάστημα χειροτεχνίας"
+  ],
+  "looking_for": [
+   "στρατηγική επωνυμίας",
+   "αποθηκευτικός χώρος",
+   "συντήρηση ιστοσελίδων"
+  ],
+  "languages": [
+   "el"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2009",
+  "last_modified": "2026-10-03T08:48:00Z"
+ },
+ {
   "id": "a-seed-1151",
   "company_name": "Olive Agri Sensors",
   "category": "Startup",
@@ -24999,6 +25929,33 @@
   "website": "https://www.oliveagrisensors1151.gr",
   "profile_url": "https://example.org/source_a/a-seed-1151",
   "last_modified": "2026-10-03T10:37:00Z"
+ },
+ {
+  "id": "a-seed-2025",
+  "company_name": "Cypress Accounting",
+  "category": "SME",
+  "summary": "Στην Cypress Accounting προσφέρουμε υποβολή φορολογικών δηλώσεων, bookkeeping και υπηρεσίες γύρω από ΦΠΑ.",
+  "industry": "finance",
+  "location": "South Aegean",
+  "capabilities": [
+   "ΦΠΑ",
+   "organisation",
+   "μισθοδοσία"
+  ],
+  "products": [
+   "υποβολή φορολογικών δηλώσεων",
+   "bookkeeping"
+  ],
+  "looking_for": [
+   "ηλεκτρονικό κατάστημα"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2025",
+  "last_modified": "2026-10-03T18:15:00Z"
  },
  {
   "id": "a-seed-1848",
@@ -25689,6 +26646,38 @@
   "last_modified": "2026-10-06T20:35:00Z"
  },
  {
+  "id": "a-seed-2023",
+  "company_name": "Amalthia UX",
+  "category": "SME",
+  "summary": "At Amalthia UX we provide UX design, logo and branding and services built around user research.",
+  "industry": "design",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "user research",
+   "portotyping",
+   "accessibility",
+   "graphic design",
+   "Figma"
+  ],
+  "products": [
+   "UX design",
+   "logo and branding",
+   "app prototypes",
+   "usability testing"
+  ],
+  "looking_for": [
+   "custom software",
+   "brand strategy",
+   "advertising campaigns"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": null,
+  "profile_url": "https://example.org/source_a/a-seed-2023",
+  "last_modified": "2026-10-07T01:22:00Z"
+ },
+ {
   "id": "a-seed-486",
   "company_name": "Naxos Consulting",
   "category": "SME",
@@ -25888,6 +26877,35 @@
   "website": "https://www.lefkada1525.gr",
   "profile_url": "https://example.org/source_a/a-seed-1525",
   "last_modified": "2026-10-07T16:14:00Z"
+ },
+ {
+  "id": "a-seed-2015",
+  "company_name": "Sparta Smart Farming",
+  "category": "Startup",
+  "summary": "At Sparta Smart Farming we provide content writing, yield forecasting and services built around data analysis.",
+  "industry": "agritech",
+  "location": "Attica",
+  "capabilities": [
+   "data analysis",
+   "embedded systems",
+   "IoT sensors"
+  ],
+  "products": [
+   "content writing",
+   "yield forecasting",
+   "spraying drones",
+   "irrigation systems"
+  ],
+  "looking_for": [
+   "UX design",
+   "app prototypes"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.spartasmartfarming2015.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2015",
+  "last_modified": "2026-10-07T21:30:00Z"
  },
  {
   "id": "a-seed-1888",
@@ -27563,6 +28581,36 @@
   "last_modified": "2026-10-18T14:09:00Z"
  },
  {
+  "id": "a-seed-2051",
+  "company_name": "Ταξίδια Patmos",
+  "category": "SME",
+  "summary": "Εμπειρία σε hospitality και guided tours. Οι υπηρεσίες μας: εμπειρίες κρασιού, διαμονή σε παραδοσιακό ξενώνα.",
+  "industry": "hospitality",
+  "location": "Attica",
+  "capabilities": [
+   "hospitality",
+   "guided tours",
+   "interface design",
+   "διοργάνωση εκδηλώσεων"
+  ],
+  "products": [
+   "εμπειρίες κρασιού",
+   "διαμονή σε παραδοσιακό ξενώνα",
+   "room rentals",
+   "sightseeing tours"
+  ],
+  "looking_for": [
+   "website development"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.patmos2051.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2051",
+  "last_modified": "2026-10-18T18:46:00Z"
+ },
+ {
   "id": "a-seed-1370",
   "company_name": "Rodon Bakery",
   "category": "SME",
@@ -28759,6 +29807,37 @@
   "website": "https://www.oasissmartfarming1071.gr",
   "profile_url": "https://example.org/source_a/a-seed-1071",
   "last_modified": "2026-10-25T15:28:00Z"
+ },
+ {
+  "id": "a-seed-2031",
+  "company_name": "Βίντεο Atlas ΑΕ",
+  "category": "SME",
+  "summary": "Βίντεο Atlas ΑΕ specialises in SEO and drone fimling.",
+  "industry": "creative",
+  "location": "Attica",
+  "capabilities": [
+   "SEO",
+   "drone fimling",
+   "databases",
+   "video editing",
+   "φωτογραφία προϊόντων"
+  ],
+  "products": [
+   "event photography",
+   "φωτογραφία ξενοδοχείων"
+  ],
+  "looking_for": [
+   "online store",
+   "προσαρμοσμένο λογισμικό",
+   "website development"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.atlas2031.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2031",
+  "last_modified": "2026-10-25T15:29:00Z"
  },
  {
   "id": "a-seed-904",
@@ -30700,6 +31779,36 @@
   "last_modified": "2026-11-03T02:31:00Z"
  },
  {
+  "id": "a-seed-2077",
+  "company_name": "Helios Logistics SA",
+  "category": "SME",
+  "summary": "Στην Helios Logistics SA προσφέρουμε μεταφορά εμπορευμάτων, courier delivery και υπηρεσίες γύρω από δρομολόγηση.",
+  "industry": "transport",
+  "location": "Central Macedonia",
+  "capabilities": [
+   "δρομολόγηση",
+   "εφοδιαστιήκ αλυσίδα",
+   "διαχείριση στόλου"
+  ],
+  "products": [
+   "μεταφορά εμπορευμάτων",
+   "courier delivery",
+   "συσκευασία και αποστολή",
+   "αποθηκευτικός χώρος"
+  ],
+  "looking_for": [
+   "σύσταση εταιρείας",
+   "συντήρηση ιστοσελίδων"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.helioslogistics2077.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2077",
+  "last_modified": "2026-11-03T04:11:00Z"
+ },
+ {
   "id": "a-seed-346",
   "company_name": "Sparta Consulting",
   "category": "SME",
@@ -30989,6 +32098,36 @@
   "website": "https://www.phoebetours1914.gr",
   "profile_url": "https://example.org/source_a/a-seed-1914",
   "last_modified": "2026-11-04T04:01:00Z"
+ },
+ {
+  "id": "a-seed-2013",
+  "company_name": "Lefkada UX",
+  "category": "SME",
+  "summary": "At Lefkada UX we provide UX design, usability testing and services built around prototyping.",
+  "industry": "design",
+  "location": "Attica",
+  "capabilities": [
+   "prototyping",
+   "project management",
+   "interface design",
+   "innovation",
+   "Figma"
+  ],
+  "products": [
+   "UX design",
+   "usability testing",
+   "logo and bradning",
+   "app prototypes"
+  ],
+  "looking_for": [
+   "online store"
+  ],
+  "languages": [
+   "en"
+  ],
+  "website": "https://www.lefkadaux2013.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2013",
+  "last_modified": "2026-11-04T12:45:00Z"
  },
  {
   "id": "a-seed-1682",
@@ -34158,6 +35297,37 @@
   "website": "https://www.nova7.gr",
   "profile_url": "https://example.org/source_a/a-seed-7",
   "last_modified": "2026-11-18T13:29:00Z"
+ },
+ {
+  "id": "a-seed-2067",
+  "company_name": "Φούρνος Paros",
+  "category": "SME",
+  "summary": "At Φούρνος Paros we provide wholesale, event catering and services built around διαχείρισηα ποθήκης. Over five years of experience.",
+  "industry": "food",
+  "location": "Attica",
+  "capabilities": [
+   "διαχείρισηα ποθήκης",
+   "reservation management",
+   "packaging",
+   "pastry"
+  ],
+  "products": [
+   "wholesale",
+   "event catering",
+   "διανομή στο σπίτι",
+   "παραδοσιακές συνταγές"
+  ],
+  "looking_for": [
+   "αποθηκευτικός χώρος",
+   "website maintenance"
+  ],
+  "languages": [
+   "el",
+   "en"
+  ],
+  "website": "https://www.paros2067.gr",
+  "profile_url": "https://example.org/source_a/a-seed-2067",
+  "last_modified": "2026-11-18T14:01:00Z"
  },
  {
   "id": "a-seed-1904",

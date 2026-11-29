@@ -60,6 +60,12 @@
     --type-fl-bg: rgba(16, 185, 129, 0.1);
     --type-fl-fg: #047857;
 
+    /* Source badges */
+    --source-a-border: rgba(124, 58, 237, 0.35);
+    --source-a-fg: #6d28d9;
+    --source-b-border: rgba(219, 39, 119, 0.35);
+    --source-b-fg: #be185d;
+
     /* States */
     --error-bg: #fef2f2;
     --error-border: #fecaca;
@@ -288,6 +294,165 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+/* Sector, region, source and skill filters: a full-width row under the search bar. */
+.filters-panel {
+    flex: 1 1 100%;
+    padding-top: 10px;
+    border-top: 1px solid var(--divider);
+}
+.filters-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+.filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.filter-field .filter-label { font-size: 0.7rem; }
+.filter-select {
+    height: 34px;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    background: var(--inner-bg);
+    border: var(--border-w) solid var(--inner-border);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.84rem;
+    color: var(--text-main);
+    transition: var(--transition);
+}
+.filter-select:focus {
+    outline: none;
+    background: var(--inner-bg-hover);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--primary-ring);
+}
+.filter-select::placeholder { color: var(--text-faint); font-weight: 300; }
+
+/* Multi-select dropdown: a button that opens a checkbox list (a popover, drawn above the page). */
+.multi-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    text-align: left;
+    cursor: pointer;
+}
+.multi-trigger svg { flex-shrink: 0; color: var(--text-muted); transition: transform 0.2s ease; }
+.multi-trigger[aria-expanded="true"] {
+    background: var(--inner-bg-hover);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--primary-ring);
+}
+.multi-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.multi-trigger.has-value { color: var(--primary-color); font-weight: 600; }
+.multi-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.multi-menu {
+    position: fixed;
+    inset: auto; /* placed by SearchFilters under its button */
+    margin: 0;
+    padding: 4px;
+    min-width: 180px;
+    overflow-y: auto;
+    background: var(--surface);
+    color: var(--text-main);
+    border: var(--border-w) solid var(--surface-border);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+    font-size: 0.84rem;
+}
+.multi-menu:popover-open { display: flex; flex-direction: column; animation: menu-in 0.16s ease-out; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+
+.multi-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.multi-option:hover { background: var(--inner-bg); }
+.multi-option input { accent-color: var(--primary-color); margin: 0; cursor: pointer; }
+.multi-clear {
+    margin-top: 4px;
+    padding: 7px 8px 4px;
+    border: none;
+    border-top: 1px solid var(--divider);
+    background: none;
+    font-family: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+}
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    background: var(--primary-soft);
+    border: var(--border-w) solid var(--primary-ring);
+    border-radius: var(--radius-xs);
+    font-family: inherit;
+    font-size: 0.78rem;
+    color: var(--primary-color);
+    cursor: pointer;
+    transition: var(--transition);
+}
+.filter-chip:hover { border-color: var(--primary-color); }
+.filter-chip-key { font-weight: 600; }
+.filter-chip-x { font-size: 0.95rem; line-height: 1; }
+.clear-filters {
+    background: none;
+    border: none;
+    padding: 0 4px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+/* Page links under the result list. */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-top: var(--gap);
+    padding: 4px 0 var(--gap);
+}
+.pagination-summary { font-size: 0.82rem; color: var(--text-muted); }
+.pagination-summary strong { color: var(--text-main); }
+.pagination-pages { display: flex; align-items: center; gap: 4px; }
+.page-btn {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    background: var(--surface);
+    border: var(--border-w) solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-body);
+    cursor: pointer;
+    transition: var(--transition);
+}
+.page-btn:hover:not(:disabled) { border-color: var(--card-hover-border); color: var(--text-main); }
+.page-btn.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.page-btn:disabled { opacity: 0.4; cursor: default; }
+.page-gap { padding: 0 2px; color: var(--text-faint); }
+.pagination-note { flex-basis: 100%; font-size: 0.8rem; color: var(--text-muted); }
+
+
 
 /* =========================================
    PROFILE CARDS (listings)
@@ -306,6 +471,7 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     display: flex;
     flex-direction: column;
     gap: var(--card-gap);
+    position: relative; /* anchors the stretched "View details" link */
     height: 100%;
     padding: var(--card-pad-y) var(--card-pad-x);
     text-decoration: none;
@@ -314,7 +480,7 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .profile-card:hover { border-color: var(--card-hover-border); }
-.profile-card:focus-visible {
+.profile-card:has(.card-action:focus-visible) {
     outline: none;
     border-color: var(--primary-color);
     box-shadow: 0 0 0 3px var(--primary-ring);
@@ -356,13 +522,42 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     color: var(--text-muted);
 }
 
-.view-link {
-    font-weight: 600;
-    color: var(--text-main);
-    transition: var(--transition);
+/* "View details": a real link styled as a button; its ::after covers the whole card. */
+.card-action { flex-shrink: 0; }
+.card-action::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
 }
-.profile-card:hover .view-link,
-.profile-card.active .view-link { color: var(--primary-color); }
+.card-action:focus-visible { outline: none; }
+.profile-card:hover .card-action:not(.btn-outline) {
+    background-color: var(--primary-color);
+    color: var(--on-primary);
+}
+.profile-card.active .card-action {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.source-badges { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+
+.source-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--inner-border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+.source-badge[data-source="source_a"] { border-color: var(--source-a-border); color: var(--source-a-fg); }
+.source-badge[data-source="source_b"] { border-color: var(--source-b-border); color: var(--source-b-fg); }
 
 @keyframes fadeInUp {
     from { opacity: 0; transform: translateY(12px); }
@@ -512,7 +707,60 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 .browse-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* Title + one search toolbar across the full width of the page. */
-.search-top { flex-shrink: 0; margin-bottom: var(--gap); }
+.search-top {
+    flex-shrink: 0;
+    margin-bottom: var(--gap);
+    /* Shrinking search bar: slow, symmetric ease-in-out so the fold starts and ends gently. */
+    --compact-duration: 0.65s;
+    --compact-ease: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Folding parts (title, filter dropdowns): grid rows animate between full height and 0. */
+.collapsible {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+        grid-template-rows var(--compact-duration) var(--compact-ease),
+        opacity calc(var(--compact-duration) * 0.7) var(--compact-ease);
+}
+.collapsible-inner { min-height: 0; overflow: hidden; transition: visibility 0s; }
+
+/* COMPACT: while the listings are scrolled (hooks/compactSearch.ts). Search box, type toggles,
+   result count and active filter chips stay; title and dropdowns fold away. */
+.compact .collapsible { grid-template-rows: 0fr; opacity: 0; }
+/* Hidden parts cannot be tabbed into once folded. */
+.compact .collapsible-inner { visibility: hidden; transition: visibility 0s var(--compact-duration); }
+
+.search-toolbar,
+.filters-panel,
+.active-filters {
+    transition:
+        padding var(--compact-duration) var(--compact-ease),
+        row-gap var(--compact-duration) var(--compact-ease),
+        margin var(--compact-duration) var(--compact-ease),
+        border-color var(--compact-duration) var(--compact-ease);
+}
+.compact .search-toolbar { padding-block: 7px; row-gap: 8px; }
+.compact .filters-panel { padding-top: 8px; }
+.compact .active-filters { margin-top: 0; }
+/* No chips: the filter row disappears entirely. */
+.compact .search-toolbar:not(:has(.active-filters)) { row-gap: 0; }
+.compact .filters-panel:not(:has(.active-filters)) { padding-top: 0; border-top-color: transparent; }
+
+/* "Filters" button: only in the compact bar, opens it again. */
+.filters-toggle { display: none; gap: 6px; }
+.compact .filters-toggle { display: inline-flex; animation: vt-fade-in var(--compact-duration) var(--compact-ease) both; }
+.filters-toggle-count {
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--primary-color);
+    color: var(--on-primary);
+    font-size: 0.7rem;
+    line-height: 18px;
+    text-align: center;
+}
 .browse-page .page-header { margin-bottom: var(--gap); text-align: center; }
 .browse-page .page-header h1 { font-size: 1.25rem; }
 .browse-page .page-header p { font-size: 0.84rem; margin-top: 0.1rem; }
@@ -558,10 +806,13 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 .browse-list::-webkit-scrollbar,
 .browse-side::-webkit-scrollbar { display: none; }
 
-/* Listings are cut off exactly at the top edge of the profile card. While a listing scrolls
-   under that edge, its own top border stays pinned there until the whole card has passed,
-   so the cut always looks like a card edge, and the gap between cards shows no line. */
-.browse-list { padding-top: 0; margin-top: 0; }
+/* Listings are cut off exactly at the top and bottom edges of the profile card next to them.
+   While a listing scrolls under either edge, its own border stays pinned there until the
+   whole card has passed, so the cut always looks like a card edge, and the gap between cards
+   shows no line. */
+.browse-list { padding-block: 0; margin-block: 0; }
+/* Room below the last listings so they can still scroll to the top (set by browseTransition.ts). */
+.browse-list::after { content: ""; display: block; height: var(--end-space, 0px); }
 @media (min-width: 901px) {
     .browse-list .profile-card::before {
         content: "";
@@ -572,19 +823,86 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
         border-top: var(--border-w) solid;
         border-top-color: inherit; /* same colour as the card's border, also on hover and when selected */
         /* Sit exactly on the card's top border; stop short of the rounded corners. */
-        margin: calc(-1 * var(--card-pad-y) - var(--border-w)) calc(var(--radius) - var(--card-pad-x) - var(--border-w)) 0;
+        margin: calc(-1 * var(--border-w)) calc(var(--radius) - var(--card-pad-x) - var(--border-w)) 0;
     }
-    /* The pinned line can only travel inside the card's content box, so the card's vertical
-       padding moves onto its first and last children: same look, and the line stays until
-       the card's bottom border reaches the edge. */
-    .browse-list .profile-card { padding-bottom: 0; }
+    /* The same line at the bottom edge, on the card's bottom border. */
+    .browse-list .profile-card::after {
+        content: "";
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        flex-shrink: 0;
+        border-bottom: var(--border-w) solid;
+        border-bottom-color: inherit;
+        margin: 0 calc(var(--radius) - var(--card-pad-x) - var(--border-w)) calc(-1 * var(--border-w));
+    }
+    /* A pinned line can only travel inside the card's content box, so the card's vertical
+       padding moves onto its first and last children: same look, and each line stays until
+       the opposite border reaches the edge. */
+    .browse-list .profile-card { padding-block: 0; }
     .browse-list .profile-card-top { margin-top: calc(var(--card-pad-y) - var(--card-gap)); }
-    .browse-list .profile-card > :last-child { margin-bottom: var(--card-pad-y); }
+    .browse-list .profile-card > :last-child { margin-bottom: calc(var(--card-pad-y) - var(--card-gap)); }
 }
 
 .browse-side { display: flex; flex-direction: column; gap: var(--gap); }
 
-.detail-empty { padding: 2.5rem 1.5rem; }
+/* No profile open: the listings fill the whole width as a grid. */
+.browse:not(.is-open) { grid-template-columns: minmax(0, 1fr); }
+.browse:not(.is-open) .profile-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+/* =========================================
+   OPEN / CLOSE ANIMATION (View Transitions, see hooks/browseTransition.ts)
+   Cards glide from the grid into the left column; the detail card slides in from the right.
+   ========================================= */
+.browse-side { view-transition-name: profile-detail; }
+
+/* Ease-out-quint: starts quickly, settles gently. */
+:root { --browse-ease: cubic-bezier(0.22, 1, 0.36, 1); --browse-duration: 0.7s; }
+
+/* The rest of the page swaps at once instead of cross-fading a full-page picture. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+
+::view-transition-group(*) {
+    animation-duration: var(--browse-duration);
+    animation-timing-function: var(--browse-ease);
+}
+
+/* Listings: the box glides while the old and new picture blend quickly, so text never
+   looks stretched for long. (The named rules for root and profile-detail are more specific.) */
+::view-transition-old(*) { animation: vt-fade-out 0.22s ease-out both; }
+::view-transition-new(*) { animation: vt-fade-in 0.35s ease-in both; }
+
+/* Profile card: slides in from the right on open, out to the right on close,
+   and cross-fades when switching between profiles. */
+::view-transition-new(profile-detail) { animation: detail-in var(--browse-duration) var(--browse-ease) both; }
+::view-transition-old(profile-detail) { animation: detail-out 0.4s cubic-bezier(0.4, 0, 1, 1) both; }
+:root[data-browse-transition="switch"]::view-transition-new(profile-detail) { animation: vt-fade-in 0.3s ease both; }
+:root[data-browse-transition="switch"]::view-transition-old(profile-detail) { animation: vt-fade-out 0.2s ease both; }
+
+@keyframes detail-in { from { opacity: 0; transform: translateX(56px); } }
+@keyframes detail-out { to { opacity: 0; transform: translateX(56px); } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+
+/* The profile card fills the right column exactly: top and bottom line up with the list,
+   the footer sits at the bottom, and only a long profile scrolls, inside the card. */
+@media (min-width: 901px) {
+    .browse-side { overflow: hidden; }
+    .browse-side > .card {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+    .browse-side > .card::-webkit-scrollbar { display: none; }
+    .browse-side > .detail { display: flex; flex-direction: column; gap: 0; }
+    .browse-side > .detail .detail-footer { margin-top: auto; }
+    .browse-side > .detail .detail-sections { margin-bottom: 0.75rem; }
+}
 
 /* =========================================
    PROFILE DETAIL: one compact panel, sections split by thin lines
@@ -596,7 +914,8 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 .detail-title { flex: 1; min-width: 0; }
 .detail-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .detail-head h1 { font-size: 1.15rem; margin: 0 0 0.1rem; line-height: 1.3; }
-.detail-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+/* Website, "View on <source>" buttons and close; wrap under each other when space runs out. */
+.detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 
 .detail-close {
     width: 26px;
@@ -644,6 +963,70 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     color: var(--text-muted);
 }
 
+/* SIMILAR PROFILES: compact rows under the profile; each opens that profile. */
+.similar {
+    padding: 0.7rem 0 0.8rem;
+    border-top: 1px solid var(--divider);
+}
+.similar-heading {
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.similar-list {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 8px;
+}
+.similar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 100%;
+    padding: 8px 10px;
+    background: var(--inner-bg);
+    border: var(--border-w) solid var(--inner-border);
+    border-radius: var(--radius-sm);
+    color: inherit;
+    text-decoration: none;
+    transition: var(--transition);
+}
+a.similar-item:hover,
+a.similar-item:focus-visible {
+    outline: none;
+    background: var(--inner-bg-hover);
+    border-color: var(--primary-color);
+}
+a.similar-item:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
+.similar-avatar { width: 30px; height: 30px; font-size: 0.72rem; }
+.similar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.similar-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.similar-name {
+    font-size: 0.86rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.similar-name-row .type-pill { flex-shrink: 0; }
+.similar-main .meta-row { font-size: 0.74rem; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.similar-arrow { color: var(--text-faint); transition: var(--transition); }
+a.similar-item:hover .similar-arrow { color: var(--primary-color); transform: translateX(2px); }
+.similar-skeleton { background: transparent; }
+.similar-more {
+    margin-top: 0.5rem;
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
 /* =========================================
    SMALL SCREENS
    ========================================= */
@@ -654,11 +1037,9 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     .browse { grid-template-columns: 1fr; }
     .browse-list, .browse-side { overflow: visible; padding: 0; margin: 0; }
     .browse-side { order: -1; }
-    /* No profile open: drop the empty column so it does not add a second gap above the list. */
-    .browse-side:has(> .detail-empty) { display: none; }
     .search-toolbar .filters-second-row { flex-wrap: wrap; }
+    .filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .results-count { width: 100%; padding: 0; }
-    .detail-empty { display: none; }
 }
 
 @media (max-width: 768px) {
@@ -671,6 +1052,7 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     .filters-second-row { flex-direction: column; align-items: stretch; }
     .toggle-group { justify-content: space-between; }
     .btn-toggle { flex: 1; padding: 6px 8px; }
+    .pagination { justify-content: center; }
     .scroll-to-top { bottom: 1.2rem; right: 1.2rem; width: 42px; height: 42px; }
 }
 

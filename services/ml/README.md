@@ -8,9 +8,9 @@ loads `profiles`, calls them and writes the ML tables.
 | `to_profile_frame(df)` | done | the contract columns of `profiles`, NULLs -> empty |
 | `preprocess(df)` | done | adds `tokens` |
 | `build_features(df)` | done | adds `features` (L2-normalised TF-IDF) and returns the fitted model |
-| `compute_similar(df)` | day 4-5 | `similar_profiles`: `profile_id, similar_id, rank, score` (top 20 stored, API shows 10) |
-| `compute_partners(df)` | day 5-6 | `potential_partners`: `profile_id, partner_id, rank, score, reasons` |
-| `compute_clusters(df)` | day 6-7 | `cluster_assignments`: `profile_id, cluster_id, label` |
+| `compute_similar(df)` | done | `similar_profiles`: `profile_id, similar_id, rank, score` (top 20 stored, API shows 10) |
+| `compute_partners(df)` | done | `potential_partners`: `profile_id, partner_id, rank, score, reasons` (top 20) |
+| `compute_clusters(df)` | done | `cluster_assignments`: `profile_id, cluster_id, label`; `cluster_profiles(df)` also gives k, silhouettes and sizes |
 
 `run_id` is added by the runner when it writes. Names and ground-truth labels are never features.
 
@@ -32,6 +32,80 @@ length 1, so the dot product of two vectors is their cosine similarity.
   in 6 or more (376 words kept). A word in every profile gets IDF 0.
 - A vocabulary that comes out empty (too few profiles) raises a clear `ValueError`.
 
+## Similar profiles
+
+`compute_similar(profiles, k=20)` runs preprocess -> features -> top k. Cosine is the dot
+product of the unit vectors, computed as a sparse join on shared words (exact, built-in
+Spark only; pairs with no shared word are never generated). Ties are broken by
+`similar_id`. The plan's top 10 is what the API shows; 20 are stored so the API can drop
+merged or deleted profiles (docs/architecture.md, items 15 and 21).
+
+Hand check on the 2k seed (`python -m smarthelix_ml`): 5 profiles from 5 sectors all get
+neighbours from their own field; about 4 s for all 2,004 profiles. Known limit: TF-IDF
+matches identical words only, so Greek-only and English-only profiles almost never match
+each other; bilingual profiles are the bridge (multilingual embeddings are CUT-2).
+
+## Potential partners
+
+`compute_partners(profiles, k=20)`: who offers what a profile needs. Whole phrases are the
+terms ("website maintenance" is one term), normalised like the tokens, and only phrases
+offered by at least 4 profiles count (on the 2k seed typo phrases are offered by at most 3,
+real ones by 10 or more).
+
+```
+idf(p) = log((n + 1) / (df(p) + 1))            df = profiles offering p
+w_A(p) = idf(p) / ||idf over A's needs||       w_B(p) = idf(p) / ||idf over B's offers||
+base   = sum over p in needs(A) and offers(B) of w_A(p) * w_B(p)       (cosine, 0..1)
+raw    = base + 0.05 * [same region] + 0.05 * [different profile type]
+score  = raw / 1.10                                                    (0..1)
+```
+
+Dividing by the largest possible raw value (1 + both boosts) keeps partner scores in 0..1,
+like similar-profile scores, so the UI can show them as percentages; the ranking is the same
+as ranking by `raw`. Profiles with no needs (198 on the seed) or only typo'd needs (19) get
+no partners, so the UI needs an empty state for the panel.
+
+B is a candidate only if it covers at least one of A's needs; `reasons` is the JSON text
+`{"matched_needs": [...]}` with those needs in A's own wording (the runner writes it to the
+jsonb column). Chosen by measurement on the 2k seed, labels used for inspection only: share
+of top-10 partners from an archetype A really needs is 95.8% for cosine, 93.9% for the SQL
+rule in `db/seeds/003_dev_partners.sql`, 92.7% for idf-weighted coverage. Cosine favours
+focused providers (5.8 offers on average) over padded lists (8.5). The 0.05 boosts raise
+same-region partners in the top 10 from 14% to 34% and different-type from 62% to 84%,
+at 94.4%. Known limits: a need with a typo never matches (19 of 1,806 profiles get no
+partner for that reason), and needs and offers in different languages do not match.
+
+## Clusters
+
+`cluster_profiles(profiles)` → `ClusterResult` (`assignments`, `k`, `silhouette`,
+`silhouette_by_k`, `labels`, `sizes`, `metrics()` for `ml_runs.metrics`);
+`compute_clusters(profiles)` returns just the assignments.
+
+- Features: the TF-IDF tokens plus the sector as a token repeated 3 times (the brief asks for
+  "sector, content and skills"). With text alone, TF-IDF splits some fields into a Greek and
+  an English cluster; the sector is an English code in both, so it bridges them.
+- KMeans with cosine distance, k from 4 to 12, 10 random starts per k; the best cosine
+  silhouette picks the start and then k. With 5 starts, the result depended on the seed.
+- Cluster ids are renumbered by size (0 = largest). Labels are the 3 most distinctive words
+  of each cluster (centroid minus the other centroids), in their usual spelling with
+  accents; a sector token shows as the sector name. Names are never used.
+- A profile with no words gets no cluster (the API shows `cluster: null`).
+
+On the 2k seed (labels for inspection only):
+
+| Sector weight | k picked | NMI | purity | single-language clusters |
+|---|---|---|---|---|
+| ×1 | 12 | 0.928 | 96.2% | 5 |
+| ×2 | 11 | 0.980 | 99.8% | 2 |
+| **×3 (used)** | **10** | **0.999** | **100%** | **0** |
+| ×4 | 12 | 0.928 | 94.5% | 0 |
+
+Result: k=10, silhouette 0.228 (k=11 scores 0.227), clusters of about 200 such as
+"finance · consulting · funding" and "tourism · hospitality · τουριστικές"; about 60 s.
+The near-perfect match is partly the synthetic data, whose sectors follow the fields
+closely; real industry fields are messier, and the best weight is sensitive (×2 and ×4
+already differ).
+
 ## Run
 
 Python 3.11 and Java 17. From the repo root, with the stack up and seeds loaded:
@@ -45,6 +119,6 @@ cd src && python -m smarthelix_ml     # load profiles over JDBC, print token and
 
 Database: `ML_DATABASE_URL` (postgres://...), default is the local compose database.
 On Windows, Git Bash rewrites `/seeds/...`: prefix `pnpm db:seed` with `MSYS_NO_PATHCONV=1`.
-PySpark 3.5 needs numpy < 2 (pinned in pyproject.toml); in a shared venv that also means pandas < 3.
+PySpark 3.5 needs numpy < 2, and `vector_to_array` imports pandas, which must then be < 3 (both pinned in pyproject.toml).
 Windows without `winutils.exe`: reading and computing work (the JDBC jar goes on the
 driver classpath); writing Parquet for the benchmark will need winutils or Docker.

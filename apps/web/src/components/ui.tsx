@@ -1,4 +1,4 @@
-import {TYPE_LABELS, type ProfileType} from "../api";
+import {sourceLabel, TYPE_LABELS, type ProfileType} from "../api";
 
 // Small building blocks shared by the pages.
 
@@ -6,6 +6,16 @@ export function TypePill({type}: {type: ProfileType}) {
     return (
         <span className="type-pill" data-type={type}>
             {TYPE_LABELS[type]}
+        </span>
+    );
+}
+
+// Shows which platform a profile was imported from.
+export function SourceBadge({name}: {name: string}) {
+    return (
+        <span className="source-badge" data-source={name} title={`Imported from ${sourceLabel(name)}`}>
+            <Icon path="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" size={11} />
+            {sourceLabel(name)}
         </span>
     );
 }

@@ -1,0 +1,41 @@
+pair_id,profile_id_a,profile_id_b,source_id_a,source_id_b,name_a,name_b,region,website_kind,name_variant,same_business
+1,54583001-64f3-531e-991e-eae40260a128,3c9546e8-9167-5b93-93d0-ec2e95981d15,a-seed-2001,b-seed-2002,Vorias Web Studio,VORIAS WEB STUDIO,Western Greece,same_domain,upper,true
+2,a9d8dd45-2c2f-5304-9ade-68d4378c619b,e6c4cae5-19dd-5830-b6cb-bc90187cfece,a-seed-2003,b-seed-2004,Kosmos Creative,kosmos creative,Central Macedonia,same_domain,lower,true
+3,e0a77cd3-d6f8-5cbb-88a7-38b2f4b8fc9f,1d98a668-dd99-5f00-8c90-d2f8afdefb55,a-seed-2005,b-seed-2006,Alonissos Agri Sensors,alonissos agri sensors,Attica,one_side_none,lower,true
+4,d723c0d4-02d0-5a90-a5d8-27f8041a4ec0,f8ddc175-7ef7-5ffc-983a-7a2992c480e4,a-seed-2007,b-seed-2008,Atlas Accounting,ATLAS ACCOUNTING,North Aegean,different_website,upper,false
+5,77357eb1-d74f-5fa5-96fa-c1b6d811ba34,a720ca44-62fc-5816-ad16-01346aff23f1,a-seed-2009,b-seed-2010,Εργαστήριο Helios,εργαστήριο helios,Ionian Islands,both_none,lower,true
+6,a5e3fb68-c116-504a-a979-8bc3fb06aa2d,21ef38f2-cfbe-51dd-bf3d-0f8747e1d8f9,a-seed-2011,b-seed-2012,Navarino Logistics,NAVARINO LOGISTICS,Attica,same_domain,upper,true
+7,8712b546-5a5e-57b8-b109-70bb379c5c99,c1d42f02-1221-5fd6-ab54-1e7a9eea8103,a-seed-2013,b-seed-2014,Lefkada UX,LEFKADA UX,Attica,same_domain,upper,true
+8,064e2dad-4ffb-5fab-8b4e-321b8004ab6a,90865df1-2658-5536-939a-dbd82e12aa82,a-seed-2015,b-seed-2016,Sparta Smart Farming,SPARTA SMART FARMING,Attica,same_domain,upper,true
+9,dce3cc2c-4e65-5197-a7e8-422dd919ba3d,9c5d6f8e-9258-57a6-8a24-7e604a9f2d6c,a-seed-2017,b-seed-2018,Ταξίδια Meltemi,ΤΑΞΊΔΙΑ MELTEMI,Eastern Macedonia and Thrace,same_domain,upper,true
+10,5a44e8a9-7c45-5af8-a48e-09fe37b36cdc,de5ae640-8e29-5a47-8fba-60e4af069bbd,a-seed-2019,b-seed-2020,Samos UX,SAMOS UX,Attica,same_domain,upper,true
+11,5ea7f1d0-8b7f-58b9-84c4-2bb9150282e2,0d48ee2f-0ac8-5636-aaf0-53b9a96f1fbd,a-seed-2021,b-seed-2022,Rodon Courier,rodon courier,Western Greece,same_domain,lower,true
+12,e92e42e8-7542-5e37-b774-5ac73156abe7,4b01d15d-3c28-51ee-b0e0-d5b640719a1b,a-seed-2023,b-seed-2024,Amalthia UX,AMALTHIA UX,Central Macedonia,both_none,upper,true
+13,9975a823-5cc4-5c46-bcbf-d8a1e88b151d,1273995b-3c61-50db-86da-91556bbf1b51,a-seed-2025,b-seed-2026,Cypress Accounting,CYPRESS ACCOUNTING,South Aegean,one_side_none,upper,true
+14,8716cf09-deff-5c39-8f6b-45a56d385c55,90b9c09c-929d-525a-aeca-84eea39423a8,a-seed-2027,b-seed-2028,Ταξίδια Iris,ΤΑΞΊΔΙΑ IRIS,Peloponnese,one_side_none,upper,true
+15,31de7358-59fb-519c-8d13-debb64e9e975,d85ffb74-a166-537e-99bd-14a319b4cd83,a-seed-2029,b-seed-2030,Επικοινωνία Aeolus,Επικοινωνια Aeolus,Central Macedonia,same_domain,accents,true
+16,7fe23351-7c08-5ada-948b-96276385ee82,3474954e-b135-5685-bb65-3457caf62f64,a-seed-2031,b-seed-2032,Βίντεο Atlas ΑΕ,Βίντεο Atlas Α.Ε.,Attica,same_domain,company_form,true
+17,3d0677e3-6c14-5531-9f06-fc9692eb7334,7bb35534-eeeb-5178-8d09-93b03cd8338e,a-seed-2033,b-seed-2034,Νομικό Γραφείο Hermes,Νομικό  Γραφείο  Hermes.,Peloponnese,different_website,spacing,false
+18,47fec64c-e88d-581d-b673-82bf388e99c2,710dfc8e-8073-5a45-b72a-20ac36e74077,a-seed-2035,b-seed-2036,Elpida Logistics,ELPIDA LOGISTICS,Central Macedonia,same_domain,upper,true
+19,fc063909-97b1-5f19-80ba-32bd2e159203,33a357b5-56dd-568b-982c-e10cc9632a63,a-seed-2037,b-seed-2038,Kosmos Accounting,KOSMOS ACCOUNTING,Central Macedonia,same_domain,upper,true
+20,d6b6c6c9-e928-54b9-9a4f-953f1b7baad3,e78cee2d-1a3d-5dd1-86a1-a953fc4abef6,a-seed-2039,b-seed-2040,Κεραμικά Cypress,Κεραμικα Cypress,Western Greece,different_website,accents,false
+21,bd8ab105-2fd8-5f2e-a4b9-37baf769b952,3a31b13d-9534-5e9b-9253-af51d3ace3da,a-seed-2041,b-seed-2042,Αρτοποιείο Notos,ΑΡΤΟΠΟΙΕΊΟ NOTOS,Crete,same_domain,upper,true
+22,b0027bcf-9250-5cae-9b2a-e37536481a8d,b7938cc9-ad6c-5337-939c-0a0c26dda84a,a-seed-2043,b-seed-2044,Kymata Design Studio,kymata design studio,Peloponnese,different_website,lower,false
+23,860a2845-c52d-50a6-b9e6-822dfe5590c6,a11285ef-3e7a-587e-a7ab-c16815d25718,a-seed-2045,b-seed-2046,Gaia Films,Gaia  Films.,Ionian Islands,both_none,spacing,true
+24,e5310577-d025-5b50-8f59-46a5230c27b4,de7f270f-c619-5673-adf0-58286f038ece,a-seed-2047,b-seed-2048,Mani Guesthouse,MANI GUESTHOUSE,Western Greece,same_domain,upper,true
+25,fdfca4d7-5cfa-5161-a95d-1e7f08533b81,d88d1dc9-c0cc-5698-81e8-93eae012502c,a-seed-2049,b-seed-2050,Ιστοσελίδες Lesvos,Ιστοσελίδες  Lesvos.,Attica,same_domain,spacing,true
+26,6426b98c-eea1-5e1e-bed7-f7e78235e34d,27a97d92-57fd-5522-86e9-83f379f2b00f,a-seed-2051,b-seed-2052,Ταξίδια Patmos,Ταξίδια  Patmos.,Attica,same_domain,spacing,true
+27,64e07ca2-5e5f-55e9-8909-25788ed263b6,fa5d9376-281f-5199-b55e-393957f70a76,a-seed-2053,b-seed-2054,Ξενώνας Rodon,Ξενώνας  Rodon.,South Aegean,same_domain,spacing,true
+28,13a5a9b1-30c1-5652-b83e-7a1207e44a86,ce75c071-c2e9-5608-b377-baddd9aca4f9,a-seed-2055,b-seed-2056,Λογιστικό Γραφείο Athena,Λογιστικο Γραφειο Athena,Thessaly,one_side_none,accents,true
+29,d2d53119-e649-5922-a445-e34acb7282ab,10cc6095-d2aa-5696-96c4-4a8e11bce7e5,a-seed-2057,b-seed-2058,Meteora Smart Farming,METEORA SMART FARMING,Epirus,same_domain,upper,true
+30,58e84838-87e2-56bb-a51a-bd738a4d5be9,072466c1-b5f2-578d-a407-b0fbbd883e9d,a-seed-2059,b-seed-2060,Nova Accounting,Nova  Accounting.,Crete,both_none,spacing,true
+31,61cd5f3f-fac3-573d-b43d-44623720a1d4,bb62be4d-0e8f-50ee-99ba-5efb77b7f87f,a-seed-2061,b-seed-2062,Lyra Catering,LYRA CATERING,Crete,same_domain,upper,true
+32,6cefc8a2-2830-55e4-a263-cf73a8db7dde,fbd9577b-0242-5c68-8f62-56071d40fac1,a-seed-2063,b-seed-2064,Εργαστήριο Navarino,εργαστήριο navarino,Eastern Macedonia and Thrace,different_website,lower,false
+33,d8ddaecb-f78f-5857-b38d-2b6e0725fa74,c29a2702-5e41-56b6-b1d2-459a412bc682,a-seed-2065,b-seed-2066,Paros Films,paros films,Attica,same_domain,lower,true
+34,7a84633c-2839-5b86-a09b-17e784d10001,3febfb4d-f3d3-5a02-9909-135472fb47a2,a-seed-2067,b-seed-2068,Φούρνος Paros,ΦΟΎΡΝΟΣ PAROS,Attica,same_domain,upper,true
+35,c9cdef1d-a4c9-582a-91b4-e330c12e5d99,ab2d55ba-e05d-5860-9975-c74e86f72df7,a-seed-2069,b-seed-2070,Μεταφορές Nafsika,ΜΕΤΑΦΟΡΈΣ NAFSIKA,Central Macedonia,one_side_none,upper,true
+36,51747850-3548-55fa-bfe4-85179e7e3a94,f52c5f55-8421-5521-9b7e-c290d1750bae,a-seed-2071,b-seed-2072,Rodon Crafts,rodon crafts,Peloponnese,same_domain,lower,true
+37,cd064d60-79fb-5228-b6f3-791d3707ca2c,3fd5185c-d5fe-5835-8000-a7f2775875ac,a-seed-2073,b-seed-2074,Anemos Photo,Anemos  Photo.,Central Macedonia,same_domain,spacing,true
+38,72c476e8-b1ba-55d1-b180-74f27e47d6d1,1472dd10-a70a-5603-8f54-e785b2639a3d,a-seed-2075,b-seed-2076,Επικοινωνία Pelion,Επικοινωνια Pelion,South Aegean,one_side_none,accents,true
+39,e0a46e1d-f85b-5699-a359-4a3f1898b39d,bf1c0edd-dd2c-50d7-a7a9-cce63dc246cd,a-seed-2077,b-seed-2078,Helios Logistics SA,Helios Logistics S.A.,Central Macedonia,same_domain,company_form,true
+40,a45c0313-9591-5f79-a7a8-ac585a3c4458,0fe2059e-fcf0-5700-bd66-c535e494a655,a-seed-2079,b-seed-2080,Ζαχαροπλαστείο Nova,Ζαχαροπλαστειο Nova,Central Macedonia,different_website,accents,false

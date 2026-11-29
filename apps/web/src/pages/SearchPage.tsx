@@ -1,21 +1,51 @@
+import {useRef} from "react";
 import {Link, Outlet, useLocation, useParams} from "react-router";
 import {TYPE_LABELS} from "../api";
-import {TYPES, useProfileSearch} from "../hooks/profiles";
-import {Meta, PillList, TypePill} from "../components/ui";
+import {loadProfile, PER_PAGE, TYPES, useProfileSearch} from "../hooks/profiles";
+import {Meta, PillList, SourceBadge, TypePill} from "../components/ui";
+import {useBrowseTransition} from "../hooks/browseTransition";
+import type {ProfileOutletContext} from "./ProfilePage";
+import {useCompactSearch} from "../hooks/compactSearch";
+import SearchFilters from "../components/SearchFilters";
+import Pagination from "../components/Pagination";
 
-// Browse view: full-width search bar on top, listings on the left, the selected profile on the right.
+// Browse view: full-width search bar on top. With no profile open the listings fill a grid;
+// opening one eases the grid into a left column and shows the profile on the right.
 export default function SearchPage() {
-    const {q, type, result, error, loading, updateParams, handleSubmit} = useProfileSearch();
+    const {
+        q,
+        type,
+        filters,
+        activeFilterCount,
+        page,
+        lastPage,
+        totalPages,
+        result,
+        error,
+        loading,
+        updateParams,
+        clearFilters,
+        clearAll,
+        handleSubmit,
+    } = useProfileSearch();
     const {search} = useLocation();
+    const listRef = useRef<HTMLDivElement>(null);
     const {id: openId} = useParams();
+    const {go, linkHandler} = useBrowseTransition(listRef, openId, loading ? null : result);
+    const {compact, expand} = useCompactSearch(listRef);
 
     return (
-        <section className="browse-page">
+        <section className={`browse-page${compact ? " compact" : ""}`}>
             <div className="search-top">
-                <header className="page-header">
-                    <h1>Find the right partner</h1>
-                    <p>Search SMEs, young entrepreneurs and freelancers by name, skill, service or region.</p>
-                </header>
+                {/* Title folds away while the listings are scrolled (see useCompactSearch). */}
+                <div className="collapsible">
+                    <div className="collapsible-inner">
+                        <header className="page-header">
+                            <h1>Find the right partner</h1>
+                            <p>Search SMEs, young entrepreneurs and freelancers by name, skill, service or region.</p>
+                        </header>
+                    </div>
+                </div>
 
                 <div className="card filters-card search-toolbar">
                     <form key={q} role="search" className="search-row" onSubmit={handleSubmit}>
@@ -44,7 +74,7 @@ export default function SearchPage() {
                                 type="button"
                                 className={`btn-toggle${type === undefined ? " active" : ""}`}
                                 aria-pressed={type === undefined}
-                                onClick={() => updateParams({q})}
+                                onClick={() => updateParams({type: undefined})}
                             >
                                 All
                             </button>
@@ -54,13 +84,23 @@ export default function SearchPage() {
                                     type="button"
                                     className={`btn-toggle${type === t ? " active" : ""}`}
                                     aria-pressed={type === t}
-                                    onClick={() => updateParams({q, type: t})}
+                                    onClick={() => updateParams({type: t})}
                                 >
                                     {TYPE_LABELS[t]}
                                 </button>
                             ))}
                         </div>
                     </div>
+
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-outline filters-toggle"
+                        onClick={expand}
+                        tabIndex={compact ? 0 : -1}
+                        aria-hidden={!compact}
+                    >
+                        Filters{activeFilterCount > 0 && <span className="filters-toggle-count">{activeFilterCount}</span>}
+                    </button>
 
                     <p className="results-count" aria-live="polite">
                         {loading || !result ? "Searching…" : (
@@ -69,11 +109,19 @@ export default function SearchPage() {
                             </>
                         )}
                     </p>
+
+                    <SearchFilters
+                        filters={filters}
+                        activeFilterCount={activeFilterCount}
+                        skillSuggestions={skillSuggestions(result?.items.flatMap((p) => p.skills) ?? [])}
+                        onChange={updateParams}
+                        onClear={clearFilters}
+                    />
                 </div>
             </div>
 
-            <div className="browse">
-                <div className="browse-list">
+            <div className={`browse${openId ? " is-open" : ""}`}>
+                <div className="browse-list" ref={listRef}>
                     {loading && <SkeletonList />}
 
                     {error && !loading && (
@@ -90,9 +138,13 @@ export default function SearchPage() {
                                 <div className="card state-card">
                                     <div className="state-icon">🔍</div>
                                     <h2>No profiles match your search</h2>
-                                    <p>Try fewer words or a different profile type.</p>
-                                    <button type="button" className="btn btn-outline" onClick={() => updateParams({})}>
-                                        Clear search
+                                    <p>
+                                        {activeFilterCount > 0
+                                            ? "Try removing a filter or using fewer words."
+                                            : "Try fewer words or a different profile type."}
+                                    </p>
+                                    <button type="button" className="btn btn-outline" onClick={clearAll}>
+                                        Clear search and filters
                                     </button>
                                 </div>
                             ) : (
@@ -102,45 +154,83 @@ export default function SearchPage() {
                                         const isOpen = p.id === openId;
                                         return (
                                             <li key={p.id}>
-                                                <Link
-                                                    to={{pathname: isOpen ? "/" : `/profiles/${p.id}`, search}}
+                                                <article
                                                     className={`card profile-card${isOpen ? " active" : ""}`}
-                                                    aria-current={isOpen ? "page" : undefined}
-                                                    title={isOpen ? "Click again to close this profile" : undefined}
+                                                    data-card-id={p.id}
+                                                    // Start loading on hover, so opening has the data ready.
+                                                    onPointerEnter={() => void loadProfile(p.id).catch(() => undefined)}
+                                                    onFocus={() => void loadProfile(p.id).catch(() => undefined)}
+                                                    aria-labelledby={`card-${p.id}`}
                                                     style={{animationDelay: `${Math.min(i, 10) * 40}ms`}}
                                                 >
                                                     <div className="profile-card-top">
-                                                        <h2 className="profile-card-name">{p.name}</h2>
+                                                        <h2 className="profile-card-name" id={`card-${p.id}`}>{p.name}</h2>
                                                         <TypePill type={p.type} />
                                                     </div>
                                                     <Meta sector={p.sector} region={p.region} />
-                                                    <p className="profile-card-desc">{p.description}</p>
+                                                    {/* Summary: clamped to two lines, full text on hover. */}
+                                                    <p className="profile-card-desc" title={p.description}>
+                                                        {p.description}
+                                                    </p>
                                                     {p.skills.length > 0 && <PillList items={p.skills} max={4} />}
                                                     <div className="profile-card-footer">
-                                                        <span>via {p.sources.join(", ")}</span>
-                                                        <span className="view-link">{isOpen ? "Close profile" : "View profile →"}</span>
+                                                        <div className="source-badges" aria-label="Sources">
+                                                            {p.sources.map((s) => (
+                                                                <SourceBadge key={s} name={s} />
+                                                            ))}
+                                                        </div>
+                                                        {/* Its ::after stretches over the card, so the whole card stays clickable. */}
+                                                        <Link
+                                                            to={{pathname: isOpen ? "/" : `/profiles/${p.id}`, search}}
+                                                            onClick={linkHandler(
+                                                                {pathname: isOpen ? "/" : `/profiles/${p.id}`, search},
+                                                                isOpen ? undefined : p.id,
+                                                            )}
+                                                            className={`btn btn-sm card-action${isOpen ? " btn-outline" : ""}`}
+                                                            aria-current={isOpen ? "page" : undefined}
+                                                            aria-label={`${isOpen ? "Close details for" : "View details for"} ${p.name}`}
+                                                        >
+                                                            {isOpen ? "Close details" : "View details"}
+                                                        </Link>
                                                     </div>
-                                                </Link>
+                                                </article>
                                             </li>
                                         );
                                     })}
                                 </ul>
                             )}
+
+                            {result.total > 0 && (
+                                <Pagination
+                                    page={page}
+                                    lastPage={lastPage}
+                                    totalPages={totalPages}
+                                    total={result.total}
+                                    perPage={PER_PAGE}
+                                    onChange={(n) => {
+                                        updateParams({page: n});
+                                        listRef.current?.scrollTo({top: 0});
+                                        window.scrollTo({top: 0});
+                                    }}
+                                />
+                            )}
                         </>
                     )}
                 </div>
 
-                <aside className="browse-side">
-                    {openId ? (
-                        <Outlet />
-                    ) : (
-                        <div className="card state-card detail-empty">
-                            <div className="state-icon">👈</div>
-                            <h2>Select a profile</h2>
-                            <p>Pick a listing on the left to see its skills, services and what it is looking for.</p>
-                        </div>
-                    )}
-                </aside>
+                {openId && (
+                    <aside className="browse-side">
+                        {/* The profile's close button animates back to the grid through this context. */}
+                        <Outlet
+                            context={
+                                {
+                                    closeProfile: () => void go({pathname: "/", search}, undefined),
+                                    openProfile: (id: string) => void go({pathname: `/profiles/${id}`, search}, id),
+                                } satisfies ProfileOutletContext
+                            }
+                        />
+                    </aside>
+                )}
             </div>
         </section>
     );
@@ -158,4 +248,9 @@ function SkeletonList() {
             ))}
         </ul>
     );
+}
+
+// Unique skills of the current results, alphabetical, as suggestions for the skill filter.
+function skillSuggestions(skills: string[]): string[] {
+    return [...new Set(skills)].sort((a, b) => a.localeCompare(b));
 }
