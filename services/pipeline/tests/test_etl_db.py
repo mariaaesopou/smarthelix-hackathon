@@ -3,14 +3,18 @@
 Fails when the database is unreachable; SKIP_DB_TESTS=1 skips on purpose.
 """
 
+import csv
+import json
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 import psycopg
 import pytest
 
 from pipeline.connectors.base import Mapped, Page
-from pipeline.connectors.source_a import to_normalized
+from pipeline.connectors.source_a import SourceAConnector, to_normalized
+from pipeline.connectors.source_b import SourceBConnector
 from pipeline.etl.load import erasure_key
 from pipeline.etl.run import OVERLAP, run_etl
 
@@ -257,6 +261,12 @@ def test_same_name_and_region_from_two_sources_become_one_profile(conn):
     assert conn.execute("SELECT count(*) FROM profiles WHERE merged_into = %s", (survivor,)).fetchone()[0] == 1
 
 
+def test_a_company_form_matches_with_or_without_dots(conn):
+    sync(conn, [raw(1, company_name="Zzqetl Bakery ΑΕ"), raw(2, company_name="Zzqetl Studio SA")],
+         [rawb(1, company_name="Zzqetl Bakery Α.Ε."), rawb(2, company_name="ZZQETL Studio S.A.")])
+    assert len(visible(conn)) == 2, "each pair is one profile, with or without the dots"
+
+
 def test_the_business_type_wins_whatever_the_arrival_order(conn):
     startup = {"category": "Startup"}
     sync(conn, [raw(1, **startup)], [rawb(1)])           # young entrepreneur first, then an SME
@@ -321,6 +331,53 @@ def test_matching_websites_raise_the_confidence_and_platform_pages_do_not(conn):
         " WHERE ps.match_method = 'name_region' AND p.name LIKE 'Zzqetl%'").fetchall())
     assert rows["Zzqetl Company 1"] == pytest.approx(0.9)
     assert rows["Zzqetl Company 2"] == pytest.approx(0.8)
+
+
+def test_two_own_different_websites_are_not_merged_but_a_missing_one_is(conn):
+    sync(conn, [raw(1, website="https://one.example.gr"), raw(2, website="https://one.example.gr"),
+                raw(3, website="https://www.three.example.gr")],
+         [rawb(1, website="https://two.example.gr"), rawb(2, website=None),
+          rawb(3, website="https://three.example.gr/about")])
+    names = [p[1] for p in visible(conn)]
+    assert names.count("Zzqetl Company 1") == 2, "same name and region, different own domains: two businesses"
+    assert names.count("Zzqetl Company 2") == 1, "one side without a website still merges"
+    assert names.count("Zzqetl Company 3") == 1, "the same domain still merges"
+
+
+# ---- the planted pairs: both mock sources synced, merges compared with the ground truth ----
+
+REPO = Path(__file__).parents[3]
+FIXTURES = REPO / "services/mock-sources/fixtures"
+PAIRS = REPO / "benchmarks/ground_truth/dedup_pairs.csv"
+
+
+def fixture(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def test_the_planted_pairs_merge_exactly_as_the_ground_truth_says(conn):
+    a_rows, b_rows = fixture("source_a.json"), fixture("source_b.json")
+    # This test syncs the real source names, so drop any seeded rows of theirs (rolled back below).
+    conn.execute("DELETE FROM profiles WHERE id IN (SELECT ps.profile_id FROM profile_sources ps"
+                 " JOIN source_records sr ON sr.id = ps.source_record_id"
+                 " WHERE sr.source IN ('source_a', 'source_b'))")
+    conn.execute("DELETE FROM source_records WHERE source IN ('source_a', 'source_b')")
+    run_etl(conn, SourceAConnector("http://mock", get=lambda url, params=None: {"data": a_rows, "next_page": None}), "full")
+    run_etl(conn, SourceBConnector("http://mock", get=lambda url, params=None: b_rows), "full")
+
+    profile_of = dict(conn.execute(
+        "SELECT sr.source_id, ps.profile_id FROM profile_sources ps"
+        " JOIN source_records sr ON sr.id = ps.source_record_id"
+        " WHERE sr.source IN ('source_a', 'source_b')").fetchall())
+    pairs = list(csv.DictReader(PAIRS.open(encoding="utf-8")))
+    merged = {p["pair_id"]: profile_of[p["source_id_a"]] == profile_of[p["source_id_b"]] for p in pairs}
+
+    missed = [p["pair_id"] for p in pairs if p["same_business"] == "true" and not merged[p["pair_id"]]]
+    wrongly = [p["pair_id"] for p in pairs if p["same_business"] == "false" and merged[p["pair_id"]]]
+    assert not missed, f"same business but not merged: pairs {missed}"
+    assert not wrongly, f"different businesses but merged: pairs {wrongly}"
+    shared = len(profile_of) - len(set(profile_of.values()))
+    assert shared == sum(p["same_business"] == "true" for p in pairs), "a merge outside the planted pairs"
 
 
 # ---- seeded profiles: the seed stores raw = '{}' for every source record ----

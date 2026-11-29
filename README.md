@@ -89,10 +89,11 @@ pnpm etl:b --mode full   # import source B (freelancers)
 Connectors and how a run works: [services/pipeline/README.md](services/pipeline/README.md).
 
 `db:seed` loads `db/seeds/001_dev.sql` (4 hand-written profiles with ML results)
-and `db/seeds/002_profiles.sql` (2,000 generated profiles), then
+and `db/seeds/002_profiles.sql` (2,000 generated profiles plus 40 businesses planted in both sources), then
 `db/seeds/003_dev_partners.sql` (hand-made partners until the Spark matchmaking
 job exists). All are safe to run
-again. To regenerate the 2,000 profiles and the mock-source data:
+again. To regenerate the profiles and the mock-source data (the planted pairs and their
+true labels go to `benchmarks/ground_truth/dedup_pairs.csv`, for measuring dedup):
 
 ```bash
 python benchmarks/generate/generate_seed_profiles.py

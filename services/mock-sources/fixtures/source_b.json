@@ -858,6 +858,36 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2072",
+  "fullName": "rodon crafts",
+  "bio": "Experienced in ceramics and food safety. Our services: craft workshops, custom-made pieces.",
+  "field": "retail",
+  "area": "Peloponnese",
+  "expertise": [
+   "ceramics",
+   "food safety",
+   "organisation"
+  ],
+  "offers": [
+   "craft workshops",
+   "custom-made pieces",
+   "handmade gifts"
+  ],
+  "seeking": [
+   "promotional videos",
+   "cnotent writing",
+   "freight transport"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.rodoncrafts2071.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2072",
+  "modifiedAt": "2026-06-04T06:41:00Z",
+  "hourlyRate": 75,
+  "availability": "weekends"
+ },
+ {
   "ref": "b-seed-1993",
   "fullName": "Notos Design Studio",
   "bio": "Στην Notos Design Studio προσφέρουμε σχεδίαση εμπειρίας χρήστη, διαχείριση έργων και υπηρεσίες γύρω από εφοδιαστική αλυσίδα.",
@@ -1732,6 +1762,37 @@
   "modifiedAt": "2026-06-10T14:42:00Z",
   "hourlyRate": 84,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2030",
+  "fullName": "Επικοινωνια Aeolus",
+  "bio": "Επικοινωνια Aeolus: εξειδικευόμαστε σε ανάλυση αγοράς και SEO.",
+  "field": "advertising",
+  "area": "Central Macedonia",
+  "expertise": [
+   "ανάλυση αγοράς",
+   "SEO",
+   "Google Ads",
+   "στρατηγική περιεχομένου",
+   "διαχείριση έργων"
+  ],
+  "offers": [
+   "βελτιστοποίηση SEO",
+   "συσκευασία και αποστολή",
+   "γραφή κειμένων",
+   "διαφημιστικές καμπάνιες"
+  ],
+  "seeking": [
+   "εναέρια λήψη"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "http://www.aeolus2029.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2030",
+  "modifiedAt": "2026-06-11T00:02:00Z",
+  "hourlyRate": 83,
+  "availability": "weekends"
  },
  {
   "ref": "b-seed-1235",
@@ -3358,6 +3419,33 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2042",
+  "fullName": "ΑΡΤΟΠΟΙΕΊΟ NOTOS",
+  "bio": "ΑΡΤΟΠΟΙΕΊΟ NOTOS: εξειδικευόμαστε σε λιανική πώληση και συσκευασία.",
+  "field": "food",
+  "area": "Crete",
+  "expertise": [
+   "λιανική πώληση",
+   "συσκευασία",
+   "ψήσιμο ψωμιού",
+   "διαχείριση αποθήκης",
+   "τοπικά προϊόντα"
+  ],
+  "offers": [
+   "catering εκδηλώσεων",
+   "παραδοσιακές συνταγές"
+  ],
+  "seeking": [],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://www.notos2041.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2042",
+  "modifiedAt": "2026-06-22T06:36:00Z",
+  "hourlyRate": 30,
+  "availability": "weekends"
+ },
+ {
   "ref": "b-seed-779",
   "fullName": "Vorias Photo",
   "bio": "Εμπειρία σε φωτογαρφία και μοντάζ βίντεο. Οι υπηρεσίες μας: διαφημιστικά βίντεο, φωτογράφιση εκδηλώσεων.",
@@ -3635,6 +3723,35 @@
   "modifiedAt": "2026-06-24T19:34:00Z",
   "hourlyRate": 89,
   "availability": "weekends"
+ },
+ {
+  "ref": "b-seed-2032",
+  "fullName": "Βίντεο Atlas Α.Ε.",
+  "bio": "Εμπειρία σε μοντάζ βίντεο και φωτογραφία προϊόντων. Οι υπηρεσίες μας: εναέρια λήψη, φωτογραφία ξενοδοχείων.",
+  "field": "media",
+  "area": "Attica",
+  "expertise": [
+   "μοντάζ βίντεο",
+   "φωτογραφία προϊόντων",
+   "φωτογραφία",
+   "λήψεις με drone"
+  ],
+  "offers": [
+   "εναέρια λήψη",
+   "φωτογραφία ξενοδοχείων",
+   "στρατηγική επωνυμίας"
+  ],
+  "seeking": [
+   "ενσωμάτωση API"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://atlas2031.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2032",
+  "modifiedAt": "2026-06-24T19:34:00Z",
+  "hourlyRate": 86,
+  "availability": "part-time"
  },
  {
   "ref": "b-seed-1923",
@@ -4523,6 +4640,36 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2052",
+  "fullName": "Ταξίδια  Patmos.",
+  "bio": "Ταξίδια  Patmos. specialises in foreign languages and event planning. We offer sightseeing tours and boutique guesthouse stays. We serve clients across Greece.",
+  "field": null,
+  "area": "Attica",
+  "expertise": [
+   "foreign languages",
+   "event planning",
+   "innovation",
+   "customer service"
+  ],
+  "offers": [
+   "sightseeing tours",
+   "boutique guesthouse stays",
+   "room rentals",
+   "guest transfers"
+  ],
+  "seeking": [
+   "social media management"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.patmos2051.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2052",
+  "modifiedAt": "2026-07-02T15:06:00Z",
+  "hourlyRate": 45,
+  "availability": "full-time"
+ },
+ {
   "ref": "b-seed-1672",
   "fullName": "Nikis Software",
   "bio": "Experienced in web development and React. Our services: online store, website maintenance.",
@@ -4548,6 +4695,37 @@
   "modifiedAt": "2026-07-03T00:24:00Z",
   "hourlyRate": 43,
   "availability": "part-time"
+ },
+ {
+  "ref": "b-seed-2016",
+  "fullName": "SPARTA SMART FARMING",
+  "bio": "Στην SPARTA SMART FARMING προσφέρουμε πρόβλεψη απόδοσης, επικοινωνία και υπηρεσίες γύρω από ξυλουργική.",
+  "field": "agritech",
+  "area": "Attica",
+  "expertise": [
+   "ξυλουργική",
+   "ανάπτυξη backend",
+   "ενσωαμτωμένα συστήματα",
+   "αισθητήρες IoT"
+  ],
+  "offers": [
+   "πρόβλεψη απόδοσης",
+   "επικοινωνία",
+   "drones ψεκασμού",
+   "συστήματα άρδευσης"
+  ],
+  "seeking": [
+   "τήρηση βιβλίων",
+   "πρωτότυπα εφαρμογών"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "http://www.spartasmartfarming2015.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2016",
+  "modifiedAt": "2026-07-03T02:52:00Z",
+  "hourlyRate": 62,
+  "availability": "full-time"
  },
  {
   "ref": "b-seed-441",
@@ -5885,6 +6063,34 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2060",
+  "fullName": "Nova  Accounting.",
+  "bio": "Experienced in photography and payroll. Our services: company registration, bookkeeping. Flexible collaboration with new teams.",
+  "field": "finance",
+  "area": "Crete",
+  "expertise": [
+   "photography",
+   "payroll",
+   "tax law"
+  ],
+  "offers": [
+   "company registration",
+   "bookkeeping"
+  ],
+  "seeking": [
+   "website development",
+   "API integration"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2060",
+  "modifiedAt": "2026-07-10T05:39:00Z",
+  "hourlyRate": 57,
+  "availability": "weekends"
+ },
+ {
   "ref": "b-seed-1509",
   "fullName": "Ariadne Studio Photography",
   "bio": "Εμπειρία σε ξένες γλώσσες και διαχείρσιη αποθήκης. Οι υπηρεσίες μας: φωτογράφιση εκδηλώσεων, φωτογραφία ξενοδοχείων.",
@@ -5944,6 +6150,36 @@
   "modifiedAt": "2026-07-10T19:20:00Z",
   "hourlyRate": 88,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2006",
+  "fullName": "alonissos agri sensors",
+  "bio": "Experienced in data analysis and databases. Our services: yield ofrecasting, irrigation systems. Over five years of experience.",
+  "field": "agritech",
+  "area": "Attica",
+  "expertise": [
+   "data analysis",
+   "databases",
+   "project management"
+  ],
+  "offers": [
+   "yield ofrecasting",
+   "irrigation systems",
+   "website development",
+   "innovation"
+  ],
+  "seeking": [
+   "bookkeeping",
+   "tax filing"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2006",
+  "modifiedAt": "2026-07-11T01:49:00Z",
+  "hourlyRate": 47,
+  "availability": "weekends"
  },
  {
   "ref": "b-seed-658",
@@ -6586,6 +6822,36 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2028",
+  "fullName": "ΤΑΞΊΔΙΑ IRIS",
+  "bio": "ΤΑΞΊΔΙΑ IRIS specialises in guided tours and creativity.",
+  "field": "tourism",
+  "area": "Peloponnese",
+  "expertise": [
+   "guided tours",
+   "creativity",
+   "customer service"
+  ],
+  "offers": [
+   "room rentals",
+   "wine experiences",
+   "sightseeing tours"
+  ],
+  "seeking": [
+   "brand strategy",
+   "aerialf ilming",
+   "website maintenance"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2028",
+  "modifiedAt": "2026-07-15T20:24:00Z",
+  "hourlyRate": 80,
+  "availability": "full-time"
+ },
+ {
   "ref": "b-seed-306",
   "fullName": "Meltemi Consulting",
   "bio": "Στην Meltemi Consulting προσφέρουμε τήρηση βιβίλων, σύσταση εταιρείας και υπηρεσίες γύρω από χρηματοδοτικά προγράμματα ΕΣΠΑ.",
@@ -6732,6 +6998,37 @@
   "profileLink": "https://example.org/source_b/b-seed-1629",
   "modifiedAt": "2026-07-16T21:22:00Z",
   "hourlyRate": 85,
+  "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2058",
+  "fullName": "METEORA SMART FARMING",
+  "bio": "Στην METEORA SMART FARMING προσφέρουμε farm data platform, yield forecasting και υπηρεσίες γύρω από creativity.",
+  "field": "agritech",
+  "area": "Epirus",
+  "expertise": [
+   "creativity",
+   "machine learning",
+   "video editing",
+   "τηλεπισκόπηση",
+   "ανάλυση δεδομένων"
+  ],
+  "offers": [
+   "farm data platform",
+   "yield forecasting",
+   "διαχείριση έργων"
+  ],
+  "seeking": [
+   "αξιολόγηση χρηστικότητας"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "https://meteorasmartfarming2057.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2058",
+  "modifiedAt": "2026-07-17T13:59:00Z",
+  "hourlyRate": 54,
   "availability": "full-time"
  },
  {
@@ -7628,6 +7925,39 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2056",
+  "fullName": "Λογιστικο Γραφειο Athena",
+  "bio": "At Λογιστικο Γραφειο Athena we provide hotel photography, νομική υποστήριξη and services built around business planning.",
+  "field": "finance",
+  "area": "Thessaly",
+  "expertise": [
+   "business planning",
+   "accessibility",
+   "στρατηγική περιεχομένου",
+   "μισθοδοσία",
+   "συμβάσεις"
+  ],
+  "offers": [
+   "hotel photography",
+   "νομική υποστήριξη",
+   "μεταφορά εμπορευμάτων",
+   "company registration"
+  ],
+  "seeking": [
+   "online store",
+   "διαχείριση social media"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "https://www.athena2055.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2056",
+  "modifiedAt": "2026-07-23T10:46:00Z",
+  "hourlyRate": 51,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-1202",
   "fullName": "Ιστοσελίδες Kymata",
   "bio": "Στην Ιστοσελίδες Kymata προσφέρουμε online store, οργάνωση και υπηρεσίες γύρω από databases.",
@@ -8239,6 +8569,38 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2078",
+  "fullName": "Helios Logistics S.A.",
+  "bio": "Helios Logistics S.A.: εξειδικευόμαστε σε εφοδιαστική αλυσίδα και επικοινωνία. Προσφέρουμε συσκευασία και αποστολή και μεταφορά εμπορευμάτων.",
+  "field": "transport",
+  "area": "Central Macedonia",
+  "expertise": [
+   "εφοδιαστική αλυσίδα",
+   "επικοινωνία",
+   "custom sprocedures"
+  ],
+  "offers": [
+   "συσκευασία και αποστολή",
+   "μεταφορά εμπορευμάτων",
+   "teamwork",
+   "φωτογράφιση εκδηλώσεων"
+  ],
+  "seeking": [
+   "ενσωμάτωση API",
+   "bookkeeping",
+   "συντήρηση ιστοσελίδων"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "http://www.helioslogistics2077.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2078",
+  "modifiedAt": "2026-07-27T06:53:00Z",
+  "hourlyRate": 84,
+  "availability": "weekends"
+ },
+ {
   "ref": "b-seed-949",
   "fullName": "Kritis Studio Photography",
   "bio": "Kritis Studio Photography specialises in video editing and organisation. We offer event photography and hotel photography.",
@@ -8267,6 +8629,36 @@
   "modifiedAt": "2026-07-27T07:19:00Z",
   "hourlyRate": 59,
   "availability": "part-time"
+ },
+ {
+  "ref": "b-seed-2024",
+  "fullName": "AMALTHIA UX",
+  "bio": "Εμπειρία σε prototyping και γραφιστική. Οι υπηρεσίες μας: custom-made pieces, usability testing.",
+  "field": "software",
+  "area": "Central Macedonia",
+  "expertise": [
+   "prototyping",
+   "γραφιστική",
+   "προσβασιμότητα",
+   "Figma",
+   "user research"
+  ],
+  "offers": [
+   "custom-made pieces",
+   "usability testing"
+  ],
+  "seeking": [
+   "brand strategy"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2024",
+  "modifiedAt": "2026-07-27T18:10:00Z",
+  "hourlyRate": 74,
+  "availability": "weekends"
  },
  {
   "ref": "b-seed-1936",
@@ -8707,6 +9099,35 @@
   "profileLink": "https://example.org/source_b/b-seed-532",
   "modifiedAt": "2026-07-31T00:08:00Z",
   "hourlyRate": 37,
+  "availability": "part-time"
+ },
+ {
+  "ref": "b-seed-2074",
+  "fullName": "Anemos  Photo.",
+  "bio": "Εμπειρία σε φωτογραφία προϊόντων και σκηνοθεσία. Οι υπηρεσίες μας: φωτογραφία ξενοδοχείων, φωτογράφιση εκδηλώσεων.",
+  "field": "media",
+  "area": "Central Macedonia",
+  "expertise": [
+   "φωτογραφία προϊόντων",
+   "σκηνοθεσία",
+   "μοντάζ βίντεο",
+   "φωτογραφία",
+   "λήψεις με drone"
+  ],
+  "offers": [
+   "φωτογραφία ξενοδοχείων",
+   "φωτογράφιση εκδηλώσεων"
+  ],
+  "seeking": [
+   "διαφημιστικές καμπάνιες"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "http://www.anemosphoto2073.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2074",
+  "modifiedAt": "2026-07-31T07:36:00Z",
+  "hourlyRate": 78,
   "availability": "part-time"
  },
  {
@@ -9640,6 +10061,37 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2080",
+  "fullName": "Ζαχαροπλαστειο Nova",
+  "bio": "Στην Ζαχαροπλαστειο Nova προσφέρουμε φωτογράφιση εκδηλώσεων, wholesale και υπηρεσίες γύρω από quality control. Εξυπηρετούμε πελάτες σε όλη την Ελλάδα.",
+  "field": null,
+  "area": "Central Macedonia",
+  "expertise": [
+   "quality control",
+   "οργάνωση",
+   "διαχείρσιη αποθήκης"
+  ],
+  "offers": [
+   "φωτογράφιση εκδηλώσεων",
+   "wholesale",
+   "custom cakes"
+  ],
+  "seeking": [
+   "ηλεκτρονικό κατάστημα",
+   "συντήρηση ιστοσελίδων",
+   "packing and shipping"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "https://www.nova-2080.com",
+  "profileLink": "https://example.org/source_b/b-seed-2080",
+  "modifiedAt": "2026-08-09T04:19:00Z",
+  "hourlyRate": 87,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-1773",
   "fullName": "Σχεδιασμός Phoebe",
   "bio": "Experienced in φωτογραφία προϊόντων and γραφιστική. Our services: UX design, usability tetsing.",
@@ -10084,6 +10536,33 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2026",
+  "fullName": "CYPRESS ACCOUNTING",
+  "bio": "Στην CYPRESS ACCOUNTING προσφέρουμε τήρηση βιβλίων, σύσταση εταιρείας και υπηρεσίες γύρω από ΦΠΑ.",
+  "field": "consulting",
+  "area": "South Aegean",
+  "expertise": [
+   "ΦΠΑ",
+   "χρηματοδοτικά προγράμματα ΕΣΠΑ",
+   "φορολογική νομοθεσία",
+   "λογιστική"
+  ],
+  "offers": [
+   "τήρηση βιβλίων",
+   "σύσταση εταιρείας",
+   "νομική υποστήριξη"
+  ],
+  "seeking": [],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://www.cypressaccounting2025.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2026",
+  "modifiedAt": "2026-08-12T04:59:00Z",
+  "hourlyRate": 77,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-1092",
   "fullName": "Chios Software",
   "bio": "Εμπειρία σε mobile app development και βάσεις δεδομένων. Οι υπηρεσίες μας: παρακολούθηση καλλιεργειών, τουριστικές εκδρομές.",
@@ -10108,6 +10587,35 @@
   "modifiedAt": "2026-08-12T12:13:00Z",
   "hourlyRate": 25,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2062",
+  "fullName": "LYRA CATERING",
+  "bio": "Στην LYRA CATERING προσφέρουμε catering εκδηλώσεων, δημιουργικότητα και υπηρεσίες γύρω από δημιουργικότητα. Ανοιχτοί σε συνεργασίες.",
+  "field": "retail",
+  "area": "Crete",
+  "expertise": [
+   "δημιουργικότητα",
+   "γραφιστική",
+   "ομαδική εργασία"
+  ],
+  "offers": [
+   "catering εκδηλώσεων",
+   "δημιουργικότητα",
+   "διανομή στο σπίτι"
+  ],
+  "seeking": [
+   "στρατηγική επωνυμίας",
+   "γραφή κειμένων"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://www.lyracatering2061.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2062",
+  "modifiedAt": "2026-08-12T21:47:00Z",
+  "hourlyRate": 60,
+  "availability": "part-time"
  },
  {
   "ref": "b-seed-73",
@@ -10498,6 +11006,36 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2046",
+  "fullName": "Gaia  Films.",
+  "bio": "Experienced in EU funding programmes and drone filming. Our services: aerial filming, event photography.",
+  "field": "creative",
+  "area": "Ionian Islands",
+  "expertise": [
+   "EU funding programmes",
+   "drone filming",
+   "video editing"
+  ],
+  "offers": [
+   "aerial filming",
+   "event photography",
+   "hotel photography",
+   "promotional videos"
+  ],
+  "seeking": [
+   "content writing",
+   "advertising campaigns"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2046",
+  "modifiedAt": "2026-08-14T10:19:00Z",
+  "hourlyRate": 36,
+  "availability": "full-time"
+ },
+ {
   "ref": "b-seed-255",
   "fullName": "Meteora Digital",
   "bio": "Experienced in content strategy and copywriting. Our services: advertising campaigns, social media management.",
@@ -10649,6 +11187,39 @@
   "modifiedAt": "2026-08-15T06:53:00Z",
   "hourlyRate": 70,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2068",
+  "fullName": "ΦΟΎΡΝΟΣ PAROS",
+  "bio": "Στην ΦΟΎΡΝΟΣ PAROS προσφέρουμε wholesale, νομική υποστήριξη και υπηρεσίες γύρω από τοπικά προϊόντα. Πάνω από πέντε χρόνια εμπειρίας.",
+  "field": null,
+  "area": "Attica",
+  "expertise": [
+   "τοπικά προϊόντα",
+   "packaging",
+   "χρηματοδοτικά προγράμματα ΕΣΠΑ",
+   "ψήσιμο ψωμιού",
+   "δημιουργικότητα"
+  ],
+  "offers": [
+   "wholesale",
+   "νομική υποστήριξη",
+   "βελτιστοποίηση SEO",
+   "διανομή στο σπίτι"
+  ],
+  "seeking": [
+   "ταχυμεταφορές",
+   "προσαρμοσμένο λογισμικό"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "https://www.paros2067.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2068",
+  "modifiedAt": "2026-08-15T10:40:00Z",
+  "hourlyRate": 69,
+  "availability": "part-time"
  },
  {
   "ref": "b-seed-289",
@@ -11243,6 +11814,37 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2004",
+  "fullName": "kosmos creative",
+  "bio": "Experienced in creativity and Figma. Our services: logo and branding, teamwork. Over five years of experience.",
+  "field": "design",
+  "area": "Central Macedonia",
+  "expertise": [
+   "creativity",
+   "Figma",
+   "graphic design",
+   "accessibility"
+  ],
+  "offers": [
+   "logo and branding",
+   "teamwork",
+   "usability testing",
+   "app prototypes"
+  ],
+  "seeking": [
+   "brand strategy",
+   "social media management"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "http://www.kosmoscreative2003.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2004",
+  "modifiedAt": "2026-08-20T16:22:00Z",
+  "hourlyRate": 44,
+  "availability": "full-time"
+ },
+ {
   "ref": "b-seed-1186",
   "fullName": "Λογιστικό Γραφείο Zagori",
   "bio": "Στην Λογιστικό Γραφείο Zagori προσφέρουμε στρατηγική επωνυμίας, ενοικιαζόμενα δωμάτια και υπηρεσίες γύρω από επιχειρηματικό σχέδιο.",
@@ -11414,6 +12016,35 @@
   "modifiedAt": "2026-08-21T19:14:00Z",
   "hourlyRate": 56,
   "availability": "part-time"
+ },
+ {
+  "ref": "b-seed-2064",
+  "fullName": "εργαστήριο navarino",
+  "bio": "εργαστήριο navarino: εξειδικευόμαστε σε λιανική πώληση και οργάνωση. Προσφέρουμε εργαστήρια δημιουργίας και ηλεκτρονικό κατάστημα χειροτεχνίας.",
+  "field": "retail",
+  "area": "Eastern Macedonia and Thrace",
+  "expertise": [
+   "λιανική πώληση",
+   "οργάνωση",
+   "παρουσίαση προϊόντων",
+   "χειροποίητα κοσμήματα",
+   "υφαντική"
+  ],
+  "offers": [
+   "εργαστήρια δημιουργίας",
+   "ηλεκτρονικό κατάστημα χειροτεχνίας"
+  ],
+  "seeking": [
+   "εναέρια λήψη"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://www.navarino-2064.com",
+  "profileLink": "https://example.org/source_b/b-seed-2064",
+  "modifiedAt": "2026-08-22T01:10:00Z",
+  "hourlyRate": 63,
+  "availability": "full-time"
  },
  {
   "ref": "b-seed-1233",
@@ -11870,6 +12501,34 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2020",
+  "fullName": "SAMOS UX",
+  "bio": "Experienced in visual identity and user research. Our services: usability testing, app prototypes.",
+  "field": "software",
+  "area": "Attica",
+  "expertise": [
+   "visual identity",
+   "user research",
+   "graphic design",
+   "accessibility",
+   "contracts"
+  ],
+  "offers": [
+   "usability testing",
+   "app prototypes",
+   "UX design"
+  ],
+  "seeking": [],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.samosux2019.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2020",
+  "modifiedAt": "2026-08-25T09:51:00Z",
+  "hourlyRate": 68,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-1805",
   "fullName": "Επικοινωνία Samos",
   "bio": "Εμπειρία σε copywriting και SEO. Οι υπηρεσίες μας: διαφημιστικές καμπάνιες, καινοτομία.",
@@ -12017,6 +12676,37 @@
   "profileLink": "https://example.org/source_b/b-seed-1899",
   "modifiedAt": "2026-08-27T09:23:00Z",
   "hourlyRate": 64,
+  "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2070",
+  "fullName": "ΜΕΤΑΦΟΡΈΣ NAFSIKA",
+  "bio": "At ΜΕΤΑΦΟΡΈΣ NAFSIKA we provide packing and shipping, website maintenance and services built around fleet management. Flexible collaboration with new teams.",
+  "field": "transport",
+  "area": "Central Macedonia",
+  "expertise": [
+   "fleet management",
+   "warehousing",
+   "supply chain",
+   "customs procedures",
+   "route planning"
+  ],
+  "offers": [
+   "packing and shipping",
+   "website maintenance",
+   "storage space"
+  ],
+  "seeking": [
+   "tax filing",
+   "website development"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.nafsika2069.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2070",
+  "modifiedAt": "2026-08-27T09:40:00Z",
+  "hourlyRate": 72,
   "availability": "full-time"
  },
  {
@@ -12235,6 +12925,34 @@
   "availability": "full-time"
  },
  {
+  "ref": "b-seed-2054",
+  "fullName": "Ξενώνας  Rodon.",
+  "bio": "Ξενώνας  Rodon. specialises in hospitality and communication. We offer legal support and guest transfers. We serve clients across Greece.",
+  "field": "tourism",
+  "area": "South Aegean",
+  "expertise": [
+   "hospitality",
+   "communication",
+   "foreign languages",
+   "guided tours"
+  ],
+  "offers": [
+   "legal support",
+   "guest transfers"
+  ],
+  "seeking": [
+   "social media managemnet"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.rodon2053.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2054",
+  "modifiedAt": "2026-08-28T12:19:00Z",
+  "hourlyRate": 48,
+  "availability": "weekends"
+ },
+ {
   "ref": "b-seed-1153",
   "fullName": "Rodon Creative",
   "bio": "Rodon Creative specialises in accessibility and interface design.",
@@ -12265,6 +12983,32 @@
   "modifiedAt": "2026-08-28T12:52:00Z",
   "hourlyRate": 81,
   "availability": "part-time"
+ },
+ {
+  "ref": "b-seed-2022",
+  "fullName": "rodon courier",
+  "bio": "Experienced in customs procedures and fleet management. Our services: wholesale, packing and shipping. Over five years of experience.",
+  "field": "logistics",
+  "area": "Western Greece",
+  "expertise": [
+   "customs procedures",
+   "fleet management",
+   "innovation"
+  ],
+  "offers": [
+   "wholesale",
+   "packing and shipping",
+   "storage space"
+  ],
+  "seeking": [],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://rodoncourier2021.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2022",
+  "modifiedAt": "2026-08-28T19:04:00Z",
+  "hourlyRate": 71,
+  "availability": "full-time"
  },
  {
   "ref": "b-seed-89",
@@ -12385,6 +13129,36 @@
   "modifiedAt": "2026-08-29T03:38:00Z",
   "hourlyRate": 59,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2036",
+  "fullName": "ELPIDA LOGISTICS",
+  "bio": "Experienced in warehousing and fleet management. Our services: packing and shipping, freight transport.",
+  "field": "logistics",
+  "area": "Central Macedonia",
+  "expertise": [
+   "warehousing",
+   "fleet management",
+   "organisation",
+   "route planning"
+  ],
+  "offers": [
+   "packing and shipping",
+   "freight transport",
+   "storages pace",
+   "courier delivery"
+  ],
+  "seeking": [
+   "online store"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://elpidalogistics2035.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2036",
+  "modifiedAt": "2026-08-30T00:19:00Z",
+  "hourlyRate": 21,
+  "availability": "weekends"
  },
  {
   "ref": "b-seed-573",
@@ -12538,6 +13312,33 @@
   "modifiedAt": "2026-08-30T21:14:00Z",
   "hourlyRate": 53,
   "availability": "weekends"
+ },
+ {
+  "ref": "b-seed-2010",
+  "fullName": "εργαστήριο helios",
+  "bio": "Στην εργαστήριο helios προσφέρουμε κατασκευές κατά παραγγελία, ηλεκτρονικό κατάστημα χειροτεχνίας και υπηρεσίες γύρω από επικοινωνία.",
+  "field": "retail",
+  "area": "Ionian Islands",
+  "expertise": [
+   "επικοινωνία",
+   "υφαντική",
+   "χειροποίητα κοσμήματα"
+  ],
+  "offers": [
+   "κατασκευές κατά παραγγελία",
+   "ηλεκτρονικό κατάστημα χειροτεχνίας"
+  ],
+  "seeking": [
+   "ταχυμεταφορές"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2010",
+  "modifiedAt": "2026-08-31T02:16:00Z",
+  "hourlyRate": 53,
+  "availability": "full-time"
  },
  {
   "ref": "b-seed-1543",
@@ -12773,6 +13574,37 @@
   "profileLink": "https://example.org/source_b/b-seed-1277",
   "modifiedAt": "2026-09-03T02:36:00Z",
   "hourlyRate": 54,
+  "availability": "weekends"
+ },
+ {
+  "ref": "b-seed-2018",
+  "fullName": "ΤΑΞΊΔΙΑ MELTEMI",
+  "bio": "Experienced in foreign languages and resrevation management. Our services: sightseeing tours, boutique guesthouse stays.",
+  "field": "tourism",
+  "area": "Eastern Macedonia and Thrace",
+  "expertise": [
+   "foreign languages",
+   "resrevation management",
+   "guided tours",
+   "creativity"
+  ],
+  "offers": [
+   "sightseeing tours",
+   "boutique guesthouse stays",
+   "wine experiences",
+   "room rentals"
+  ],
+  "seeking": [
+   "promotional videos",
+   "SEO optimization"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://meltemi2017.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2018",
+  "modifiedAt": "2026-09-03T05:13:00Z",
+  "hourlyRate": 65,
   "availability": "weekends"
  },
  {
@@ -14510,6 +15342,37 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2034",
+  "fullName": "Νομικό  Γραφείο  Hermes.",
+  "bio": "Experienced in EU funding programmes and tax law. Our services: company registration, bookkeeping.",
+  "field": "finance",
+  "area": "Peloponnese",
+  "expertise": [
+   "EU funding programmes",
+   "tax law",
+   "business planning",
+   "payroll",
+   "accounting"
+  ],
+  "offers": [
+   "company registration",
+   "bookkeeping",
+   "funding consulting",
+   "tax filing"
+  ],
+  "seeking": [
+   "website development"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.hermes-2034.com",
+  "profileLink": "https://example.org/source_b/b-seed-2034",
+  "modifiedAt": "2026-09-21T11:31:00Z",
+  "hourlyRate": 89,
+  "availability": "full-time"
+ },
+ {
   "ref": "b-seed-1975",
   "fullName": "Dion Digital",
   "bio": "Experienced in social media and email marketing. Our services: creativity, social media management.",
@@ -15355,6 +16218,40 @@
   "availability": "weekends"
  },
  {
+  "ref": "b-seed-2008",
+  "fullName": "ATLAS ACCOUNTING",
+  "bio": "Experienced in συμβάσεις and copywriting. Our services: νομική υποστήριξη, συμβουλευτική χρηματοδότησης. Flexible collaboration with new teams.",
+  "field": "finance",
+  "area": "North Aegean",
+  "expertise": [
+   "συμβάσεις",
+   "copywriting",
+   "ξεναγήσεις",
+   "φορολογική νομοθεσία",
+   "καινοτομία"
+  ],
+  "offers": [
+   "νομική υποστήριξη",
+   "συμβουλευτική χρηματοδότησης",
+   "project management",
+   "bookkeeping"
+  ],
+  "seeking": [
+   "διαφημιστικές καμπάνιες",
+   "online store",
+   "social media management"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "https://www.atlasaccounting-2008.com",
+  "profileLink": "https://example.org/source_b/b-seed-2008",
+  "modifiedAt": "2026-09-27T19:22:00Z",
+  "hourlyRate": 50,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-879",
   "fullName": "Gaia Photo",
   "bio": "At Gaia Photo we provide handicraft e-shop, promotional videos and services built around photography.",
@@ -15480,6 +16377,32 @@
   "modifiedAt": "2026-09-28T07:33:00Z",
   "hourlyRate": 83,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2048",
+  "fullName": "MANI GUESTHOUSE",
+  "bio": "Στην MANI GUESTHOUSE προσφέρουμε ενοικιαζόμενα δωμάτια, εμπειρίες κρασιού και υπηρεσίες γύρω από οργάνωση.",
+  "field": "hospitality",
+  "area": "Western Greece",
+  "expertise": [
+   "οργάνωση",
+   "ομαδική εργασία",
+   "εξυπηρέτηση πελατών",
+   "ξεναγήσεις"
+  ],
+  "offers": [
+   "ενοικιαζόμενα δωμάτια",
+   "εμπειρίες κρασιού"
+  ],
+  "seeking": [],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://www.maniguesthouse2047.gr/about",
+  "profileLink": "https://example.org/source_b/b-seed-2048",
+  "modifiedAt": "2026-09-28T07:54:00Z",
+  "hourlyRate": 39,
+  "availability": "weekends"
  },
  {
   "ref": "b-seed-19",
@@ -15809,6 +16732,39 @@
   "modifiedAt": "2026-09-30T19:41:00Z",
   "hourlyRate": 44,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2066",
+  "fullName": "paros films",
+  "bio": "paros films specialises in έλεγχος ποιότητας and project management.",
+  "field": "media",
+  "area": "Attica",
+  "expertise": [
+   "έλεγχος ποιότητας",
+   "project management",
+   "directing",
+   "mobile app development",
+   "product photography"
+  ],
+  "offers": [
+   "aerial filming",
+   "hotel photography",
+   "promotional videos"
+  ],
+  "seeking": [
+   "SEO optimization",
+   "advertising campagins",
+   "διαχείριση social media"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "http://www.parosfilms2065.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2066",
+  "modifiedAt": "2026-09-30T23:00:00Z",
+  "hourlyRate": 66,
+  "availability": "weekends"
  },
  {
   "ref": "b-seed-1482",
@@ -16451,6 +17407,68 @@
   "availability": "weekends"
  },
  {
+  "ref": "b-seed-2040",
+  "fullName": "Κεραμικα Cypress",
+  "bio": "Στην Κεραμικα Cypress προσφέρουμε κατασκευές κατά παραγγελία, ηλεκτρονικό κατάστημα χειροτεχνίας και υπηρεσίες γύρω από κεραμική.",
+  "field": "crafts",
+  "area": "Western Greece",
+  "expertise": [
+   "κεραμική",
+   "οργάνωση",
+   "ξυλουργική",
+   "λιανική πώληση",
+   "χειροποίητα κοσμήματα"
+  ],
+  "offers": [
+   "κατασκευές κατά παραγγελία",
+   "ηλεκτρονικό κατάστημα χειροτεχνίας",
+   "χειροποίητα δώρα"
+  ],
+  "seeking": [
+   "εναέρια λήψη"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://www.cypress-2040.com",
+  "profileLink": "https://example.org/source_b/b-seed-2040",
+  "modifiedAt": "2026-10-06T07:09:00Z",
+  "hourlyRate": 27,
+  "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2038",
+  "fullName": "KOSMOS ACCOUNTING",
+  "bio": "Εμπειρία σε χρηματοδοτικά προγράμματα ΕΣΠΑ και ΦΠΑ. Οι υπηρεσίες μας: funding consulting, company registration. Εξυπηρετούμε πελάτες σε όλη την Ελλάδα.",
+  "field": "finance",
+  "area": "Central Macedonia",
+  "expertise": [
+   "χρηματοδοτικά προγράμματα ΕΣΠΑ",
+   "ΦΠΑ",
+   "μισθοδοσία",
+   "business planning",
+   "λογιστική"
+  ],
+  "offers": [
+   "funding consulting",
+   "company registration",
+   "τήρηση βιβλίων",
+   "legal support"
+  ],
+  "seeking": [
+   "website development"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "https://kosmosaccounting2037.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2038",
+  "modifiedAt": "2026-10-06T17:58:00Z",
+  "hourlyRate": 24,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-906",
   "fullName": "Λογιστικό Γραφείο Saffron",
   "bio": "Λογιστικό Γραφείο Saffron: εξειδικευόμαστε σε Node.",
@@ -16959,6 +17977,31 @@
   "modifiedAt": "2026-10-09T03:45:00Z",
   "hourlyRate": 71,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2050",
+  "fullName": "Ιστοσελίδες  Lesvos.",
+  "bio": "Στην Ιστοσελίδες  Lesvos. προσφέρουμε κατασκευή ιστοσελίδων, συντήρηση ιστοσελίδων και υπηρεσίες γύρω από ανάπτυξη ιστοσελίδων.",
+  "field": "software",
+  "area": "Attica",
+  "expertise": [
+   "ανάπτυξη ιστοσελίδων",
+   "ασφάλεια εφαρμογών",
+   "εφαρμογές κινητού"
+  ],
+  "offers": [
+   "κατασκευή ιστοσελίδων",
+   "συντήρηση ιστοσελίδων"
+  ],
+  "seeking": [],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://lesvos2049.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2050",
+  "modifiedAt": "2026-10-09T06:54:00Z",
+  "hourlyRate": 42,
+  "availability": "part-time"
  },
  {
   "ref": "b-seed-5",
@@ -18957,6 +20000,36 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2002",
+  "fullName": "VORIAS WEB STUDIO",
+  "bio": "Experienced in React and woodworking. Our services: website maintenance, website development.",
+  "field": "it_services",
+  "area": "Western Greece",
+  "expertise": [
+   "React",
+   "woodworking",
+   "DevOps",
+   "mobile app development"
+  ],
+  "offers": [
+   "website maintenance",
+   "website development",
+   "custom software",
+   "API integration"
+  ],
+  "seeking": [
+   "social media managemnet"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://voriaswebstudio2001.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2002",
+  "modifiedAt": "2026-10-22T20:41:00Z",
+  "hourlyRate": 41,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-622",
   "fullName": "Elpida Software",
   "bio": "Elpida Software specialises in DevOps and Node.js. We offer online store and custom software.",
@@ -19342,6 +20415,35 @@
   "modifiedAt": "2026-10-24T13:14:00Z",
   "hourlyRate": 55,
   "availability": "full-time"
+ },
+ {
+  "ref": "b-seed-2014",
+  "fullName": "LEFKADA UX",
+  "bio": "Στην LEFKADA UX προσφέρουμε αξιολόγηση χρηστικότητας, σχεδίαση εμπειρίας χρήστη και υπηρεσίες γύρω από προσβασιμότητα.",
+  "field": null,
+  "area": "Attica",
+  "expertise": [
+   "προσβασιμότητα",
+   "έερυνα χρηστών",
+   "φωτογραφία"
+  ],
+  "offers": [
+   "αξιολόγηση χρηστικότητας",
+   "σχεδίαση εμπειρίας χρήστη",
+   "πρωτότυπα εφαρμογών"
+  ],
+  "seeking": [
+   "προσαρμοσμένο λογισμικό",
+   "στρατηγική επωνυμίας"
+  ],
+  "speaks": [
+   "el"
+  ],
+  "homepage": "https://lefkadaux2013.gr",
+  "profileLink": "https://example.org/source_b/b-seed-2014",
+  "modifiedAt": "2026-10-24T15:56:00Z",
+  "hourlyRate": 59,
+  "availability": "part-time"
  },
  {
   "ref": "b-seed-9",
@@ -20588,6 +21690,35 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2076",
+  "fullName": "Επικοινωνια Pelion",
+  "bio": "At Επικοινωνια Pelion we provide γραφή κειμένων, βελτιστοποίηση SEO and services built around emailm arketing. Flexible collaboration with new teams.",
+  "field": "advertising",
+  "area": "South Aegean",
+  "expertise": [
+   "emailm arketing",
+   "Google Ads",
+   "copywriting"
+  ],
+  "offers": [
+   "γραφή κειμένων",
+   "βελτιστοποίηση SEO",
+   "στρατηγική επωνυμίας"
+  ],
+  "seeking": [
+   "website maintenance"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": null,
+  "profileLink": "https://example.org/source_b/b-seed-2076",
+  "modifiedAt": "2026-11-04T21:51:00Z",
+  "hourlyRate": 81,
+  "availability": "full-time"
+ },
+ {
   "ref": "b-seed-215",
   "fullName": "Anemos Social",
   "bio": "At Anemos Social we provide promotional viedos, brand strategy and services built around Google Ads.",
@@ -21396,6 +22527,39 @@
   "availability": "part-time"
  },
  {
+  "ref": "b-seed-2044",
+  "fullName": "kymata design studio",
+  "bio": "Experienced in graphic design and Figma.",
+  "field": "design",
+  "area": "Peloponnese",
+  "expertise": [
+   "graphic design",
+   "Figma",
+   "accessibility",
+   "user research",
+   "prototyping"
+  ],
+  "offers": [
+   "usability testing",
+   "UX design",
+   "company registration",
+   "app prototypes"
+  ],
+  "seeking": [
+   "website development",
+   "content writing",
+   "online store"
+  ],
+  "speaks": [
+   "en"
+  ],
+  "homepage": "https://www.kymatadesignstudio-2044.com",
+  "profileLink": "https://example.org/source_b/b-seed-2044",
+  "modifiedAt": "2026-11-10T19:36:00Z",
+  "hourlyRate": 33,
+  "availability": "part-time"
+ },
+ {
   "ref": "b-seed-1593",
   "fullName": "Kosmos Design Studio",
   "bio": "Στην Kosmos Design Studio προσφέρουμε διαχείριση έργων, usability testing και υπηρεσίες γύρω από σχεδίαση ιδεπαφής.",
@@ -21913,6 +23077,36 @@
   "profileLink": "https://example.org/source_b/b-seed-1226",
   "modifiedAt": "2026-11-13T22:21:00Z",
   "hourlyRate": 84,
+  "availability": "weekends"
+ },
+ {
+  "ref": "b-seed-2012",
+  "fullName": "NAVARINO LOGISTICS",
+  "bio": "NAVARINO LOGISTICS specialises in αποθήκευση and εφοδιαστική αλυσίδα. We offer ταχυμεταφορές and αποθηκευτικός χώρος.",
+  "field": "transport",
+  "area": "Attica",
+  "expertise": [
+   "αποθήκευση",
+   "εφοδιαστική αλυσίδα",
+   "επικοινωνία",
+   "fleet management"
+  ],
+  "offers": [
+   "ταχυμεταφορές",
+   "αποθηκευτικός χώρος"
+  ],
+  "seeking": [
+   "online store",
+   "website development"
+  ],
+  "speaks": [
+   "el",
+   "en"
+  ],
+  "homepage": "http://www.navarinologistics2011.gr/contact",
+  "profileLink": "https://example.org/source_b/b-seed-2012",
+  "modifiedAt": "2026-11-14T11:38:00Z",
+  "hourlyRate": 56,
   "availability": "weekends"
  },
  {
