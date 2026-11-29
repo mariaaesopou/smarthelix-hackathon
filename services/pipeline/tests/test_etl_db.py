@@ -321,3 +321,48 @@ def test_matching_websites_raise_the_confidence_and_platform_pages_do_not(conn):
         " WHERE ps.match_method = 'name_region' AND p.name LIKE 'Zzqetl%'").fetchall())
     assert rows["Zzqetl Company 1"] == pytest.approx(0.9)
     assert rows["Zzqetl Company 2"] == pytest.approx(0.8)
+
+
+# ---- seeded profiles: the seed stores raw = '{}' for every source record ----
+
+def seed_profile(conn, name="Zzqetl Seeded", region="Crete", skills=("welding",), website=None):
+    """What the dev seed leaves behind: a profile, its record with empty raw, and the link between them."""
+    pid = conn.execute(
+        "INSERT INTO profiles (type, name, description, sector, region, skills, services, needs, languages, website)"
+        " VALUES ('sme', %s, 'seeded', 'crafts', %s, %s, '{}', '{}', '{el}', %s) RETURNING id",
+        (name, region, list(skills), website)).fetchone()[0]
+    rid = conn.execute(
+        "INSERT INTO source_records (source, source_id, raw, hash, resolved_hash, original_url)"
+        " VALUES (%s, 'seed-1', '{}', 'seedhash', 'seedhash', 'https://example.org/zz/seed-1') RETURNING id",
+        (SOURCE,)).fetchone()[0]
+    conn.execute("INSERT INTO profile_sources (source_record_id, profile_id, match_method, confidence)"
+                 " VALUES (%s, %s, 'new', 1)", (rid, pid))
+    return pid, rid
+
+
+def test_merging_with_a_seeded_profile_does_not_crash_and_keeps_its_data(conn):
+    pid, rid = seed_profile(conn)
+    sync(conn, [], [rawb(1, company_name="Zzqetl Seeded", capabilities=["pastry"])])   # source B matches it
+    (profile,) = visible(conn, "Zzqetl Seeded")
+    assert sorted(profile[4]) == ["pastry", "welding"], "the seeded profile's own skills survive the merge"
+    raw = conn.execute("SELECT raw FROM source_records WHERE id = %s", (rid,)).fetchone()[0]
+    assert raw["name"] == "Zzqetl Seeded" and raw["skills"] == ["welding"], "its empty raw is backfilled"
+    assert conn.execute("SELECT count(*) FROM profile_sources WHERE profile_id = %s", (profile[0],)).fetchone()[0] == 2
+
+
+def test_a_change_after_such_a_merge_still_keeps_the_seeded_skills(conn):
+    seed_profile(conn)
+    sync(conn, [], [rawb(1, company_name="Zzqetl Seeded", capabilities=["pastry"])])
+    run_etl(conn, OtherConnector([rawb(1, company_name="Zzqetl Seeded", capabilities=["pastry", "baking"],
+                                       last_modified="2026-11-25T10:00:00Z")]), "full")
+    (profile,) = visible(conn, "Zzqetl Seeded")
+    assert sorted(profile[4]) == ["baking", "pastry", "welding"]
+
+
+def test_a_record_without_data_never_crashes_a_rebuild(conn):
+    from pipeline.resolution.dedup import rebuild_profile
+
+    pid, _ = seed_profile(conn, name="Zzqetl Empty")
+    before = conn.execute("SELECT name, skills FROM profiles WHERE id = %s", (pid,)).fetchone()
+    rebuild_profile(conn, pid)  # its only record has raw = '{}': nothing to rebuild from, nothing lost
+    assert conn.execute("SELECT name, skills FROM profiles WHERE id = %s", (pid,)).fetchone() == before

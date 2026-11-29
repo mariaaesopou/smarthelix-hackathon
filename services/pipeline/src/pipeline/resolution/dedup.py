@@ -14,6 +14,10 @@ match across them.
     rebuild    the survivor is rebuilt from all its records, see rebuild_profile
     unmerge    never automatic: a record that later changes its name does not split a profile
 
+Seeded databases store raw = '{}' for every record (the seed has no source data), so a profile
+that was never synced has no usable raw. Before such a profile is merged its own values are
+written back into its records' raw (backfill_raw): they are all the data that profile has.
+
 Two profiles that share a source are never merged (a source's own records are authoritative, so
 two A records with the same name are two businesses), and neither are profiles without a region.
 Only merged_into is set, never a delete, so a merge can be undone by hand (the API answers 307).
@@ -30,6 +34,7 @@ NAME_KEY_SQL = "btrim(regexp_replace(public.f_norm(p.name), '[^[:alnum:]]+', ' '
 TYPE_RANK = {"sme": 0, "young_entrepreneur": 1, "freelancer": 2}
 SCALARS = ("type", "name", "description", "sector", "region", "website")
 LISTS = ("skills", "services", "needs", "languages")
+REQUIRED_RAW = (*SCALARS, *LISTS)
 CONFIDENCE_NAME_REGION = 0.8
 CONFIDENCE_NAME_REGION_DOMAIN = 0.9
 
@@ -59,6 +64,21 @@ def registered_domain(website: str | None) -> str | None:
     return host
 
 
+def backfill_raw(conn: Connection, profile_id) -> None:
+    """Give records that carry no source data (a seed's raw = '{}') the profile's current values.
+
+    Only meaningful before a merge, while the profile still holds just what that record gave it.
+    """
+    conn.execute(
+        "UPDATE source_records sr SET raw = jsonb_build_object("
+        " 'type', p.type, 'name', p.name, 'description', p.description, 'sector', p.sector,"
+        " 'region', p.region, 'website', p.website, 'skills', to_jsonb(p.skills),"
+        " 'services', to_jsonb(p.services), 'needs', to_jsonb(p.needs), 'languages', to_jsonb(p.languages))"
+        " FROM profile_sources ps JOIN profiles p ON p.id = ps.profile_id"
+        " WHERE ps.source_record_id = sr.id AND ps.profile_id = %s AND NOT (sr.raw ?& %s)",
+        (profile_id, list(REQUIRED_RAW)))
+
+
 def rebuild_profile(conn: Connection, profile_id) -> None:
     """Set a profile's fields from all of its source records.
 
@@ -70,6 +90,7 @@ def rebuild_profile(conn: Connection, profile_id) -> None:
         "SELECT sr.raw, sr.source_updated_at, sr.source, sr.id FROM profile_sources ps"
         " JOIN source_records sr ON sr.id = ps.source_record_id"
         " WHERE ps.profile_id = %s AND sr.deleted_at IS NULL", (profile_id,)).fetchall()
+    rows = [r for r in rows if all(k in r[0] for k in REQUIRED_RAW)]  # a record with no data adds nothing
     if not rows:
         return
     epoch = datetime.fromtimestamp(0, timezone.utc)
@@ -111,10 +132,15 @@ def merge_duplicates(conn: Connection) -> int:
         survivor = members[0]
         taken = set(survivor[3])
         changed = False
+        backfilled = False
         for pid, _type, website, sources in members[1:]:
             if sources & taken:
                 continue  # shares a source with the survivor: a different business of that source
             same_site = registered_domain(website) is not None and registered_domain(website) == registered_domain(survivor[2])
+            if not backfilled:
+                backfill_raw(conn, survivor[0])
+                backfilled = True
+            backfill_raw(conn, pid)
             _merge(conn, survivor[0], pid, CONFIDENCE_NAME_REGION_DOMAIN if same_site else CONFIDENCE_NAME_REGION)
             taken |= sources
             merges += 1
