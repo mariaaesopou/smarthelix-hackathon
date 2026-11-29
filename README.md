@@ -84,6 +84,7 @@ API, worker and pipeline tests: TBD.
 pnpm db:seed      # synthetic data; needs the stack running
 pnpm etl:a --mode full   # import source A through its connector
 pnpm etl:b --mode full   # import source B (freelancers)
+pnpm etl:a --mode incremental   # partial sync: only what changed since the last run
 ```
 
 Connectors and how a run works: [services/pipeline/README.md](services/pipeline/README.md).

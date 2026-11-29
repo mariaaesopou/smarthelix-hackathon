@@ -76,13 +76,14 @@ def run_etl(conn: Connection, connector: Connector, mode: Mode,
 
     Each page and the run's cursor are committed together (rule 1), so a failed
     run never leaves half a page. The watermark only moves when the whole run
-    succeeds; on failure the run is marked failed and the error re-raised.
+    succeeds, and never backwards: it is the newest source timestamp seen, or the
+    previous watermark when nothing newer came (an empty incremental run keeps it).
+    On failure the run is marked failed and the error re-raised.
     With `sync_run_id` the run continues that existing row (see claim_run).
     """
     source = connector.source
-    since = None
-    if mode == "incremental" and (mark := last_watermark(conn, source)):
-        since = mark - OVERLAP
+    mark = last_watermark(conn, source) if mode == "incremental" else None
+    since = mark - OVERLAP if mark else None
     run_id = claim_run(conn, source, sync_run_id) if sync_run_id else start_run(conn, source, mode)
     result = RunResult(run_id=run_id)
     newest: datetime | None = None
@@ -108,8 +109,8 @@ def run_etl(conn: Connection, connector: Connector, mode: Mode,
         with conn.transaction():
             conn.execute(
                 "UPDATE sync_runs SET status = 'etl_done', cursor = NULL, counts = %s,"
-                " watermark = coalesce(%s, watermark, %s) WHERE id = %s",
-                (Jsonb(dict(result.counts)), newest, since, result.run_id))
+                " watermark = greatest(%s::timestamptz, %s::timestamptz) WHERE id = %s",
+                (Jsonb(dict(result.counts)), newest, mark, result.run_id))
         if resolve_after:
             resolved = resolve(conn)
             result.counts["profiles_created"] = resolved.created
