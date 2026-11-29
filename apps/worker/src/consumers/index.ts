@@ -25,7 +25,19 @@ export function etlArgs(data: EtlJobData): string[] {
 }
 
 export const processMl = (job: Job<MlJobData>, _token?: string, signal?: AbortSignal) =>
-  runJob("similarity", job.data.batchId ? ["--batch-id", job.data.batchId] : [], 30 * MINUTE, signal);
+  runJob("ml", job.data.batchId ? ["--batch-id", job.data.batchId] : [], 30 * MINUTE, signal);
+
+/**
+ * Rule 14: a lost lock must stop the process tree. If the lock cannot be renewed (Redis hiccup,
+ * or the job was already handed to another worker as stalled), this worker no longer owns the
+ * job, so its Python/Spark child must not keep running: cancelling aborts the processor's
+ * signal, the launcher kills the child's process group, and the job fails as retryable.
+ */
+export function cancelOnLostLock(worker: Worker): void {
+  worker.on("lockRenewalFailed", (jobIds) => {
+    for (const id of jobIds) worker.cancelJob(id, "job lock lost");
+  });
+}
 
 /**
  * etl: parallel (sources are independent; the DB allows one active run per source).
@@ -39,7 +51,7 @@ export function startWorkers(connection: Redis, env: NodeJS.ProcessEnv = process
   const settings = { backoffStrategy: makeBackoffStrategy(backoffConfigFromEnv(env)) };
   const base: Pick<WorkerOptions, "connection" | "settings"> = { connection, settings };
 
-  return [
+  const workers = [
     new Worker<EtlJobData>("etl", processEtl, { ...base, concurrency: 2 }),
     new Worker<MlJobData>("ml", processMl, {
       ...base,
@@ -49,4 +61,6 @@ export function startWorkers(connection: Redis, env: NodeJS.ProcessEnv = process
       maxStalledCount: 1,
     }),
   ];
+  workers.forEach(cancelOnLostLock);
+  return workers;
 }

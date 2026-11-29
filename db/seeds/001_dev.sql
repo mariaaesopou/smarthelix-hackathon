@@ -16,12 +16,15 @@ INSERT INTO profiles (id,type,name,description,sector,region,skills,services,nee
 INSERT INTO profile_sources
  SELECT ('a0000000-0000-4000-8000-00000000000'||i)::uuid, ('b0000000-0000-4000-8000-00000000000'||i)::uuid, 'new', 1
  FROM generate_series(1,4) i ON CONFLICT DO NOTHING;
+-- Hand-made demo results, not computed from any data: data_version -1 marks them as older than
+-- every real version (a fresh database starts at 0), so the first `pipeline ml` replaces them
+-- instead of reporting "up to date".
 INSERT INTO ml_batches (id,data_version,status) VALUES
- ('c0000000-0000-4000-8000-000000000000',0,'succeeded') ON CONFLICT DO NOTHING;
+ ('c0000000-0000-4000-8000-000000000000',-1,'succeeded') ON CONFLICT DO NOTHING;
 INSERT INTO ml_runs (id,batch_id,kind,data_version,status) VALUES
- ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000000','similarity',0,'succeeded'),
- ('d0000000-0000-4000-8000-000000000002','c0000000-0000-4000-8000-000000000000','matching',0,'succeeded'),
- ('d0000000-0000-4000-8000-000000000003','c0000000-0000-4000-8000-000000000000','clustering',0,'succeeded') ON CONFLICT DO NOTHING;
+ ('d0000000-0000-4000-8000-000000000001','c0000000-0000-4000-8000-000000000000','similarity',-1,'succeeded'),
+ ('d0000000-0000-4000-8000-000000000002','c0000000-0000-4000-8000-000000000000','matching',-1,'succeeded'),
+ ('d0000000-0000-4000-8000-000000000003','c0000000-0000-4000-8000-000000000000','clustering',-1,'succeeded') ON CONFLICT DO NOTHING;
 INSERT INTO ml_current
  SELECT kind, id FROM ml_runs WHERE batch_id='c0000000-0000-4000-8000-000000000000' ON CONFLICT DO NOTHING;
 INSERT INTO similar_profiles VALUES

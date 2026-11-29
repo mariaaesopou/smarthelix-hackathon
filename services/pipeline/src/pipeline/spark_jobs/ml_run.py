@@ -36,13 +36,17 @@ class Run:
     owns_batch: bool  # True when no batch was supplied, so this run created (and closes) its own
 
 
-def start_run(conn: psycopg.Connection, kind: str, batch_id: uuid.UUID | None, params: dict) -> Run:
+def start_run(conn: psycopg.Connection, kind: str, batch_id: uuid.UUID | None, params: dict,
+              data_version: int | None = None) -> Run:
     owns_batch = batch_id is None
     try:
         with conn.transaction():
             # Snapshot BEFORE reading profiles: if data changes during the run, this run is
             # stamped with the older version, so the sweep sees it as stale and re-runs. Safe side.
-            data_version = conn.execute("SELECT data_version FROM pipeline_state").fetchone()[0]
+            # A job that runs several kinds on one profile snapshot passes the version it read
+            # before loading, so none of its runs claims to be newer than the data it used.
+            if data_version is None:
+                data_version = conn.execute("SELECT data_version FROM pipeline_state").fetchone()[0]
             if owns_batch:
                 batch_id = conn.execute(
                     "INSERT INTO ml_batches (data_version, status) VALUES (%s, 'running') RETURNING id",
@@ -158,3 +162,31 @@ def prune_old_runs(conn: psycopg.Connection, kind: str) -> int:
             return cur.rowcount
     except Exception:  # noqa: BLE001
         return 0
+
+
+def open_batch(conn: psycopg.Connection, data_version: int) -> uuid.UUID:
+    """A batch for a job that runs several kinds; the job closes it with close_batch."""
+    try:
+        with conn.transaction():
+            return conn.execute(
+                "INSERT INTO ml_batches (data_version, status) VALUES (%s, 'running') RETURNING id",
+                (data_version,)).fetchone()[0]
+    except psycopg.errors.UniqueViolation as exc:
+        raise RetryableError("another ML batch is already queued or running") from exc
+
+
+def close_batch(conn: psycopg.Connection, batch_id: uuid.UUID, ok: bool) -> None:
+    """Best effort, like fail_run: a failure here must not hide the real outcome."""
+    try:
+        conn.execute("UPDATE ml_batches SET status = %s, finished_at = now() WHERE id = %s",
+                     ("succeeded" if ok else "failed", batch_id))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def is_fresh(conn: psycopg.Connection, kind: str, data_version: int) -> bool:
+    """True when the kind's current run already reflects `data_version` (rule 11)."""
+    row = conn.execute(
+        "SELECT r.data_version FROM ml_current c JOIN ml_runs r ON r.id = c.run_id WHERE c.kind = %s",
+        (kind,)).fetchone()
+    return row is not None and row[0] >= data_version
