@@ -18,7 +18,7 @@ Through the API, `POST /sync/source_a` or `POST /sync/source_b` queues the same
 run for the worker (see `apps/api/README.md`).
 
 Output: the run id and counts (`fetched`, `inserted`, `updated`, `unchanged`,
-`invalid`, `blocked`, `profiles_created`, `profiles_updated`). Exit codes: 0
+`invalid`, `blocked`, `profiles_created`, `profiles_updated`, `profiles_merged`). Exit codes: 0
 success, 75 retry later (source down, another run active), 65 permanent failure
 (`errors.py`). Inside the worker image the same run is
 `python -m pipeline etl --source source_a --mode full`.
@@ -47,11 +47,31 @@ success, 75 retry later (source down, another run active), 65 permanent failure
    `unchanged`. Each page and the run's cursor are committed together. Erased
    records (blocklist in `erasures`) are skipped.
 4. **Resolve:** every record whose hash changed creates or updates its profile,
-   one record to one profile for now, and `data_version` goes up.
+   then profiles of the same business from different sources are merged
+   (`resolution/dedup.py`); `data_version` goes up only if something changed.
 
 Every run is a `sync_runs` row: `etl_running` → `etl_done` → `resolved`, or
 `failed` with the error type. A run started by `POST /sync` continues the row
-the API created (`--sync-run-id`). The watermark only moves when a run succeeds.
+the API created (`--sync-run-id`).
+
+## Full or partial sync
+
+| Mode | Reads | Work done |
+|---|---|---|
+| `full` | every record of the source | only for records whose hash changed |
+| `incremental` (the API's default) | source A: records changed since the last watermark − 5 min; source B: the whole export | the same |
+
+- The watermark is the newest `updated_at` the source sent in the last
+  successful run. It moves only when a run succeeds and never moves back: a run
+  that finds nothing new keeps it, and a failed run leaves the previous one.
+- The 5-minute overlap re-reads a few records on purpose, so nothing changed at
+  the edge is missed; their hash is unchanged, so they cost nothing.
+- A run where nothing changed leaves `data_version` as it is, so the ML jobs do
+  not run again.
+- Fields that are never stored (source B's `hourlyRate`, `availability`) are not
+  in the hash: a change in them alone is not a change.
+- Deletions are not detected yet: a record that disappears from a source stays
+  (architecture rule 3).
 
 ## Add a source
 
