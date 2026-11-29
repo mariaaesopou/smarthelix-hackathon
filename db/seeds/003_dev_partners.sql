@@ -9,13 +9,15 @@
 -- re-running this seed leaves the real run current.
 BEGIN;
 
+-- data_version -1: hand-made, older than every real version (see 001_dev.sql), so `pipeline ml`
+-- replaces it.
 INSERT INTO ml_batches (id, data_version, status, finished_at)
-VALUES ('c0000000-0000-4000-8000-0000000000aa', 0, 'succeeded', now())
+VALUES ('c0000000-0000-4000-8000-0000000000aa', -1, 'succeeded', now())
 ON CONFLICT DO NOTHING;
 
 INSERT INTO ml_runs (id, batch_id, kind, data_version, status, params, finished_at)
 VALUES ('d0000000-0000-4000-8000-0000000000aa', 'c0000000-0000-4000-8000-0000000000aa',
-        'matching', 0, 'succeeded', '{"method": "hand-made: needs matched to offers"}', now())
+        'matching', -1, 'succeeded', '{"method": "hand-made: needs matched to offers"}', now())
 ON CONFLICT DO NOTHING;
 
 DELETE FROM potential_partners WHERE run_id = 'd0000000-0000-4000-8000-0000000000aa';
