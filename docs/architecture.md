@@ -67,7 +67,8 @@ Keys are in `packages/shared/constants.json`.
 4. **[MUST D4]** Process records whose `resolved_hash` differs from `hash`, or whose
    deletion state changed (set `resolved_hash` to NULL then). Start one-to-one.
 5. **[MUST D7]** **Built (day 7):** auto-merge profiles from different sources that have
-   the same normalised name (lowercase, accents and punctuation removed) and the same
+   the same normalised name (lowercase, accents and punctuation removed, dots dropped so
+   `Α.Ε.` equals `ΑΕ`) and the same
    region. Type is deliberately not compared: each connector produces its own types
    (source A: sme and young_entrepreneur, source B: freelancer), so a same-type rule could
    never match across them. The survivor keeps the business type (sme, then

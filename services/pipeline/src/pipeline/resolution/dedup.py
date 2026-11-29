@@ -29,7 +29,9 @@ from urllib.parse import urlparse
 from psycopg import Connection
 
 # Plain, lowercase, accent-free words only: punctuation and spacing differences do not matter.
-NAME_KEY_SQL = "btrim(regexp_replace(public.f_norm(p.name), '[^[:alnum:]]+', ' ', 'g'))"
+# Dots go first, so a company form matches however it is written (ΑΕ = Α.Ε., SA = S.A.).
+NAME_KEY_SQL = ("btrim(regexp_replace(regexp_replace(public.f_norm(p.name), '[.]', '', 'g'),"
+                " '[^[:alnum:]]+', ' ', 'g'))")
 
 TYPE_RANK = {"sme": 0, "young_entrepreneur": 1, "freelancer": 2}
 SCALARS = ("type", "name", "description", "sector", "region", "website")
