@@ -18,8 +18,8 @@ export const TYPE_LABELS: Record<ProfileType, string> = {
 
 // Display names of the sources the connectors import from (see db/migrations/*_sources.sql).
 export const SOURCE_LABELS: Record<string, string> = {
-    source_a: "Source A",
-    source_b: "Source B",
+    source_a: "SME platform",
+    source_b: "Freelancer platform",
 };
 
 // Falls back to the raw name, so a newly added source still shows up.

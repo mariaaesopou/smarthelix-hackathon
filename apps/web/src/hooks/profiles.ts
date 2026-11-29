@@ -19,8 +19,8 @@ function isProfileType(value: string | null): value is ProfileType {
     return value !== null && (TYPES as string[]).includes(value);
 }
 
-// Results per page. The API allows up to 100.
-export const PER_PAGE = 10;
+// Results per page: enough to fill the screen. The API allows up to 100.
+export const PER_PAGE = 20;
 
 // The filters a user can set; all of them live in the URL next to q and page.
 // Sector, region and source take several values (?region=Crete&region=Attica), matching any of them.

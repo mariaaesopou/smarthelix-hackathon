@@ -2,7 +2,7 @@ import {useRef, useState, type MouseEvent, type ReactNode} from "react";
 import {Link, useLocation, useOutletContext, useParams} from "react-router";
 import {sourceLabel, type Recommendation} from "../api";
 import {formatDate, initials, useProfile, useScrollIntoViewOnMobile, useSimilarProfiles} from "../hooks/profiles";
-import {Meta, PillList, TypePill} from "../components/ui";
+import {Icon, Meta, PillList, TypePill} from "../components/ui";
 
 // Given by SearchPage, so closing and opening profiles from here animate like the list does.
 export interface ProfileOutletContext {
@@ -33,7 +33,9 @@ export default function ProfilePage() {
     if (error) {
         return (
             <div ref={ref} className="card state-card error" role="alert">
-                <div className="state-icon">⚠️</div>
+                <div className="state-icon">
+                    <Icon path="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={26} />
+                </div>
                 <h2>{error}</h2>
                 <Link to={{pathname: "/", search}} className="btn btn-outline" onClick={onClose}>
                     Close
@@ -56,7 +58,7 @@ export default function ProfilePage() {
     return (
         <div ref={ref} className="card detail">
             <header className="detail-head">
-                <div className="avatar" aria-hidden="true">
+                <div className="avatar" data-type={profile.type} aria-hidden="true">
                     {initials(profile.name)}
                 </div>
                 <div className="detail-title">
@@ -86,7 +88,7 @@ export default function ProfilePage() {
                         </a>
                     ))}
                     <Link to={{pathname: "/", search}} className="detail-close" aria-label="Close profile" onClick={onClose}>
-                        ✕
+                        <Icon path="M18 6 6 18M6 6l12 12" size={14} />
                     </Link>
                 </div>
             </header>
@@ -186,7 +188,7 @@ function SimilarItem({item, search, onOpen}: {item: Recommendation; search: stri
                 className="similar-item"
                 onClick={animatedClick(() => onOpen(p.id))}
             >
-                <span className="avatar similar-avatar" aria-hidden="true">
+                <span className="avatar similar-avatar" data-type={p.type} aria-hidden="true">
                     {initials(p.name)}
                 </span>
                 <span className="similar-main">
@@ -196,8 +198,9 @@ function SimilarItem({item, search, onOpen}: {item: Recommendation; search: stri
                     </span>
                     <Meta sector={p.sector} region={p.region} />
                 </span>
-                <span className="similar-arrow" aria-hidden="true">
-                    →
+                {/* The similarity job's score, 0 to 1. */}
+                <span className="similar-score" title="How similar this profile is, from the ML similarity job">
+                    {Math.round(item.score * 100)}%
                 </span>
             </Link>
         </li>

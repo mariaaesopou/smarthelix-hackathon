@@ -1,8 +1,8 @@
-import {useRef} from "react";
+import {useRef, useState} from "react";
 import {Link, Outlet, useLocation, useParams} from "react-router";
 import {TYPE_LABELS} from "../api";
 import {loadProfile, PER_PAGE, TYPES, useProfileSearch} from "../hooks/profiles";
-import {Meta, PillList, SourceBadge, TypePill} from "../components/ui";
+import {Icon, Meta, PillList, SourceBadge, TypePill} from "../components/ui";
 import {useBrowseTransition} from "../hooks/browseTransition";
 import type {ProfileOutletContext} from "./ProfilePage";
 import {useCompactSearch} from "../hooks/compactSearch";
@@ -33,19 +33,18 @@ export default function SearchPage() {
     const {id: openId} = useParams();
     const {go, linkHandler} = useBrowseTransition(listRef, openId, loading ? null : result);
     const {compact, expand} = useCompactSearch(listRef);
+    // Small screens: the filter dropdowns stay folded until "Filters" is pressed.
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    // Skeletons only before the first results; later searches keep the old list, dimmed,
+    // so the page does not collapse and grow back on every change.
+    const firstLoad = loading && !result;
+    const refreshing = loading && !!result;
 
     return (
-        <section className={`browse-page${compact ? " compact" : ""}`}>
+        <section className={`browse-page${compact ? " compact" : ""}${filtersOpen ? " filters-open" : ""}`}>
             <div className="search-top">
-                {/* Title folds away while the listings are scrolled (see useCompactSearch). */}
-                <div className="collapsible">
-                    <div className="collapsible-inner">
-                        <header className="page-header">
-                            <h1>Find the right partner</h1>
-                            <p>Search SMEs, young entrepreneurs and freelancers by name, skill, service or region.</p>
-                        </header>
-                    </div>
-                </div>
+                {/* The search box is the visible headline; the heading is for screen readers. */}
+                <h1 className="sr-only">Find the right partner</h1>
 
                 <div className="card filters-card search-toolbar">
                     <form key={q} role="search" className="search-row" onSubmit={handleSubmit}>
@@ -68,7 +67,7 @@ export default function SearchPage() {
                     </form>
 
                     <div className="filters-second-row">
-                        <span className="filter-label">Profile type</span>
+                        <span className="filter-label profile-type-label">Profile type</span>
                         <div className="toggle-group" role="group" aria-label="Filter by profile type">
                             <button
                                 type="button"
@@ -83,6 +82,7 @@ export default function SearchPage() {
                                     key={t}
                                     type="button"
                                     className={`btn-toggle${type === t ? " active" : ""}`}
+                                    data-type={t}
                                     aria-pressed={type === t}
                                     onClick={() => updateParams({type: t})}
                                 >
@@ -92,18 +92,18 @@ export default function SearchPage() {
                         </div>
                     </div>
 
+                    {/* Shown when the dropdowns are folded: in the compact bar, and on small screens. */}
                     <button
                         type="button"
                         className="btn btn-sm btn-outline filters-toggle"
-                        onClick={expand}
-                        tabIndex={compact ? 0 : -1}
-                        aria-hidden={!compact}
+                        onClick={() => (compact ? expand() : setFiltersOpen(!filtersOpen))}
+                        aria-expanded={!compact && filtersOpen}
                     >
                         Filters{activeFilterCount > 0 && <span className="filters-toggle-count">{activeFilterCount}</span>}
                     </button>
 
-                    <p className="results-count" aria-live="polite">
-                        {loading || !result ? "Searching…" : (
+                    <p className={`results-count${refreshing ? " is-refreshing" : ""}`} aria-live="polite">
+                        {!result ? "Searching…" : (
                             <>
                                 <strong>{result.total}</strong> {result.total === 1 ? "profile" : "profiles"} found
                             </>
@@ -122,21 +122,25 @@ export default function SearchPage() {
 
             <div className={`browse${openId ? " is-open" : ""}`}>
                 <div className="browse-list" ref={listRef}>
-                    {loading && <SkeletonList />}
+                    {firstLoad && <SkeletonList />}
 
                     {error && !loading && (
                         <div className="card state-card error" role="alert">
-                            <div className="state-icon">⚠️</div>
+                            <div className="state-icon">
+                                <Icon path="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={26} />
+                            </div>
                             <h2>Something went wrong</h2>
                             <p>{error}</p>
                         </div>
                     )}
 
-                    {result && !loading && !error && (
-                        <>
+                    {result && !firstLoad && !error && (
+                        <div className={`results${refreshing ? " is-refreshing" : ""}`} aria-busy={refreshing}>
                             {result.items.length === 0 ? (
                                 <div className="card state-card">
-                                    <div className="state-icon">🔍</div>
+                                    <div className="state-icon">
+                                        <Icon path="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5" size={26} />
+                                    </div>
                                     <h2>No profiles match your search</h2>
                                     <p>
                                         {activeFilterCount > 0
@@ -157,6 +161,7 @@ export default function SearchPage() {
                                                 <article
                                                     className={`card profile-card${isOpen ? " active" : ""}`}
                                                     data-card-id={p.id}
+                                                    data-type={p.type}
                                                     // Start loading on hover, so opening has the data ready.
                                                     onPointerEnter={() => void loadProfile(p.id).catch(() => undefined)}
                                                     onFocus={() => void loadProfile(p.id).catch(() => undefined)}
@@ -186,7 +191,7 @@ export default function SearchPage() {
                                                                 {pathname: isOpen ? "/" : `/profiles/${p.id}`, search},
                                                                 isOpen ? undefined : p.id,
                                                             )}
-                                                            className={`btn btn-sm card-action${isOpen ? " btn-outline" : ""}`}
+                                                            className="btn btn-sm btn-outline card-action"
                                                             aria-current={isOpen ? "page" : undefined}
                                                             aria-label={`${isOpen ? "Close details for" : "View details for"} ${p.name}`}
                                                         >
@@ -214,7 +219,7 @@ export default function SearchPage() {
                                     }}
                                 />
                             )}
-                        </>
+                        </div>
                     )}
                 </div>
 
