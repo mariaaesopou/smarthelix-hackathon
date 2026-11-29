@@ -74,7 +74,9 @@ Keys are in `packages/shared/constants.json`.
    young_entrepreneur, then freelancer); profiles without a region, and profiles that share
    a source, are never merged. Moved records get `match_method = 'name_region'`, confidence
    0.8, or 0.9 when the websites share a domain (platform domains such as facebook.com do
-   not count). Merging is never undone automatically. Own-website-domain matching on its own
+   not count). Two profiles that each have their own website on a different domain are
+   never merged: the same name and region with different sites means two businesses; a
+   missing website does not block a merge. Merging is never undone automatically. Own-website-domain matching on its own
    (the `name_domain` method) is not built.
 6. **[MUST D7]** Flatten `merged_into` on every merge: it points at the survivor.
 7. **[CUT-1]** High name similarity without an equal name and region only creates a

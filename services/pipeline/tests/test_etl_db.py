@@ -323,6 +323,17 @@ def test_matching_websites_raise_the_confidence_and_platform_pages_do_not(conn):
     assert rows["Zzqetl Company 2"] == pytest.approx(0.8)
 
 
+def test_two_own_different_websites_are_not_merged_but_a_missing_one_is(conn):
+    sync(conn, [raw(1, website="https://one.example.gr"), raw(2, website="https://one.example.gr"),
+                raw(3, website="https://www.three.example.gr")],
+         [rawb(1, website="https://two.example.gr"), rawb(2, website=None),
+          rawb(3, website="https://three.example.gr/about")])
+    names = [p[1] for p in visible(conn)]
+    assert names.count("Zzqetl Company 1") == 2, "same name and region, different own domains: two businesses"
+    assert names.count("Zzqetl Company 2") == 1, "one side without a website still merges"
+    assert names.count("Zzqetl Company 3") == 1, "the same domain still merges"
+
+
 # ---- seeded profiles: the seed stores raw = '{}' for every source record ----
 
 def seed_profile(conn, name="Zzqetl Seeded", region="Crete", skills=("welding",), website=None):

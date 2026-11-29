@@ -136,7 +136,10 @@ def merge_duplicates(conn: Connection) -> int:
         for pid, _type, website, sources in members[1:]:
             if sources & taken:
                 continue  # shares a source with the survivor: a different business of that source
-            same_site = registered_domain(website) is not None and registered_domain(website) == registered_domain(survivor[2])
+            domain, survivor_domain = registered_domain(website), registered_domain(survivor[2])
+            if domain is not None and survivor_domain is not None and domain != survivor_domain:
+                continue  # each has its own, different website: two businesses that share a name
+            same_site = domain is not None and domain == survivor_domain
             if not backfilled:
                 backfill_raw(conn, survivor[0])
                 backfilled = True

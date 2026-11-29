@@ -3,6 +3,7 @@ import csv
 import hashlib
 import json
 import random
+import unicodedata
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -285,6 +286,78 @@ def make_profile(rng, i, key, used_names):
     }
 
 
+# --- planted cross-source duplicates --------------------------------------------------
+# The same business in source A and source B. Made from their own random stream, so the
+# 2,000 independent profiles are identical with or without them.
+def strip_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+
+
+def name_variants(rng, name: str, allow_suffix: bool):
+    """The same name written two ways: (name in A, name in B, variant)."""
+    options = {"upper": 30, "lower": 20, "accents": 25, "spacing": 15}
+    if allow_suffix:
+        options["company_form"] = 10
+    variant = rng.choices(list(options), weights=list(options.values()))[0]
+    if variant == "accents" and strip_accents(name) == name:
+        variant = "upper"
+    if variant == "upper":
+        return name, name.upper(), variant
+    if variant == "lower":
+        return name, name.lower(), variant
+    if variant == "accents":
+        return name, strip_accents(name), variant
+    if variant == "spacing":
+        return name, name.replace(" ", "  ") + ".", variant
+    if name.isascii():
+        return f"{name} SA", f"{name} S.A.", variant
+    return f"{name} ΑΕ", f"{name} Α.Ε.", variant
+
+
+def make_pairs(rng, first_n: int, count: int, used_names):
+    """Returns (profiles, truth rows): count businesses, each as one A profile and one B profile."""
+    share = count * 3 // 20
+    kinds = (["different_website"] * share + ["one_side_none"] * share
+             + ["both_none"] * (count // 10))
+    kinds += ["same_domain"] * (count - len(kinds))
+    rng.shuffle(kinds)
+
+    profiles, truth = [], []
+    for k, kind in enumerate(kinds):
+        n_a, n_b = first_n + 2 * k, first_n + 2 * k + 1
+        key = rng.choice(list(ARCHETYPES))
+        a = make_profile(rng, n_a, key, used_names)
+        b = make_profile(rng, n_b, key, set())
+        region = rng.choices([r for r, _ in REGIONS], weights=[w for _, w in REGIONS])[0]
+        same_business = kind != "different_website"
+        name_a, name_b, variant = name_variants(rng, a["name"], allow_suffix=same_business)
+
+        slug = "".join(c for c in a["name"].lower() if c.isascii() and c.isalnum()) or f"p{n_a}"
+        host = f"{slug}{n_a}.gr"
+        if kind == "same_domain":
+            site_a = f"https://www.{host}"
+            site_b = rng.choice([f"https://{host}", f"http://www.{host}/contact", f"https://www.{host}/about"])
+        elif kind == "different_website":
+            site_a, site_b = f"https://www.{host}", f"https://www.{slug}-{n_b}.com"
+        elif kind == "both_none":
+            site_a = site_b = None
+        elif rng.random() < 0.5:
+            site_a, site_b = f"https://www.{host}", None
+        else:
+            site_a, site_b = None, f"https://www.{host}"
+
+        for p, source, ptype, tag, name, site in (
+                (a, "source_a", rng.choices(["sme", "young_entrepreneur"], weights=[75, 25])[0], "a", name_a, site_a),
+                (b, "source_b", "freelancer", "b", name_b, site_b)):
+            p["description"] = p["description"].replace(p["name"], name)
+            p.update(source=source, type=ptype, source_id=f"{tag}-seed-{p['n']}", name=name,
+                     region=region, website=site)
+        profiles += [a, b]
+        truth.append([k + 1, a["id"], b["id"], a["source_id"], b["source_id"], name_a, name_b,
+                      region, kind, variant, str(same_business).lower()])
+    return profiles, truth
+
+
 # --- SQL output -----------------------------------------------------------------------
 def q(value) -> str:
     return "NULL" if value is None else "'" + str(value).replace("'", "''") + "'"
@@ -400,6 +473,15 @@ def write_truth(profiles, path: Path):
             w.writerow([p["id"], p["archetype"], p["mode"]])
 
 
+def write_pairs(truth, path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["pair_id", "profile_id_a", "profile_id_b", "source_id_a", "source_id_b", "name_a",
+                    "name_b", "region", "website_kind", "name_variant", "same_business"])
+        w.writerows(truth)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Generate the 2,000-profile dev seed and mock-source fixtures.")
     ap.add_argument("--count", type=int, default=2000)
@@ -408,6 +490,9 @@ def main():
     ap.add_argument("--out-truth", type=Path,
                     default=ROOT / "benchmarks/ground_truth/seed_profiles.csv")
     ap.add_argument("--out-sources", type=Path, default=ROOT / "services/mock-sources/fixtures")
+    ap.add_argument("--pairs", type=int, default=40,
+                    help="businesses planted in both sources, added on top of --count (2 profiles each)")
+    ap.add_argument("--out-pairs", type=Path, default=ROOT / "benchmarks/ground_truth/dedup_pairs.csv")
     args = ap.parse_args()
 
     rng = random.Random(args.seed)
@@ -416,13 +501,21 @@ def main():
     # i % 10 gives every archetype exactly count / 10 profiles
     profiles = [make_profile(rng, i, keys[i % len(keys)], used) for i in range(1, args.count + 1)]
     rng.shuffle(profiles)  # so row order does not reveal the archetype
+    pair_truth = []
+    if args.pairs:
+        extra, pair_truth = make_pairs(random.Random(args.seed + 1), args.count + 1, args.pairs, used)
+        profiles += extra
+        random.Random(args.seed + 2).shuffle(profiles)
 
     write_sql(profiles, args.out_sql, args.seed)
     write_truth(profiles, args.out_truth)
+    write_pairs(pair_truth, args.out_pairs)
     write_sources(profiles, args.out_sources)
 
     print(f"wrote {len(profiles)} profiles -> {args.out_sql}")
     print(f"wrote ground truth       -> {args.out_truth}")
+    print(f"wrote {len(pair_truth)} planted pairs  -> {args.out_pairs}",
+          dict(Counter(r[8] for r in pair_truth)))
     print("per archetype:", dict(Counter(p["archetype"] for p in profiles)))
     print("per type     :", dict(Counter(p["type"] for p in profiles)))
     print("per language :", dict(Counter(p["mode"] for p in profiles)))
