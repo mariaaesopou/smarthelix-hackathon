@@ -58,7 +58,10 @@ def db():
     runs = [r[0] for r in conn.execute("SELECT id FROM ml_runs")]
     batches = [r[0] for r in conn.execute("SELECT id FROM ml_batches")]
     pointers = dict(conn.execute("SELECT kind, run_id FROM ml_current").fetchall())
+    # New data: every kind is stale whatever the dev database's real runs say (rule 11).
+    version = conn.execute("UPDATE pipeline_state SET data_version = data_version + 1 RETURNING data_version").fetchone()[0] - 1
     yield conn
+    conn.execute("UPDATE pipeline_state SET data_version = %s", (version,))
     for kind in KINDS:
         if kind in pointers:
             conn.execute("UPDATE ml_current SET run_id = %s WHERE kind = %s", (pointers[kind], kind))

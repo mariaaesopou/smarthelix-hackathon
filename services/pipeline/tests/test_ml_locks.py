@@ -88,6 +88,10 @@ def test_prune_keeps_current_and_one_previous_and_never_touches_running(conns):
     c = conns()
     # force_rollback: the dev database's own seed runs are candidates for pruning too, so leave them be.
     with c.transaction(force_rollback=True):
+        # Start from no clustering runs at all (rolled back below): a real, newer run on the dev
+        # database would otherwise count as the "previous" one.
+        c.execute("DELETE FROM ml_current WHERE kind = 'clustering'")
+        c.execute("DELETE FROM ml_runs WHERE kind = 'clustering'")
         batch = c.execute("INSERT INTO ml_batches (data_version, status) VALUES (1, 'succeeded') RETURNING id").fetchone()[0]
         ids = []
         for hours_ago in (5, 4, 3, 2, 1):
@@ -103,7 +107,7 @@ def test_prune_keeps_current_and_one_previous_and_never_touches_running(conns):
         c.execute("INSERT INTO ml_current (kind, run_id) VALUES ('clustering', %s) "
                   "ON CONFLICT (kind) DO UPDATE SET run_id = EXCLUDED.run_id", (ids[-1],))
 
-        assert prune_old_runs(c, "clustering") >= 4  # 3 oldest succeeded + the failed one (+ any seed run)
+        assert prune_old_runs(c, "clustering") == 4  # the 3 oldest succeeded runs + the failed one
         left = {r[0] for r in c.execute("SELECT id FROM ml_runs WHERE kind = 'clustering'")}
         assert left == {ids[-1], ids[-2], running}
         assert failed not in left
