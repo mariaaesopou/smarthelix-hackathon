@@ -9,7 +9,7 @@ import { runPipelineJob } from "../launcher/run-pipeline-job.js";
 import { throwUnlessOk } from "../launcher/to-queue-error.js";
 import { makeBackoffStrategy } from "./backoff.js";
 import { QUEUE_NAMES, defaultJobOptions } from "./index.js";
-import { etlArgs } from "../consumers/index.js";
+import { cancelOnLostLock, etlArgs } from "../consumers/index.js";
 
 const constants = JSON.parse(readFileSync(new URL("../../../../packages/shared/constants.json", import.meta.url), "utf8"));
 
@@ -24,7 +24,7 @@ const redisTest = REDIS_URL ? test : test.skip;
 
 interface SelfTestJob { args: string[] }
 
-async function harness(baseMs: number) {
+async function harness(baseMs: number, lockDuration?: number) {
   const name = `test-${randomUUID()}`;
   const connection = new Redis(REDIS_URL!, { maxRetriesPerRequest: null });
   const queue = new Queue<SelfTestJob>(name, { connection, defaultJobOptions });
@@ -43,8 +43,10 @@ async function harness(baseMs: number) {
   };
   const worker = new Worker<SelfTestJob>(name, process, {
     connection,
+    ...(lockDuration ? { lockDuration } : {}),
     settings: { backoffStrategy: makeBackoffStrategy({ baseMs, maxMs: baseMs * 16, maxRetryAfterMs: 60_000, random: () => 0 }) },
   });
+  cancelOnLostLock(worker);
   const close = async () => {
     await worker.close(true);
     await events.close();
@@ -53,7 +55,7 @@ async function harness(baseMs: number) {
     connection.disconnect();
     eventsConnection.disconnect();
   };
-  return { queue, events, worker, starts, ends, outcomes, close };
+  return { name, connection, queue, events, worker, starts, ends, outcomes, close };
 }
 
 redisTest("a Retry-After hint delays the retry by at least that long", async () => {
@@ -123,4 +125,22 @@ test("the --sync-run-id flag reaches the Python CLI", async () => {
   const o = await runPipelineJob("etl", etlArgs({ syncRunId: "not-a-uuid", source: "source_a", mode: "full" }), { timeoutMs: 20_000 });
   assert.equal(o.kind, "permanent");
   assert.match((o as { reason: string }).reason, /sync-run-id/);
+});
+
+redisTest("a lost job lock stops the child process (rule 14)", async () => {
+  const h = await harness(100, 2000); // the lock is renewed every 1 s
+  try {
+    const jobId = randomUUID();
+    await h.queue.add("x", { args: ["--outcome", "ok", "--sleep", "60"] }, { jobId, attempts: 1 });
+    while (h.starts.length === 0) await new Promise((r) => setTimeout(r, 50));
+    const t0 = Date.now();
+    // What a Redis hiccup or a stalled hand-over looks like to this worker: the lock is gone.
+    assert.equal(await h.connection.del(`bull:${h.name}:${jobId}:lock`), 1, "the lock key was not where expected");
+    while (h.outcomes.length === 0 && Date.now() - t0 < 15_000) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(h.outcomes.length, 1, "the child kept running after the lock was lost");
+    assert.match((h.outcomes[0] as { reason: string }).reason, /aborted/);
+    assert.ok(Date.now() - t0 < 10_000);
+  } finally {
+    await h.close();
+  }
 });
