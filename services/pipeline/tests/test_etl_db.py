@@ -136,6 +136,95 @@ def test_incremental_run_starts_from_the_last_watermark(conn):
     assert len(profiles_of(conn)) == 3
 
 
+# ---- partial sync: only new or changed records do any work ----
+
+def version(conn) -> int:
+    return conn.execute("SELECT data_version FROM pipeline_state").fetchone()[0]
+
+
+def watermark_of(conn, run_id):
+    return conn.execute("SELECT watermark FROM sync_runs WHERE id = %s", (run_id,)).fetchone()[0]
+
+
+def test_incremental_without_an_earlier_run_reads_everything(conn):
+    first = FakeConnector([raw(1), raw(2), raw(3)])
+    result = run_etl(conn, first, "incremental")
+    assert first.since_seen == [None]
+    assert result.counts["inserted"] == 3
+
+
+def test_an_incremental_run_with_nothing_new_changes_nothing(conn):
+    run_etl(conn, FakeConnector([raw(1), raw(2)]), "full")
+    before = version(conn)
+    result = run_etl(conn, FakeConnector([raw(1), raw(2)]), "incremental")
+    assert result.counts["fetched"] == 1 and result.counts["unchanged"] == 1  # only the overlap
+    assert result.counts["profiles_created"] == result.counts["profiles_updated"] == 0
+    assert version(conn) == before, "no change, so the ML jobs are not made stale"
+
+
+def test_an_incremental_run_touches_only_the_changed_profile(conn):
+    run_etl(conn, FakeConnector([raw(1), raw(2), raw(3)]), "full")
+    before = version(conn)
+    changed = raw(2, capabilities=["pastry", "chocolate"], last_modified="2026-11-20T10:00:00Z")
+    result = run_etl(conn, FakeConnector([raw(1), changed, raw(3)]), "incremental")
+    # record 3 comes again through the overlap and is skipped by its hash
+    assert (result.counts["fetched"], result.counts["updated"], result.counts["unchanged"]) == (2, 1, 1)
+    assert result.counts["profiles_updated"] == 1
+    assert version(conn) == before + 1
+
+
+def test_empty_incremental_runs_never_move_the_watermark_back(conn):
+    first = run_etl(conn, FakeConnector([raw(1)]), "full")
+    mark = watermark_of(conn, first.run_id)
+    for _ in range(2):
+        empty = FakeConnector([])
+        result = run_etl(conn, empty, "incremental")
+        assert empty.since_seen == [mark - OVERLAP]
+        assert watermark_of(conn, result.run_id) == mark
+
+
+def test_a_failed_run_does_not_move_the_watermark(conn):
+    class Broken(FakeConnector):
+        def pages(self, since, cursor=None):
+            yield Page(records=[raw(5)], next_cursor="2")
+            raise ConnectionError("source went away")
+
+    first = run_etl(conn, FakeConnector([raw(1)]), "full")
+    mark = watermark_of(conn, first.run_id)
+    with pytest.raises(ConnectionError):
+        run_etl(conn, Broken([]), "incremental")
+    retry = FakeConnector([raw(1), raw(5)])
+    run_etl(conn, retry, "incremental")
+    assert retry.since_seen == [mark - OVERLAP], "the next run starts from the last good watermark"
+
+
+def rowb(n: int, **change) -> dict:
+    """A source B export row (shape of services/mock-sources/fixtures/source_b.json)."""
+    return {
+        "ref": f"zz-b-{n}", "fullName": f"Zzqetl Freelancer {n}", "bio": "Σχεδιάζω λογότυπα",
+        "field": "design", "area": "Crete", "expertise": ["branding"], "offers": ["logo design"],
+        "seeking": ["web development"], "speaks": ["el"], "homepage": None,
+        "profileLink": f"https://example.org/source_b/zz-b-{n}",
+        "modifiedAt": "2026-11-10T10:00:00Z", "hourlyRate": 40, "availability": "part-time",
+    } | change
+
+
+def test_source_b_has_no_updated_since_so_the_hash_skips_unchanged_rows(conn):
+    def b(rows):
+        return SourceBConnector("http://mock", get=lambda url, params=None: rows)
+
+    run_etl(conn, b([rowb(1), rowb(2), rowb(3)]), "incremental")
+    before = version(conn)
+    # The whole export comes again; only row 2 really changed. Row 3's hourly rate is not
+    # stored (rule 2), so it is not a change either.
+    again = run_etl(conn, b([rowb(1), rowb(2, offers=["logo design", "packaging"]), rowb(3, hourlyRate=55)]),
+                    "incremental")
+    assert again.counts["fetched"] == 3
+    assert (again.counts["unchanged"], again.counts["updated"]) == (2, 1)
+    assert again.counts["profiles_updated"] == 1
+    assert version(conn) == before + 1
+
+
 def test_a_failed_run_is_marked_failed(conn):
     class Broken(FakeConnector):
         def pages(self, since, cursor=None):
@@ -357,10 +446,11 @@ def fixture(name):
 
 def test_the_planted_pairs_merge_exactly_as_the_ground_truth_says(conn):
     a_rows, b_rows = fixture("source_a.json"), fixture("source_b.json")
-    # This test syncs the real source names, so drop any seeded rows of theirs (rolled back below).
-    conn.execute("DELETE FROM profiles WHERE id IN (SELECT ps.profile_id FROM profile_sources ps"
-                 " JOIN source_records sr ON sr.id = ps.source_record_id"
-                 " WHERE sr.source IN ('source_a', 'source_b'))")
+    # This test syncs the real source names, so drop any rows of theirs already in the database
+    # (rolled back below). Merged profiles have no records of their own: they go with their survivor.
+    owned = ("SELECT ps.profile_id FROM profile_sources ps JOIN source_records sr ON sr.id = ps.source_record_id"
+             " WHERE sr.source IN ('source_a', 'source_b')")
+    conn.execute(f"DELETE FROM profiles WHERE id IN ({owned}) OR merged_into IN ({owned})")
     conn.execute("DELETE FROM source_records WHERE source IN ('source_a', 'source_b')")
     run_etl(conn, SourceAConnector("http://mock", get=lambda url, params=None: {"data": a_rows, "next_page": None}), "full")
     run_etl(conn, SourceBConnector("http://mock", get=lambda url, params=None: b_rows), "full")
