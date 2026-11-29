@@ -25,7 +25,7 @@ export function etlArgs(data: EtlJobData): string[] {
 }
 
 export const processMl = (job: Job<MlJobData>, _token?: string, signal?: AbortSignal) =>
-  runJob("similarity", job.data.batchId ? ["--batch-id", job.data.batchId] : [], 30 * MINUTE, signal);
+  runJob("ml", job.data.batchId ? ["--batch-id", job.data.batchId] : [], 30 * MINUTE, signal);
 
 /**
  * Rule 14: a lost lock must stop the process tree. If the lock cannot be renewed (Redis hiccup,

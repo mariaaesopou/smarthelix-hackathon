@@ -17,6 +17,7 @@ import uuid
 
 from ..db import connect, database_url
 from ..errors import PermanentError
+from .jdbc import write_jdbc as _write
 from .ml_run import (Run, acquire_run_locks, fail_run, finish_run, prune_old_runs,
                      release_run_locks, start_run)
 
@@ -28,18 +29,6 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--batch-id", type=uuid.UUID, default=None,
                    help="ml_batches id to attach to; omit to create (and close) a batch for this run")
     p.add_argument("--k", type=int, default=20, help="neighbours stored per profile")
-
-
-def _write(df, table: str) -> None:
-    from smarthelix_ml.db import jdbc_options
-
-    o = jdbc_options(database_url())
-    # stringtype=unspecified: Spark sends uuid ids as varchar, which Postgres refuses for uuid
-    # columns; unspecified lets Postgres cast them. rewriteBatchedInserts speeds bulk inserts.
-    url = o["url"] + "?stringtype=unspecified&rewriteBatchedInserts=true"
-    df.write.jdbc(url, table, mode="append",
-                  properties={"user": o["user"], "password": o["password"],
-                              "driver": o["driver"], "batchsize": "5000"})
 
 
 def _validate(conn, run: Run, k: int) -> dict:
