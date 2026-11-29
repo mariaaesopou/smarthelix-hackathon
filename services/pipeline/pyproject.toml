@@ -2,7 +2,19 @@
 name = "pipeline"
 version = "0.1.0"
 requires-python = ">=3.11,<3.12"
-dependencies = ["psycopg[binary]>=3.2,<4", "pydantic>=2.10,<3", "pyspark==3.5.1"]
+# Keep in step with Dockerfile.worker (the pip line) and services/ml/pyproject.toml.
+# numpy < 2 and pandas < 3: PySpark 3.5 predates numpy 2 (see services/ml/pyproject.toml).
+dependencies = [
+    "psycopg[binary]>=3.2,<4",
+    "pydantic>=2.10,<3",
+    "pyspark[ml]==3.5.1",
+    "numpy>=1.22,<2",
+    "pandas>=1.5,<3",
+    "smarthelix-ml",
+]
+
+[tool.uv.sources]
+smarthelix-ml = { path = "../ml", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=8"]
