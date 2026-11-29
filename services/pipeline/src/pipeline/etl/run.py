@@ -114,6 +114,7 @@ def run_etl(conn: Connection, connector: Connector, mode: Mode,
             resolved = resolve(conn)
             result.counts["profiles_created"] = resolved.created
             result.counts["profiles_updated"] = resolved.updated
+            result.counts["profiles_merged"] = resolved.merged
             with conn.transaction():
                 conn.execute(
                     "UPDATE sync_runs SET status = 'resolved', counts = %s, finished_at = now()"

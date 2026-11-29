@@ -199,3 +199,125 @@ def test_an_unusable_sync_run_id_is_permanent(conn):
     run_etl(conn, FakeConnector([raw(1)]), "full", sync_run_id=done)
     with pytest.raises(PermanentError):  # already resolved
         run_etl(conn, FakeConnector([raw(1)]), "full", sync_run_id=done)
+
+
+# ---- cross-source deduplication (resolution/dedup.py) ----
+
+OTHER = "zz_other"
+
+
+class OtherConnector(FakeConnector):
+    """A second source, so records can come from different sources."""
+
+    source = OTHER
+
+    def map(self, raw):
+        mapped = super().map(raw)
+        if mapped.record is not None:
+            mapped.record = mapped.record.model_copy(update={"source": OTHER})
+        return mapped
+
+
+def rawb(n: int, **change) -> dict:
+    """The same shape as raw(), with ids and urls that cannot clash with the first source."""
+    return raw(n, id=f"u-{n}", profile_url=f"https://example.org/zz/u-{n}", **change)
+
+
+def sync(conn, records_a=(), records_b=()):
+    """One run per source, source A then B, like two syncs one after the other."""
+    conn.execute("INSERT INTO sources (name, base_url) VALUES (%s, 'http://zz2.example') ON CONFLICT DO NOTHING", (OTHER,))
+    out = []
+    if records_a:
+        out.append(run_etl(conn, FakeConnector(list(records_a)), "full"))
+    if records_b:
+        out.append(run_etl(conn, OtherConnector(list(records_b)), "full"))
+    return out
+
+
+def live(conn, like="Zzqetl%"):
+    return conn.execute(
+        "SELECT id, name, type, region, skills, merged_into, website FROM profiles"
+        " WHERE name ILIKE %s ORDER BY name, id", (like,)).fetchall()
+
+
+def visible(conn, like="Zzqetl%"):
+    return [p for p in live(conn, like) if p[5] is None]
+
+
+def test_same_name_and_region_from_two_sources_become_one_profile(conn):
+    _, second = sync(conn, [raw(1)], [rawb(1, company_name="ZZQETL  company 1.", location="Κρήτη")])
+    assert second.counts["profiles_merged"] == 1
+    assert len(live(conn)) == 2 and len(visible(conn)) == 1
+    survivor = visible(conn)[0][0]
+    rows = conn.execute("SELECT match_method, confidence FROM profile_sources ps JOIN source_records sr"
+                        " ON sr.id = ps.source_record_id WHERE ps.profile_id = %s", (survivor,)).fetchall()
+    # which profile survives a tie is arbitrary (smaller id), so only the pair of methods is fixed
+    assert sorted(r[0] for r in rows) == ["name_region", "new"]
+    assert [r[1] for r in rows if r[0] == "name_region"] == [pytest.approx(0.8)]
+    assert conn.execute("SELECT count(*) FROM profiles WHERE merged_into = %s", (survivor,)).fetchone()[0] == 1
+
+
+def test_the_business_type_wins_whatever_the_arrival_order(conn):
+    startup = {"category": "Startup"}
+    sync(conn, [raw(1, **startup)], [rawb(1)])           # young entrepreneur first, then an SME
+    assert [p[2] for p in visible(conn)] == ["sme"]
+    sync(conn, [raw(2)], [rawb(2, **startup)])           # SME first, then a young entrepreneur
+    assert [p[2] for p in visible(conn, "Zzqetl Company 2")] == ["sme"]
+
+
+def test_the_merged_profile_keeps_what_both_sources_know(conn):
+    sync(conn, [raw(1, capabilities=["pastry"], website=None)],
+         [rawb(1, capabilities=["pastry", "chocolate"], website="https://choc.example.gr")])
+    (profile,) = visible(conn)
+    assert profile[4] == ["pastry", "chocolate"]          # union, order kept, no duplicates
+    assert profile[6] == "https://choc.example.gr/"      # a gap in the primary is filled
+
+
+def test_other_region_no_region_or_the_same_source_are_not_merged(conn):
+    sync(conn, [raw(1), raw(2), raw(3, id="t-3b", profile_url="https://example.org/zz/t-3b", company_name="Zzqetl Company 1")],
+         [rawb(1, location="Αττική"), rawb(2, location=None)])
+    assert len(visible(conn)) == 5, "different region, unknown region and a same-source twin all stay apart"
+
+
+def test_a_third_source_joins_the_survivor_and_nothing_is_chained(conn):
+    third = "zz_third"
+    conn.execute("INSERT INTO sources (name, base_url) VALUES (%s, 'http://zz3.example')", (third,))
+
+    class Third(OtherConnector):
+        source = third
+
+        def map(self, raw):
+            mapped = FakeConnector.map(self, raw)
+            mapped.record = mapped.record.model_copy(update={"source": third})
+            return mapped
+
+    sync(conn, [raw(1)], [rawb(1)])
+    run_etl(conn, Third([raw(1, id="v-1", profile_url="https://example.org/zz/v-1")]), "full")
+    (survivor,) = visible(conn)
+    assert conn.execute("SELECT count(*) FROM profile_sources WHERE profile_id = %s", (survivor[0],)).fetchone()[0] == 3
+    assert {p[5] for p in live(conn) if p[5]} == {survivor[0]}, "every merged profile points straight at the survivor"
+
+
+def test_running_again_changes_nothing(conn):
+    sync(conn, [raw(1)], [rawb(1)])
+    before = (live(conn), conn.execute("SELECT data_version FROM pipeline_state").fetchone()[0])
+    again = sync(conn, [raw(1)], [rawb(1)])
+    assert all(r.counts["profiles_merged"] == 0 and r.counts["profiles_created"] == 0 for r in again)
+    assert (live(conn), conn.execute("SELECT data_version FROM pipeline_state").fetchone()[0]) == before
+
+
+def test_a_change_in_one_source_keeps_what_the_other_contributed(conn):
+    sync(conn, [raw(1, capabilities=["pastry"])], [rawb(1, capabilities=["chocolate"])])
+    run_etl(conn, FakeConnector([raw(1, capabilities=["pastry", "baking"], last_modified="2026-11-20T10:00:00Z")]), "full")
+    (profile,) = visible(conn)
+    assert profile[4] == ["pastry", "baking", "chocolate"]
+
+
+def test_matching_websites_raise_the_confidence_and_platform_pages_do_not(conn):
+    sync(conn, [raw(1, website="https://www.same.example.gr"), raw(2, website="https://facebook.com/page")],
+         [rawb(1, website="https://same.example.gr/about"), rawb(2, website="https://facebook.com/page")])
+    rows = dict(conn.execute(
+        "SELECT p.name, ps.confidence FROM profile_sources ps JOIN profiles p ON p.id = ps.profile_id"
+        " WHERE ps.match_method = 'name_region' AND p.name LIKE 'Zzqetl%'").fetchall())
+    assert rows["Zzqetl Company 1"] == pytest.approx(0.9)
+    assert rows["Zzqetl Company 2"] == pytest.approx(0.8)

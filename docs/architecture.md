@@ -66,11 +66,19 @@ Keys are in `packages/shared/constants.json`.
 ### Resolution
 4. **[MUST D4]** Process records whose `resolved_hash` differs from `hash`, or whose
    deletion state changed (set `resolved_hash` to NULL then). Start one-to-one.
-5. **[MUST D7]** Auto-merge on same type + normalised name + own website domain,
-   ignoring shared domains such as facebook.com.
+5. **[MUST D7]** **Built (day 7):** auto-merge profiles from different sources that have
+   the same normalised name (lowercase, accents and punctuation removed) and the same
+   region. Type is deliberately not compared: each connector produces its own types
+   (source A: sme and young_entrepreneur, source B: freelancer), so a same-type rule could
+   never match across them. The survivor keeps the business type (sme, then
+   young_entrepreneur, then freelancer); profiles without a region, and profiles that share
+   a source, are never merged. Moved records get `match_method = 'name_region'`, confidence
+   0.8, or 0.9 when the websites share a domain (platform domains such as facebook.com do
+   not count). Merging is never undone automatically. Own-website-domain matching on its own
+   (the `name_domain` method) is not built.
 6. **[MUST D7]** Flatten `merged_into` on every merge: it points at the survivor.
-7. **[CUT-1]** Name + region or high similarity only creates a `match_candidates`
-   row for review. If cut, those profiles stay separate.
+7. **[CUT-1]** High name similarity without an equal name and region only creates a
+   `match_candidates` row for review. If cut, those profiles stay separate.
 
 ### Jobs
 8. **[MUST D6]** Insert `sync_runs`, then add the job with that UUID as `jobId`.
