@@ -10,7 +10,7 @@ loads `profiles`, calls them and writes the ML tables.
 | `build_features(df)` | done | adds `features` (L2-normalised TF-IDF) and returns the fitted model |
 | `compute_similar(df)` | done | `similar_profiles`: `profile_id, similar_id, rank, score` (top 20 stored, API shows 10) |
 | `compute_partners(df)` | done | `potential_partners`: `profile_id, partner_id, rank, score, reasons` (top 20) |
-| `compute_clusters(df)` | day 6-7 | `cluster_assignments`: `profile_id, cluster_id, label` |
+| `compute_clusters(df)` | done | `cluster_assignments`: `profile_id, cluster_id, label`; `cluster_profiles(df)` also gives k, silhouettes and sizes |
 
 `run_id` is added by the runner when it writes. Names and ground-truth labels are never features.
 
@@ -74,6 +74,37 @@ focused providers (5.8 offers on average) over padded lists (8.5). The 0.05 boos
 same-region partners in the top 10 from 14% to 34% and different-type from 62% to 84%,
 at 94.4%. Known limits: a need with a typo never matches (19 of 1,806 profiles get no
 partner for that reason), and needs and offers in different languages do not match.
+
+## Clusters
+
+`cluster_profiles(profiles)` → `ClusterResult` (`assignments`, `k`, `silhouette`,
+`silhouette_by_k`, `labels`, `sizes`, `metrics()` for `ml_runs.metrics`);
+`compute_clusters(profiles)` returns just the assignments.
+
+- Features: the TF-IDF tokens plus the sector as a token repeated 3 times (the brief asks for
+  "sector, content and skills"). With text alone, TF-IDF splits some fields into a Greek and
+  an English cluster; the sector is an English code in both, so it bridges them.
+- KMeans with cosine distance, k from 4 to 12, 10 random starts per k; the best cosine
+  silhouette picks the start and then k. With 5 starts, the result depended on the seed.
+- Cluster ids are renumbered by size (0 = largest). Labels are the 3 most distinctive words
+  of each cluster (centroid minus the other centroids), in their usual spelling with
+  accents; a sector token shows as the sector name. Names are never used.
+- A profile with no words gets no cluster (the API shows `cluster: null`).
+
+On the 2k seed (labels for inspection only):
+
+| Sector weight | k picked | NMI | purity | single-language clusters |
+|---|---|---|---|---|
+| ×1 | 12 | 0.928 | 96.2% | 5 |
+| ×2 | 11 | 0.980 | 99.8% | 2 |
+| **×3 (used)** | **10** | **0.999** | **100%** | **0** |
+| ×4 | 12 | 0.928 | 94.5% | 0 |
+
+Result: k=10, silhouette 0.228 (k=11 scores 0.227), clusters of about 200 such as
+"finance · consulting · funding" and "tourism · hospitality · τουριστικές"; about 60 s.
+The near-perfect match is partly the synthetic data, whose sectors follow the fields
+closely; real industry fields are messier, and the best weight is sensitive (×2 and ×4
+already differ).
 
 ## Run
 

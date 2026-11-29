@@ -1,5 +1,5 @@
 """Smoke check: load the profiles from the local database, preprocess, build TF-IDF features,
-compute similar profiles and print 5 profiles from 5 sectors for a hand check.
+compute similar profiles, partners and clusters, and print 5 profiles from 5 sectors for a hand check.
 
     python -m smarthelix_ml            (from services/ml/src, stack running, seeds loaded)
 """
@@ -10,6 +10,7 @@ from pyspark.sql import Window, functions as F
 
 from .db import load_profiles_jdbc
 from .features import DEFAULT_MIN_DF, build_features, idf_weights, vocabulary
+from .clusters import cluster_profiles
 from .partners import compute_partners
 from .similarity import DEFAULT_K, top_k_similar
 from .preprocess import preprocess
@@ -83,6 +84,19 @@ def main() -> None:
          .orderBy("rank").select("rank", F.round("score", 3).alias("score"), "name", "type", "sector",
                                  "region", F.get_json_object("reasons", "$.matched_needs").alias("matched_needs"))
          .show(truncate=False))
+
+    # Clusters: k chosen by silhouette, the label and size of each, and where the 5 profiles land.
+    start = time.perf_counter()
+    clusters = cluster_profiles(df)
+    assigned = clusters.assignments.cache()
+    print(f"\ncluster_assignments: {assigned.count()} rows in {time.perf_counter() - start:.1f}s, "
+          f"k={clusters.k}, silhouette {clusters.silhouette:.3f}")
+    print("silhouette by k:", {k: round(v, 3) for k, v in clusters.silhouette_by_k.items()})
+    for c in sorted(clusters.labels):
+        print(f"  cluster {c:2d}: {clusters.sizes[c]:4d} profiles  {clusters.labels[c]}")
+    for p in sample:
+        row = assigned.where(F.col("profile_id") == p.id).first()
+        print(f"  {p.name} ({p.sector}) -> " + (f"cluster {row.cluster_id}: {row.label}" if row else "no cluster"))
     spark.stop()
 
 
