@@ -7,6 +7,7 @@ import {
     TYPE_LABELS,
     type Profile,
     type ProfilePage,
+    type Cluster,
     type ProfileType,
     type Recommendation,
 } from "../api";
@@ -23,8 +24,9 @@ function isProfileType(value: string | null): value is ProfileType {
 export const PER_PAGE = 20;
 
 // The filters a user can set; all of them live in the URL next to q and page.
-// Sector, region and source take several values (?region=Crete&region=Attica), matching any of them.
-export const MULTI_FILTER_KEYS = ["sector", "region", "source"] as const;
+// Sector, region, source and cluster take several values (?region=Crete&region=Attica),
+// matching any of them. Cluster values are the ids of GET /clusters.
+export const MULTI_FILTER_KEYS = ["sector", "region", "source", "cluster"] as const;
 export type MultiFilterKey = (typeof MULTI_FILTER_KEYS)[number];
 export type SingleFilterKey = "type" | "skill";
 export type FilterKey = SingleFilterKey | MultiFilterKey;
@@ -51,8 +53,11 @@ export function useProfileSearch() {
     const region = getList(searchParams, "region");
     const skill = searchParams.get("skill") ?? undefined;
     const source = getList(searchParams, "source");
+    const cluster = getList(searchParams, "cluster");
+    // Only whole numbers go to the API; anything else in the URL is ignored.
+    const clusterIds = cluster?.map(Number).filter((n) => Number.isInteger(n) && n >= 0);
     const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
-    const filters: Filters = {type, sector, region, skill, source};
+    const filters: Filters = {type, sector, region, skill, source, cluster};
     // One per chip: a filter with two regions counts twice.
     const activeFilterCount = Object.values(filters).reduce(
         (n, v) => n + (Array.isArray(v) ? v.length : v ? 1 : 0),
@@ -71,7 +76,7 @@ export function useProfileSearch() {
         setLoading(true);
         setError(null);
         api
-            .searchProfiles({q, type, sector, region, skill, source, page, per_page: PER_PAGE})
+            .searchProfiles({q, type, sector, region, skill, source, cluster: clusterIds, page, per_page: PER_PAGE})
             .then((res) => {
                 if (!cancelled) setResult(res);
             })
@@ -142,26 +147,52 @@ export function useProfileSearch() {
 
 // Profiles already asked for, so opening one can wait for its data before animating, and
 // hovering a listing can load it early. Failed requests are dropped so they can be retried.
-const profileRequests = new Map<string, Promise<Profile>>();
-const loadedProfiles = new Map<string, Profile>();
+// Entries live 60 s, so after a sync an opened profile shows new data on its next open
+// without a page refresh.
+const PROFILE_TTL_MS = 60_000;
+
+interface CachedProfile {
+    request: Promise<Profile>;
+    profile?: Profile; // set once the request has answered
+    at: number; // when it was asked for
+}
+
+const profileCache = new Map<string, CachedProfile>();
+
+function isFresh(entry: CachedProfile): boolean {
+    return Date.now() - entry.at < PROFILE_TTL_MS;
+}
+
+// The loaded profile for `id` while it is fresh, else null.
+function cachedProfile(id: string): Profile | null {
+    const entry = profileCache.get(id);
+    return entry && isFresh(entry) ? (entry.profile ?? null) : null;
+}
 
 export function loadProfile(id: string): Promise<Profile> {
-    let request = profileRequests.get(id);
-    if (!request) {
-        request = api.getProfile(id).then((p) => {
-            loadedProfiles.set(id, p);
-            return p;
-        });
-        request.catch(() => profileRequests.delete(id));
-        profileRequests.set(id, request);
-    }
-    return request;
+    const existing = profileCache.get(id);
+    if (existing && isFresh(existing)) return existing.request;
+
+    const entry: CachedProfile = {at: Date.now(), request: Promise.resolve(null as never)};
+    entry.request = api.getProfile(id).then((p) => {
+        entry.profile = p;
+        // A merged id answers with its survivor (the API's 307): keep it under that id too,
+        // so opening the survivor right after needs no new request.
+        if (p.id !== id) profileCache.set(p.id, {at: entry.at, request: entry.request, profile: p});
+        return p;
+    });
+    // Failed requests are dropped so they can be retried.
+    entry.request.catch(() => {
+        if (profileCache.get(id) === entry) profileCache.delete(id);
+    });
+    profileCache.set(id, entry);
+    return entry.request;
 }
 
 export function useProfile(id: string) {
     const [state, setState] = useState<{id: string; profile: Profile | null; error: string | null}>({
         id,
-        profile: loadedProfiles.get(id) ?? null,
+        profile: cachedProfile(id),
         error: null,
     });
 
@@ -189,12 +220,12 @@ export function useProfile(id: string) {
 
     // A profile that is already loaded shows in the very first render, with no skeleton in between.
     if (state.id === id) return {profile: state.profile, error: state.error};
-    return {profile: loadedProfiles.get(id) ?? null, error: null};
+    return {profile: cachedProfile(id), error: null};
 }
 
-// Similar profiles of one profile. Loads after the profile itself, so it never holds up
-// the detail card; an empty list means the similarity job has not produced any yet.
-export function useSimilarProfiles(id: string) {
+// Similar profiles or potential partners of one profile. Loads after the profile itself, so it
+// never holds up the detail card; an empty list means the ML job has not produced any yet.
+export function useRecommendations(id: string, kind: "similar" | "partners") {
     const [state, setState] = useState<{id: string; items: Recommendation[] | null; failed: boolean}>({
         id,
         items: null,
@@ -203,7 +234,7 @@ export function useSimilarProfiles(id: string) {
 
     useEffect(() => {
         let cancelled = false;
-        api.getSimilar(id)
+        (kind === "similar" ? api.getSimilar(id) : api.getPartners(id))
             .then((items) => {
                 if (!cancelled) setState({id, items, failed: false});
             })
@@ -213,11 +244,41 @@ export function useSimilarProfiles(id: string) {
         return () => {
             cancelled = true;
         };
-    }, [id]);
+    }, [id, kind]);
 
     // While a new id loads, do not show the previous profile's list.
     if (state.id !== id) return {items: null, failed: false};
     return {items: state.items, failed: state.failed};
+}
+
+export function useSimilarProfiles(id: string) {
+    return useRecommendations(id, "similar");
+}
+
+// Potential partners, with matched_needs: the needs of this profile each partner offers.
+export function usePartners(id: string) {
+    return useRecommendations(id, "partners");
+}
+
+// The clusters of the current run, loaded once per page load and shared by every caller.
+let clustersRequest: Promise<Cluster[]> | null = null;
+
+export function useClusters(): Cluster[] {
+    const [clusters, setClusters] = useState<Cluster[]>([]);
+    useEffect(() => {
+        let cancelled = false;
+        clustersRequest ??= api.getClusters().catch(() => {
+            clustersRequest = null; // try again next time
+            return [];
+        });
+        clustersRequest.then((c) => {
+            if (!cancelled) setClusters(c);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+    return clusters;
 }
 
 // On narrow screens the detail panel sits above the list, so bring it into view when a profile opens.

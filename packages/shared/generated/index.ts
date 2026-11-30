@@ -7,6 +7,24 @@ export interface ClusterAssignment {
 }
 
 /**
+ * One group of the current clustering run: an item of GET /clusters.
+ */
+export interface Cluster {
+  /**
+   * Cluster number in the current run; the value of the cluster filter of GET /profiles.
+   */
+  id: number;
+  /**
+   * Top terms of the cluster, e.g. "finance · consulting · funding".
+   */
+  label: string;
+  /**
+   * Live profiles in the cluster.
+   */
+  size: number;
+}
+
+/**
  * Body of every API error response (Fastify's default shape).
  */
 export interface ApiError {

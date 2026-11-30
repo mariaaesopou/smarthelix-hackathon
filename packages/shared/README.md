@@ -9,6 +9,7 @@ Each file in `schemas/` has an example with the same name in `examples/`.
 | `profile-card.json` | Short profile in lists | API, web |
 | `profile-page.json` | One page of results: `GET /profiles` | API, web |
 | `recommendation.json` | One item of `GET /profiles/{id}/similar` and `/partners` | API, web |
+| `cluster.json` | One item of `GET /clusters`: a cluster of the current run | API, web |
 | `sync-run.json` | An import run: `POST /sync/{source}` | API, web |
 | `error.json` | Body of every API error | API, web |
 | `source-a-record.json` | A profile as source A sends it | connector A, mock sources |

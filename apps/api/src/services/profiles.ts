@@ -1,4 +1,4 @@
-import type { ProfilePage } from "@smarthelix/shared/generated";
+import type { Cluster, ProfilePage } from "@smarthelix/shared/generated";
 import type {
   ProfileLookup, ProfileRepository, ProfileType, RecommendationKind, RecommendationLookup,
 } from "../repositories/profiles.ts";
@@ -21,6 +21,8 @@ export interface ProfileQuery {
   region?: string[];
   skill?: string;
   source?: string[];
+  /** Cluster ids of the current clustering run. */
+  cluster?: number[];
   page: number;
   per_page: number;
 }
@@ -34,6 +36,7 @@ export interface ProfileService {
   search(query: ProfileQuery): Promise<ProfilePage>;
   findById(id: string): Promise<ProfileLookup>;
   recommendations(id: string, kind: RecommendationKind, limit: number): Promise<RecommendationLookup>;
+  clusters(): Promise<Cluster[]>;
 }
 
 export function createProfileService(repository: ProfileRepository): ProfileService {
@@ -59,5 +62,7 @@ export function createProfileService(repository: ProfileRepository): ProfileServ
 
     // The route caps limit at MAX_RECOMMENDATIONS, which is all the ML jobs store.
     recommendations: (id, kind, limit) => repository.recommendations(id, kind, limit),
+
+    clusters: () => repository.clusters(),
   };
 }
