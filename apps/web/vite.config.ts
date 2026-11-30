@@ -8,7 +8,12 @@ export default defineConfig({
     strictPort: true,
     watch: { usePolling: process.env.VITE_WATCH_POLLING === "true" },
     proxy: {
-      "/api": { target: "http://api:3000", rewrite: (p) => p.replace(/^\/api/, "") },
+      // X-Forwarded-Prefix tells the API it is under /api, so /api/docs calls /api/... too.
+      "/api": {
+        target: "http://api:3000",
+        rewrite: (p) => p.replace(/^\/api/, ""),
+        headers: { "x-forwarded-prefix": "/api" },
+      },
     },
   },
 });

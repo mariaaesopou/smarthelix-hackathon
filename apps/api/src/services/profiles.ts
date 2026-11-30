@@ -1,4 +1,4 @@
-import type { Cluster, ProfilePage } from "@smarthelix/shared/generated";
+import type { Analytics, Cluster, ProfilePage } from "@smarthelix/shared/generated";
 import type {
   ProfileLookup, ProfileRepository, ProfileType, RecommendationKind, RecommendationLookup,
 } from "../repositories/profiles.ts";
@@ -37,6 +37,7 @@ export interface ProfileService {
   findById(id: string): Promise<ProfileLookup>;
   recommendations(id: string, kind: RecommendationKind, limit: number): Promise<RecommendationLookup>;
   clusters(): Promise<Cluster[]>;
+  analytics(): Promise<Analytics>;
 }
 
 export function createProfileService(repository: ProfileRepository): ProfileService {
@@ -64,5 +65,7 @@ export function createProfileService(repository: ProfileRepository): ProfileServ
     recommendations: (id, kind, limit) => repository.recommendations(id, kind, limit),
 
     clusters: () => repository.clusters(),
+
+    analytics: () => repository.analytics(),
   };
 }

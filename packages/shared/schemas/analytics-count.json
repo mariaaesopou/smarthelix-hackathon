@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "analytics-count.json",
+  "title": "AnalyticsCount",
+  "description": "How many live profiles have one value of a field: an item of the lists in GET /analytics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "value",
+    "count"
+  ],
+  "properties": {
+    "value": {
+      "description": "The value, e.g. \"Crete\" or \"source_b\"; null counts the profiles where the field is empty.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

@@ -14,6 +14,8 @@ Through the web app the same routes are under `/api`, for example
 | `GET /profiles/{id}/similar` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
 | `GET /profiles/{id}/partners` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
 | `GET /clusters` | `Cluster[]` (`cluster.json`) | — |
+| `GET /analytics` | `Analytics` (`analytics.json`) | — |
+| `GET /docs` | This reference as a Swagger page; the OpenAPI document is `/docs/json` | — |
 | `POST /sync/{source}` | 202 + `SyncRun` (`sync-run.json`) | 400, 404, 409, 422, 503 |
 | `GET /sync/runs/{id}` | `SyncRun` (`sync-run.json`) | 400, 404 |
 
@@ -62,10 +64,10 @@ never computes them, and a half-written run is never visible.
 - **307** for a merged id (`Location: ../{survivor}/similar`), **404** for an
   unknown or deleted one, **400** for a malformed id or limit.
 
-Until the Spark matchmaking job exists, `pnpm db:seed` loads hand-made partners
-(`db/seeds/003_dev_partners.sql`: a partner offers something the profile needs).
-Real similar profiles come from `docker compose --profile tools run --rm pipeline
-python -m pipeline similarity`.
+`pnpm db:seed` loads hand-made partners (`db/seeds/003_dev_partners.sql`: a partner
+offers something the profile needs) until the first Spark run replaces them. The
+worker runs the Spark jobs after a sync; by hand:
+`docker compose --profile tools run --rm pipeline python -m pipeline ml`.
 
 ### `GET /clusters`
 
@@ -74,6 +76,32 @@ The clusters of the current clustering run (`ml_current` kind `clustering`):
 `size` counts live profiles only. Before the first clustering run the list is `[]`.
 Use `id` as the `cluster` filter of `GET /profiles`; ids belong to one run, so a
 new run can renumber them.
+
+### `GET /analytics`
+
+Live profiles counted per source, type, sector and region, for charts:
+`{ total, by_source, by_type, by_sector, by_region }`, each list made of
+`{ value, count }`, largest count first.
+
+- Merged and deleted profiles are not counted.
+- A profile merged from two sources counts once in each, so `by_source` can add up
+  to more than `total`. The other lists add up to `total` exactly.
+- `value: null` counts the profiles where that field is empty (no sector, no region).
+- Every number comes from one SQL statement, so they all describe the same moment.
+
+### `GET /docs`
+
+The Swagger page: every route, its parameters, its responses with their schemas,
+and a "Try it out" button. The OpenAPI 3.1 document itself is at `/docs/json`. It is
+built from the route schemas, so it cannot drift from the code. Through the web app it
+is at `http://localhost:5173/api/docs`, and "Try it out" then calls `/api/...`.
+
+A copy is kept in [docs/openapi.json](../../docs/openapi.json) for the report. A test
+fails when the copy is out of date; after changing a route, run:
+
+```bash
+pnpm --filter @smarthelix/api openapi
+```
 
 ### `POST /sync/{source}`
 

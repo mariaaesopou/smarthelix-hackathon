@@ -1,0 +1,23 @@
+{
+  "total": 2050,
+  "by_source": [
+    { "value": "source_a", "count": 1255 },
+    { "value": "source_b", "count": 829 }
+  ],
+  "by_type": [
+    { "value": "sme", "count": 881 },
+    { "value": "freelancer", "count": 795 },
+    { "value": "young_entrepreneur", "count": 374 }
+  ],
+  "by_sector": [
+    { "value": "software", "count": 189 },
+    { "value": null, "count": 177 },
+    { "value": "food", "count": 137 }
+  ],
+  "by_region": [
+    { "value": "Attica", "count": 574 },
+    { "value": "Central Macedonia", "count": 345 },
+    { "value": "Crete", "count": 174 },
+    { "value": null, "count": 161 }
+  ]
+}
