@@ -60,3 +60,23 @@ def test_document_without_labels_falls_back_to_scores(spark):
     df, _ = profiles(spark)
     doc = build(df, None, cluster_settings=FAST)
     assert "### Highest scores" in doc and "| ✓ |" not in doc and "| ✗ |" not in doc
+
+
+def test_without_labels_names_are_replaced_by_short_ids(spark):
+    df, _ = profiles(spark)
+    doc = build(df, None, cluster_settings=FAST)
+    assert "Web 0" not in doc and "Food 1" not in doc       # no real names
+    assert "**profile " in doc and "rule 29" in doc
+
+
+def test_with_labels_names_are_shown_unless_asked_not_to(spark):
+    df, labels = profiles(spark)
+    assert "Web 0" in build(df, labels, cluster_settings=FAST) or "Food 0" in build(df, labels, cluster_settings=FAST)
+    assert "Web 0" not in build(df, labels, cluster_settings=FAST, anonymous=True)
+
+
+def test_private_output_lives_in_the_git_ignored_data_folder():
+    from smarthelix_ml.examples import PRIVATE_OUT, REPO
+    assert PRIVATE_OUT.relative_to(REPO).parts[0] == "data"
+    ignore = (REPO / "data" / ".gitignore").read_text().splitlines()
+    assert ignore[0].strip() == "*"   # everything written in data/ stays out of git
