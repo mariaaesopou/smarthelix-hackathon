@@ -1,0 +1,106 @@
+# Runs on every pull request to main, on every push to main and by hand (Actions tab).
+# Two jobs in parallel: "node" needs no database; "database" starts Postgres with the
+# same docker-compose.yml as a laptop and runs everything that needs it.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Typecheck, schemas, API on fixtures, web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from "packageManager" in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck (api, web, worker)
+        run: pnpm typecheck
+
+      - name: Shared schemas against their examples
+        run: pnpm --filter @smarthelix/shared test
+
+      # TypeScript (packages/shared/generated) and Python (services/pipeline/.../generated).
+      # git status, not git diff, so a schema whose generated file was never committed fails too.
+      - name: Generated types are up to date (run pnpm generate if this fails)
+        run: |
+          pnpm --filter @smarthelix/shared generate
+          docker compose --profile tools run --rm -T codegen-py
+          changed=$(git status --porcelain -- packages/shared/generated services/pipeline/src/pipeline/generated)
+          if [ -n "$changed" ]; then
+            echo "Generated files differ from the schemas; run pnpm generate and commit:"
+            echo "$changed"
+            git diff -- packages/shared/generated services/pipeline/src/pipeline/generated
+            exit 1
+          fi
+
+      - name: API tests on fixtures (the database tests run in the other job)
+        run: pnpm --filter @smarthelix/api test
+        env:
+          SKIP_DB_TESTS: "1"
+
+      - name: Web build
+        run: pnpm --filter @smarthelix/web build
+
+  database:
+    name: Database, pipeline, ML and worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the worker image (Python 3.11, Java 17, Spark) and the mock sources
+        run: docker compose --profile tools build pipeline mock-sources
+
+      - name: Start Postgres and Redis, apply the migrations
+        run: |
+          docker compose up -d --wait postgres redis
+          docker compose run --rm migrate
+
+      - name: Database schema and search checks
+        run: pnpm db:test
+
+      # The ML job tests need the 2,000 seed profiles, like a laptop after pnpm db:seed.
+      - name: Load the dev seed
+        run: pnpm db:seed
+
+      - name: API tests on the database
+        run: pnpm --filter @smarthelix/api test
+
+      - name: Pipeline tests (both adapters, ETL, partial sync, dedup, erasure, ML job)
+        run: docker compose --profile tools run --rm -T pipeline python -m pytest -p no:cacheprovider -q
+
+      - name: ML tests (Spark)
+        run: docker compose --profile tools run --rm -T -w /repo/services/ml pipeline python -m pytest -p no:cacheprovider -q
+
+      # With Redis, so the retry, Retry-After and lost-lock tests run instead of being skipped.
+      - name: Worker tests (launcher, retried jobs), in the worker image
+        run: docker compose --profile tools run --rm -T --no-deps -e REDIS_URL=redis://redis:6379 -w /repo/apps/worker pipeline pnpm test
+
+      - name: Container logs, when something failed
+        if: failure()
+        run: docker compose --profile tools logs --no-color --tail 200
