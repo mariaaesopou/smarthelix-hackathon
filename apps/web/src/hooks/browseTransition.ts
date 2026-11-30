@@ -4,8 +4,9 @@ import {TRANSITION_END_EVENT} from "./compactSearch";
 import {loadProfile} from "./profiles";
 
 // Animated open/close of a profile: the grid of listings eases into the left column and the
-// detail card slides in on the right (and back again on close). Uses the View Transitions API;
-// browsers without it, small screens and "reduce motion" simply navigate without animation.
+// detail card slides in on the right (and back again on close). On small screens the profile
+// is a full-screen sheet that slides in from the right. Uses the View Transitions API;
+// browsers without it and "reduce motion" simply navigate without animation.
 // On wide screens the open listing is also scrolled to the top of the left column.
 
 const CARD_SELECTOR = ".profile-card[data-card-id]";
@@ -23,7 +24,6 @@ function isWide(): boolean {
 function canAnimate(): boolean {
     return (
         typeof document.startViewTransition === "function" &&
-        isWide() &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
 }
@@ -109,7 +109,8 @@ export function useBrowseTransition(
                 // Inside a transition jump straight there: the animation itself does the gliding.
                 alignOpenCard(list, openId, done ? "instant" : "smooth");
             }
-            if (done) nameVisibleCards(list);
+            // Cards glide only in the two-column layout; on phones the sheet covers the list.
+            if (done && isWide()) nameVisibleCards(list);
         }
         done?.();
     }, [openId, resultsKey, listRef]);
@@ -125,18 +126,23 @@ export function useBrowseTransition(
                 navigate(to);
                 return;
             }
-            if (nextOpenId) {
-                // Wait for the profile (usually already loaded on hover), capped so a slow API
-                // does not make the click feel ignored.
+            const root = document.documentElement;
+            if (nextOpenId && isWide()) {
+                // Wide screens: wait for the profile (usually already loaded on hover), so the
+                // glide ends on real content. Capped so a slow API does not make the click feel
+                // ignored, and a thin bar at the top shows the wait (see styles.css).
+                root.dataset.profileLoading = "";
                 await Promise.race([
                     loadProfile(nextOpenId).catch(() => undefined),
                     new Promise((r) => setTimeout(r, MAX_DATA_WAIT_MS)),
                 ]);
+                delete root.dataset.profileLoading;
             }
+            // Phones: no wait. The sheet slides in right away and shows a skeleton until the
+            // profile arrives, so the tap always answers at once.
             const kind: Kind = !nextOpenId ? "close" : openId ? "switch" : "open";
-            const root = document.documentElement;
             root.dataset.browseTransition = kind;
-            nameVisibleCards(list);
+            if (isWide()) nameVisibleCards(list);
             const transition = document.startViewTransition(
                 () =>
                     new Promise<void>((resolve) => {

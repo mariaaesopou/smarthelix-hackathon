@@ -81,7 +81,7 @@ export function TrailPanel({
                         {i === last ? (
                             <div className="trail-item trail-current" aria-current="page">
                                 <TrailRow profile={step.profile} />
-                                <span className="trail-viewing">{currentInList ? "Viewing · also below" : "Viewing"}</span>
+                                <span className="trail-viewing">{currentInList ? "Viewing, also in the list" : "Viewing"}</span>
                             </div>
                         ) : (
                             <Link

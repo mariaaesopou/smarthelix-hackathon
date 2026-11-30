@@ -93,3 +93,16 @@ export const MAX_OFFSET = 1000;
 
 // Thrown when a profile does not exist, so pages can show "not found".
 export class NotFoundError extends Error {}
+
+// The server could not be reached at all (offline, API down, proxy error).
+export class NetworkError extends Error {}
+
+// The API answered with an error status. `message` is the API's own message (error.json).
+export class ApiError extends Error {
+    constructor(
+        readonly status: number,
+        message: string,
+    ) {
+        super(message);
+    }
+}
