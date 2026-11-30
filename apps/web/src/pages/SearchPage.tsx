@@ -208,6 +208,12 @@ export default function SearchPage() {
                                         Go to the first page
                                     </button>
                                 )}
+                                {/* A refused search (400): the message says to remove filters, so offer that. */}
+                                {!error.canRetry && !error.tooDeep && activeFilterCount > 0 && (
+                                    <button type="button" className="btn btn-outline" onClick={clearFilters}>
+                                        Clear filters
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}

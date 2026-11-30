@@ -17,17 +17,17 @@ export function errorText(err: unknown, what: string): ErrorText {
         };
     }
     if (err instanceof NotFoundError) {
-        return {title: `We couldn't find ${what}`, detail: "It may have been removed or merged into another profile.", canRetry: false};
+        return {title: `Couldn't find ${what}`, detail: "It may have been removed or merged into another profile.", canRetry: false};
     }
     if (err instanceof ApiError && err.status >= 500) {
         return {
             title: `Couldn't load ${what}`,
-            detail: "The server had a problem. Please try again in a moment.",
+            detail: "The server ran into a problem. Try again in a moment.",
             canRetry: true,
         };
     }
     if (err instanceof ApiError && err.status === 400) {
-        return {title: `Couldn't load ${what}`, detail: "The request was not valid.", canRetry: false};
+        return {title: `Couldn't load ${what}`, detail: "The server didn't accept this search. Remove a few filters and search again.", canRetry: false};
     }
-    return {title: `Couldn't load ${what}`, detail: "Something unexpected went wrong. Please try again.", canRetry: true};
+    return {title: `Couldn't load ${what}`, detail: "Something went wrong on the way. Try again.", canRetry: true};
 }

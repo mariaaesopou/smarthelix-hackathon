@@ -290,8 +290,6 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 
 .toggle-group {
@@ -336,7 +334,7 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     gap: 10px;
 }
 .filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.filter-field .filter-label { font-size: 0.7rem; }
+.filter-field .filter-label { font-size: 0.75rem; }
 .filter-select {
     height: 34px;
     width: 100%;
@@ -1091,8 +1089,6 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 .similar-list {
     list-style: none;
@@ -1161,11 +1157,9 @@ a.similar-item:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
 .trail-steps { list-style: none; }
 .trail-label {
     margin-bottom: 6px;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 .trail-item {
     display: flex;

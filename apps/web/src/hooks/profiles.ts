@@ -87,12 +87,14 @@ export function useProfileSearch() {
             .catch((err: unknown) => {
                 if (cancelled) return;
                 // The API refuses pages past its offset cap (400): say so, and offer page 1.
-                const tooDeep = err instanceof ApiError && err.status === 400 && page > 1;
+                // Same check as the API, so a 400 for another reason (say, too many values in
+                // one filter) gets the generic message instead.
+                const tooDeep = err instanceof ApiError && err.status === 400 && (page - 1) * PER_PAGE > MAX_OFFSET;
                 setError(
                     tooDeep
                         ? {
                               title: "This page is too far back",
-                              detail: "Only the first 1,000 results can be browsed. Narrow the search with a filter, or start from the first page.",
+                              detail: "Only about the first 1,000 results can be browsed. Narrow the search with a filter, or start from the first page.",
                               canRetry: false,
                               tooDeep,
                           }
