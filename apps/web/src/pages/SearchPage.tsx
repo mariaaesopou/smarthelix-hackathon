@@ -1,11 +1,12 @@
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {Link, Outlet, useLocation, useParams} from "react-router";
 import {TYPE_LABELS} from "../api";
 import {loadProfile, PER_PAGE, TYPES, useClusters, useProfileSearch} from "../hooks/profiles";
 import {Icon, Meta, PillList, SourceBadge, TypePill} from "../components/ui";
 import {useBrowseTransition} from "../hooks/browseTransition";
 import type {ProfileOutletContext} from "./ProfilePage";
-import {useCompactSearch} from "../hooks/compactSearch";
+import {useCompactSearch, useHideOnScroll} from "../hooks/compactSearch";
+import {useModalSheet} from "../hooks/modalSheet";
 import SearchFilters from "../components/SearchFilters";
 import {nextTrail, TrailPanel, trailCurrent, type Trail, type TrailProfile, type TrailVia} from "../components/Trail";
 import Pagination from "../components/Pagination";
@@ -28,13 +29,14 @@ export default function SearchPage() {
         clearFilters,
         clearAll,
         handleSubmit,
+        retry,
     } = useProfileSearch();
     const {search} = useLocation();
     const listRef = useRef<HTMLDivElement>(null);
     const {id: openId} = useParams();
     const {go, linkHandler} = useBrowseTransition(listRef, openId, loading ? null : result);
     const {compact, expand} = useCompactSearch(listRef);
-    const clusters = useClusters();
+    const {clusters, failed: clustersFailed, retry: retryClusters} = useClusters();
     // Set when a profile is opened from "Similar profiles" or "Potential partners".
     const [trail, setTrail] = useState<Trail | null>(null);
     // Only while its profile is the open one (e.g. not after the Back button moved elsewhere).
@@ -42,14 +44,49 @@ export default function SearchPage() {
     const clearTrail = () => setTrail(null);
     // Small screens: the filter dropdowns stay folded until "Filters" is pressed.
     const [filtersOpen, setFiltersOpen] = useState(false);
+    // Phones: the search bar slides away while scrolling down (not while a sheet is open).
+    const barHidden = useHideOnScroll(!filtersOpen && !openId);
+    const sideRef = useRef<HTMLElement>(null);
+    // Phones: the profile sheet is modal while open.
+    useModalSheet(sideRef, !!openId, "Profile");
+
+    // The phone's Back gesture (and Escape) closes the filter sheet instead of leaving the page.
+    // CloseWatcher stacks, so an open dropdown list still closes first.
+    useEffect(() => {
+        if (!filtersOpen) return;
+        type Watcher = {onclose: (() => void) | null; destroy: () => void};
+        const CW = (window as unknown as {CloseWatcher?: new () => Watcher}).CloseWatcher;
+        if (CW) {
+            const watcher = new CW();
+            watcher.onclose = () => setFiltersOpen(false);
+            return () => watcher.destroy();
+        }
+        const onKey = (e: KeyboardEvent) => {
+            // An open dropdown list takes Escape first; only the next Escape closes the sheet.
+            if (e.key !== "Escape" || document.querySelector(":popover-open")) return;
+            setFiltersOpen(false);
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [filtersOpen]);
+
+    // A new profile in the phone sheet starts at its top.
+    useEffect(() => {
+        sideRef.current?.scrollTo({top: 0});
+    }, [openId]);
     // Skeletons only before the first results; later searches keep the old list, dimmed,
     // so the page does not collapse and grow back on every change.
     const firstLoad = loading && !result;
     const refreshing = loading && !!result;
 
     return (
-        <section className={`browse-page${compact ? " compact" : ""}${filtersOpen ? " filters-open" : ""}`}>
+        <section
+            className={`browse-page${compact ? " compact" : ""}${filtersOpen ? " filters-open" : ""}${barHidden ? " bar-hidden" : ""}`}
+        >
             <div className="search-top">
+                {/* Small screens: dims the page behind the filter sheet; a tap closes it. Inside
+                    search-top, so it shares a layer with the sheet and stays below it. */}
+                {filtersOpen && <div className="sheet-backdrop" onClick={() => setFiltersOpen(false)} aria-hidden="true" />}
                 {/* The search box is the visible headline; the heading is for screen readers. */}
                 <h1 className="sr-only">Find the right partner</h1>
 
@@ -62,9 +99,11 @@ export default function SearchPage() {
                             </svg>
                             <input
                                 name="q"
+                                type="search"
+                                enterKeyHint="search"
                                 className="search-input"
                                 defaultValue={q}
-                                placeholder="e.g. React developer, bakery, Attica…"
+                                placeholder="Name, skill, service or region"
                                 aria-label="Search profiles"
                             />
                         </div>
@@ -110,7 +149,7 @@ export default function SearchPage() {
                     </button>
 
                     <p className={`results-count${refreshing ? " is-refreshing" : ""}`} aria-live="polite">
-                        {!result ? "Searching…" : (
+                        {error && !loading ? "No results" : !result ? "Searching…" : (
                             <>
                                 <strong>{result.total}</strong> {result.total === 1 ? "profile" : "profiles"} found
                             </>
@@ -122,8 +161,13 @@ export default function SearchPage() {
                         activeFilterCount={activeFilterCount}
                         skillSuggestions={skillSuggestions(result?.items.flatMap((p) => p.skills) ?? [])}
                         clusters={clusters}
+                        clustersFailed={clustersFailed}
+                        onRetryClusters={retryClusters}
+                        sheetOpen={filtersOpen}
                         onChange={updateParams}
                         onClear={clearFilters}
+                        onDone={() => setFiltersOpen(false)}
+                        resultCount={loading ? null : (result?.total ?? null)}
                     />
                 </div>
             </div>
@@ -151,8 +195,20 @@ export default function SearchPage() {
                             <div className="state-icon">
                                 <Icon path="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={26} />
                             </div>
-                            <h2>Something went wrong</h2>
-                            <p>{error}</p>
+                            <h2>{error.title}</h2>
+                            <p>{error.detail}</p>
+                            <div className="state-actions">
+                                {error.canRetry && (
+                                    <button type="button" className="btn btn-outline" onClick={retry}>
+                                        <Icon path="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" size={14} /> Try again
+                                    </button>
+                                )}
+                                {error.tooDeep && (
+                                    <button type="button" className="btn btn-outline" onClick={() => updateParams({page: 1})}>
+                                        Go to the first page
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     )}
 
@@ -247,7 +303,33 @@ export default function SearchPage() {
                 </div>
 
                 {openId && (
-                    <aside className="browse-side">
+                    <aside className="browse-side" ref={sideRef}>
+                        {/* Small screens: the profile is a full-screen sheet; this bar leads back. */}
+                        <div className="sheet-bar">
+                            <Link
+                                to={{pathname: "/", search}}
+                                className="sheet-back"
+                                onClick={linkHandler({pathname: "/", search}, undefined, clearTrail)}
+                            >
+                                <Icon path="M15 18l-6-6 6-6" size={18} />
+                                Results
+                            </Link>
+                        </div>
+                        {activeTrail && (
+                            <div className="trail-in-sheet">
+                                <TrailPanel
+                                    trail={activeTrail}
+                                    search={search}
+                                    currentInList={false}
+                                    onJump={(i) => {
+                                        const id = activeTrail.steps[i].profile.id;
+                                        return linkHandler({pathname: `/profiles/${id}`, search}, id, () =>
+                                            setTrail(i === 0 ? null : {steps: activeTrail.steps.slice(0, i + 1)}),
+                                        );
+                                    }}
+                                />
+                            </div>
+                        )}
                         {/* The profile's close button animates back to the grid through this context. */}
                         <Outlet
                             context={

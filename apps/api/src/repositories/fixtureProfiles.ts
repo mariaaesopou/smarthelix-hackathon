@@ -1,8 +1,11 @@
-import type { Cluster, Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
+import type {
+  Analytics, AnalyticsCount, Cluster, Profile, ProfileCard, Recommendation,
+} from "@smarthelix/shared/generated";
 import data from "./fixtures/profiles.json" with { type: "json" };
 import type {
   ProfileLookup, ProfileRepository, RecommendationKind, RecommendationLookup, SearchFilters, SearchResult,
 } from "./profiles.ts";
+import { byCountThenValue } from "./profiles.ts";
 
 /** One hand-made ML row, in rank order: the target and its score. */
 interface FixtureRow {
@@ -76,6 +79,24 @@ export function createFixtureProfileRepository(
         byCluster.set(c.id, c);
       }
       return [...byCluster.values()].sort((a, b) => a.id - b.id);
+    },
+
+    async analytics(): Promise<Analytics> {
+      // Same counting as the database: each profile once per value, once per source it has.
+      const count = (values: (p: Profile) => (string | null)[]): AnalyticsCount[] => {
+        const counts = new Map<string | null, number>();
+        for (const p of live) {
+          for (const v of new Set(values(p))) counts.set(v, (counts.get(v) ?? 0) + 1);
+        }
+        return [...counts].map(([value, n]) => ({ value, count: n })).sort(byCountThenValue);
+      };
+      return {
+        total: live.length,
+        by_source: count((p) => p.sources.map((s) => s.name)),
+        by_type: count((p) => [p.type]),
+        by_sector: count((p) => [p.sector]),
+        by_region: count((p) => [p.region]),
+      };
     },
 
     async findById(id: string): Promise<ProfileLookup> {

@@ -6,7 +6,6 @@ import {
     initials,
     usePartners,
     useProfile,
-    useScrollIntoViewOnMobile,
     useSimilarProfiles,
 } from "../hooks/profiles";
 import {Icon, Meta, PillList, TypePill} from "../components/ui";
@@ -33,7 +32,7 @@ function animatedClick(action: () => void) {
 export default function ProfilePage() {
     const {id = ""} = useParams();
     const {search} = useLocation();
-    const {profile, error} = useProfile(id);
+    const {profile, error, retry} = useProfile(id);
     const navigate = useNavigate();
 
     // A merged id loads its survivor (the API answers 307 and fetch follows it). Put the
@@ -47,7 +46,6 @@ export default function ProfilePage() {
     const {closeProfile, openRecommendation, showCluster} = useOutletContext<ProfileOutletContext>();
     const onClose = animatedClick(closeProfile);
     const ref = useRef<HTMLDivElement>(null);
-    useScrollIntoViewOnMobile(ref, id);
 
     if (error) {
         return (
@@ -55,10 +53,18 @@ export default function ProfilePage() {
                 <div className="state-icon">
                     <Icon path="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={26} />
                 </div>
-                <h2>{error}</h2>
-                <Link to={{pathname: "/", search}} className="btn btn-outline" onClick={onClose}>
-                    Close
-                </Link>
+                <h2>{error.title}</h2>
+                <p>{error.detail}</p>
+                <div className="state-actions">
+                    {error.canRetry && (
+                        <button type="button" className="btn btn-outline" onClick={retry}>
+                            <Icon path="M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5" size={14} /> Try again
+                        </button>
+                    )}
+                    <Link to={{pathname: "/", search}} className="btn btn-outline" onClick={onClose}>
+                        Close
+                    </Link>
+                </div>
             </div>
         );
     }
@@ -189,7 +195,7 @@ function RecommendationsPanel({
     onOpen: (target: Recommendation["profile"]) => void;
 }) {
     // kind is fixed for each panel, so the same hook runs on every render.
-    const {items, failed} = kind === "partners" ? usePartners(id) : useSimilarProfiles(id);
+    const {items, failed, retry} = kind === "partners" ? usePartners(id) : useSimilarProfiles(id);
     const [showAll, setShowAll] = useState(false);
     // A different profile starts collapsed again.
     const [shownFor, setShownFor] = useState(id);
@@ -201,7 +207,15 @@ function RecommendationsPanel({
 
     let body: ReactNode;
     if (failed) {
-        body = <p className="empty-note">{title} could not be loaded.</p>;
+        body = (
+            <p className="panel-error" role="alert">
+                <Icon path="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={14} />
+                <span>Couldn't load {title.toLowerCase()}.</span>
+                <button type="button" className="text-link" onClick={retry}>
+                    Try again
+                </button>
+            </p>
+        );
     } else if (!items) {
         body = (
             <ul className="similar-list" aria-busy="true" aria-label={`Loading ${title.toLowerCase()}`}>

@@ -1,6 +1,9 @@
 import {useEffect, useId, useRef, useState} from "react";
 import {REGIONS, SECTORS, SOURCE_LABELS, TYPE_LABELS, sectorLabel, sourceLabel, type Cluster, type ProfileType} from "../api";
 import type {FilterKey, Filters, MultiFilterKey} from "../hooks/profiles";
+import {useSheetDrag} from "../hooks/sheetDrag";
+import {useModalSheet} from "../hooks/modalSheet";
+import {Icon} from "./ui";
 
 interface Props {
     filters: Filters;
@@ -9,8 +12,16 @@ interface Props {
     skillSuggestions: string[];
     // Clusters of the current run (GET /clusters); the filter is hidden while there are none.
     clusters: Cluster[];
+    // The cluster list failed to load: show that, with a retry, instead of hiding the filter.
+    clustersFailed?: boolean;
+    onRetryClusters?: () => void;
+    // Small screens: the bottom sheet is open (it is then modal).
+    sheetOpen?: boolean;
     onChange: (patch: Filters) => void;
     onClear: () => void;
+    // Small screens: the dropdowns are a bottom sheet; these close it.
+    onDone?: () => void;
+    resultCount?: number | null;
 }
 
 type Option = {value: string; label: string};
@@ -24,14 +35,74 @@ const OPTIONS: Record<Exclude<MultiFilterKey, "cluster">, Option[]> = {
 // Sector, region, source and skill filters, plus a chip for each active filter value.
 // The dropdowns sit in a collapsible row that folds away when the search bar is compact;
 // the chips stay visible.
-export default function SearchFilters({filters, activeFilterCount, skillSuggestions, clusters, onChange, onClear}: Props) {
+export default function SearchFilters({
+    filters,
+    activeFilterCount,
+    skillSuggestions,
+    clusters,
+    clustersFailed = false,
+    onRetryClusters,
+    sheetOpen = false,
+    onChange,
+    onClear,
+    onDone,
+    resultCount,
+}: Props) {
+    // Phones: swipe the filter sheet down to close it.
+    const sheetRef = useRef<HTMLDivElement>(null);
+    useSheetDrag(sheetRef, onDone);
+    useModalSheet(sheetRef, sheetOpen, "Filters");
+    const clustersError = clustersFailed && (
+        <p className="filter-error" role="alert">
+            <Icon path="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={13} />
+            <span>Couldn't load clusters.</span>
+            <button type="button" className="text-link" onClick={onRetryClusters}>
+                Try again
+            </button>
+        </p>
+    );
     const clusterLabels = new Map(clusters.map((c) => [String(c.id), c.label]));
     const text = (key: FilterKey, value: string) =>
         key === "cluster" ? (clusterLabels.get(value) ?? `#${value}`) : chipText(key, value);
     return (
         <div className="filters-panel">
-            <div className="collapsible filters-collapsible">
+            <div ref={sheetRef} className="collapsible filters-collapsible" role="group" aria-label="Filters">
                 <div className="collapsible-inner">
+                    {/* Small screens: header of the bottom sheet. */}
+                    <div className="sheet-head">
+                        <span className="sheet-title">Filters</span>
+                        {activeFilterCount > 0 && (
+                            <button type="button" className="text-link sheet-clear" onClick={onClear}>
+                                Clear all
+                            </button>
+                        )}
+                    </div>
+                    {/* Small screens: every option as a chip to tap, instead of dropdown lists. */}
+                    <div className="sheet-chips">
+                        {(["sector", "region", "source"] as const).map((key) => (
+                            <ChipFilter
+                                key={key}
+                                label={FILTER_NAMES[key]}
+                                values={filters[key] ?? []}
+                                options={OPTIONS[key]}
+                                onChange={(values) => onChange({[key]: values})}
+                            />
+                        ))}
+                        {clusters.length > 0 && (
+                            <ChipFilter
+                                label={FILTER_NAMES.cluster}
+                                values={filters.cluster ?? []}
+                                options={clusters.map((c) => ({value: String(c.id), label: c.label}))}
+                                onChange={(values) => onChange({cluster: values})}
+                            />
+                        )}
+                        {clustersFailed && (
+                            <fieldset className="chip-filter">
+                                <legend className="filter-label">{FILTER_NAMES.cluster}</legend>
+                                {clustersError}
+                            </fieldset>
+                        )}
+                    </div>
                     <div className="filters-grid">
                         {(["sector", "region", "source"] as const).map((key) => (
                             <MultiSelectFilter
@@ -51,8 +122,18 @@ export default function SearchFilters({filters, activeFilterCount, skillSuggesti
                                 onChange={(values) => onChange({cluster: values})}
                             />
                         )}
+                        {clustersFailed && (
+                            <div className="filter-field filter-field-multi">
+                                <span className="filter-label">{FILTER_NAMES.cluster}</span>
+                                {clustersError}
+                            </div>
+                        )}
                         <SkillFilter value={filters.skill} suggestions={skillSuggestions} onChange={(skill) => onChange({skill})} />
                     </div>
+                    {/* Small screens: filters apply as you pick them; this closes the sheet. */}
+                    <button type="button" className="btn sheet-apply" onClick={onDone}>
+                        {resultCount == null ? "Show profiles" : `Show ${resultCount.toLocaleString()} ${resultCount === 1 ? "profile" : "profiles"}`}
+                    </button>
                 </div>
             </div>
 
@@ -111,6 +192,47 @@ function chipText(key: FilterKey, value: string): string {
     if (key === "source") return sourceLabel(value);
     if (key === "type") return TYPE_LABELS[value as ProfileType] ?? value;
     return value;
+}
+
+// Phone version of a multi-select: all options as chips; tapping one turns it on or off.
+function ChipFilter({
+    label,
+    values,
+    options,
+    onChange,
+}: {
+    label: string;
+    values: string[];
+    options: Option[];
+    onChange: (values: string[]) => void;
+}) {
+    const toggle = (value: string) => {
+        const next = new Set(values);
+        if (next.has(value)) next.delete(value);
+        else next.add(value);
+        onChange(options.filter((o) => next.has(o.value)).map((o) => o.value));
+    };
+    return (
+        <fieldset className="chip-filter">
+            <legend className="filter-label">
+                {label}
+                {values.length > 0 && <span className="chip-filter-count"> · {values.length}</span>}
+            </legend>
+            <div className="chip-options">
+                {options.map((o) => (
+                    <button
+                        key={o.value}
+                        type="button"
+                        className="chip-option"
+                        aria-pressed={values.includes(o.value)}
+                        onClick={() => toggle(o.value)}
+                    >
+                        {o.label}
+                    </button>
+                ))}
+            </div>
+        </fieldset>
+    );
 }
 
 // A dropdown of checkboxes. Uses the browser's popover, so the list is drawn above the page
@@ -186,7 +308,7 @@ function MultiSelectFilter({
               : `${selectedLabels[0]} +${selectedLabels.length - 1}`;
 
     return (
-        <div className="filter-field">
+        <div className="filter-field filter-field-multi">
             <span className="filter-label" id={labelId}>
                 {label}
             </span>

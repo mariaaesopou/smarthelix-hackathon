@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "analytics.json",
+  "title": "Analytics",
+  "description": "Response of GET /analytics: counts of live profiles (merged and deleted ones are left out). Each list is ordered by count, largest first, then by value.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "total",
+    "by_source",
+    "by_type",
+    "by_sector",
+    "by_region"
+  ],
+  "properties": {
+    "total": {
+      "description": "Live profiles.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "by_source": {
+      "description": "Profiles per source. A profile merged from several sources counts once in each, so these counts can add up to more than total.",
+      "type": "array",
+      "items": {
+        "$ref": "analytics-count.json"
+      }
+    },
+    "by_type": {
+      "type": "array",
+      "items": {
+        "$ref": "analytics-count.json"
+      }
+    },
+    "by_sector": {
+      "type": "array",
+      "items": {
+        "$ref": "analytics-count.json"
+      }
+    },
+    "by_region": {
+      "type": "array",
+      "items": {
+        "$ref": "analytics-count.json"
+      }
+    }
+  }
+}

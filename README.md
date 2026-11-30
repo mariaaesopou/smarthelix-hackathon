@@ -1,12 +1,16 @@
 # smarthelix-hackathon
 
+[![CI](https://github.com/mariaaesopou/smarthelix-hackathon/actions/workflows/ci.yml/badge.svg)](https://github.com/mariaaesopou/smarthelix-hackathon/actions/workflows/ci.yml)
+
 ## Project purpose
 
 SmartHelix Hackathon, Project 2: an aggregator for SMEs, young entrepreneurs and
 freelancers, with Spark ML recommendations.
 
-**Status: Day 2.** The database, shared schemas and a runnable stack are in place.
-The API serves only `/health`; the worker, web app and mock sources are placeholders.
+**Status: Day 7.** Both sources sync through the API and the worker (full or partial),
+duplicates across sources are merged, the Spark jobs fill similar profiles, partners
+and clusters, and the web app searches the real API. API reference:
+http://localhost:3000/docs.
 
 ## Architecture
 
@@ -29,7 +33,7 @@ request path.
 | `benchmarks` | `generate`, `ground_truth`, `run`, `results` |
 | `data` | Local data, git-ignored |
 | `docs` | Architecture, ER diagram, `report`, `slides` |
-| `.github/workflows` | CI, not set up yet |
+| `.github/workflows` | CI: every test on every pull request to `main` |
 
 ## Prerequisites
 
@@ -53,6 +57,7 @@ changes, run `docker compose up --build` again.
 |---|---|
 | Web | http://localhost:5173 |
 | API | http://localhost:3000/health |
+| API reference (Swagger) | http://localhost:3000/docs, also http://localhost:5173/api/docs |
 | Mock sources | http://localhost:4000/health |
 | PostgreSQL / Redis | localhost:5432 / localhost:6379 |
 
@@ -71,12 +76,26 @@ Never edit files in a `generated` folder.
 ## Tests
 
 ```bash
-pnpm db:test      # schema and search checks; needs the stack running
-pnpm test         # schemas against their examples
 pnpm typecheck
+pnpm --filter @smarthelix/shared test   # schemas against their examples
+pnpm --filter @smarthelix/api test      # API, on fixtures and on the database (stack running)
+pnpm db:test                            # schema and search checks (stack running)
+pnpm test:pipeline                      # adapters, ETL, dedup, ML job; needs pnpm db:seed
 ```
 
-API, worker and pipeline tests: TBD.
+### CI
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every pull request to `main`,
+every push to `main`, and by hand from the Actions tab. Two jobs run in parallel:
+
+| Job | What it runs |
+|---|---|
+| Typecheck, schemas, API on fixtures, web build | `pnpm typecheck`, the shared schemas against their examples, that the generated TypeScript and Python types match the schemas, the API tests without a database, `vite build` |
+| Database, pipeline, ML and worker | Postgres and Redis from `docker-compose.yml`, the migrations and the seed, then the schema checks, the API tests on the database, and the pipeline, ML and worker tests (including retried jobs) in the worker image |
+
+A red check on a pull request names the step that failed; the second job prints the
+container logs when something fails. If the generated-types step fails, run
+`pnpm generate` and commit the result.
 
 ## Data and seeds
 
@@ -106,7 +125,22 @@ has `source_a` and `source_b`. Files in `data/` are git-ignored.
 ## Benchmark
 
 Exact search vs LSH in Spark on over 1M vectors; plan in
-[architecture.md](docs/architecture.md#benchmark). Commands and results: TBD.
+[architecture.md](docs/architecture.md#benchmark). Results: TBD.
+
+The data is synthetic: 1M dense 128-dimensional vectors in 100 uneven, partly overlapping
+Gaussian clusters, not built from the TF-IDF pipeline. Clusters differ in tightness, and ones
+in the same group overlap, so some true neighbours lie in other clusters and LSH recall is
+not trivially 100%. Needs numpy and pyarrow:
+
+```bash
+uv run --with numpy --with pyarrow python benchmarks/generate/generate_benchmark_vectors.py
+```
+
+It takes about 10 seconds and writes, git-ignored, to `data/benchmark/`:
+`vectors.parquet` (532 MB; `id`, `cluster`, `features`), `queries.parquet` (200 held-out
+queries, not in the vectors) and `vectors.meta.json` (the settings). The same `--seed` gives
+the same files. In Spark, `pyspark.ml.functions.array_to_vector` turns `features` into a
+vector. `--n`, `--dim`, `--clusters`, `--spread` and `--queries` change the shape.
 
 ## Team and roles
 

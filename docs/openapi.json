@@ -1,0 +1,1073 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartHelix API",
+    "version": "1.0.0",
+    "description": "Search SMEs, young entrepreneurs and freelancers from several sources, with similar profiles, potential partners and clusters from the Spark jobs. Every body follows a schema in packages/shared."
+  },
+  "components": {
+    "schemas": {
+      "analytics": {
+        "title": "Analytics",
+        "description": "Response of GET /analytics: counts of live profiles (merged and deleted ones are left out). Each list is ordered by count, largest first, then by value.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "by_source",
+          "by_type",
+          "by_sector",
+          "by_region"
+        ],
+        "properties": {
+          "total": {
+            "description": "Live profiles.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "by_source": {
+            "description": "Profiles per source. A profile merged from several sources counts once in each, so these counts can add up to more than total.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/analytics-count"
+            }
+          },
+          "by_type": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/analytics-count"
+            }
+          },
+          "by_sector": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/analytics-count"
+            }
+          },
+          "by_region": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/analytics-count"
+            }
+          }
+        }
+      },
+      "analytics-count": {
+        "title": "AnalyticsCount",
+        "description": "How many live profiles have one value of a field: an item of the lists in GET /analytics.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "count"
+        ],
+        "properties": {
+          "value": {
+            "description": "The value, e.g. \"Crete\" or \"source_b\"; null counts the profiles where the field is empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "cluster": {
+        "title": "Cluster",
+        "description": "One group of the current clustering run: an item of GET /clusters.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "size"
+        ],
+        "properties": {
+          "id": {
+            "description": "Cluster number in the current run; the value of the cluster filter of GET /profiles.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "label": {
+            "description": "Top terms of the cluster, e.g. \"finance · consulting · funding\".",
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "description": "Live profiles in the cluster.",
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "error": {
+        "title": "ApiError",
+        "description": "Body of every API error response (Fastify's default shape).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statusCode",
+          "error",
+          "message"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "error": {
+            "description": "HTTP status text, such as Not Found.",
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "profile": {
+        "title": "Profile",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "name",
+          "description",
+          "sector",
+          "region",
+          "skills",
+          "services",
+          "needs",
+          "languages",
+          "website",
+          "updated_at",
+          "sources",
+          "cluster"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sme",
+              "young_entrepreneur",
+              "freelancer"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "sector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "url",
+                "original_url"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "original_url": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "cluster": {
+            "description": "Current clustering result, or null before the first clustering run.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "profile-card": {
+        "title": "ProfileCard",
+        "description": "Summary of a profile in result lists, similar profiles and partners.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "name",
+          "description",
+          "sector",
+          "region",
+          "skills",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sme",
+              "young_entrepreneur",
+              "freelancer"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "sector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "sources": {
+            "description": "Names of the sources this profile was built from.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "profile-page": {
+        "title": "ProfilePage",
+        "description": "Response of GET /profiles: one page of search results.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "per_page",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/profile-card"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "description": "Number of matching profiles on all pages.",
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "recommendation": {
+        "title": "Recommendation",
+        "description": "One item of GET /profiles/{id}/similar or GET /profiles/{id}/partners.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profile",
+          "rank",
+          "score",
+          "matched_needs"
+        ],
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/profile-card"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "score": {
+            "type": "number"
+          },
+          "matched_needs": {
+            "description": "Needs of the requested profile that this one offers. Empty for similar profiles.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "sync-run": {
+        "title": "SyncRun",
+        "description": "Response of POST /sync/{source}: one import run and its progress.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "mode",
+          "status",
+          "counts",
+          "error_code",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "full",
+              "incremental"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "etl_running",
+              "etl_done",
+              "resolved",
+              "failed"
+            ]
+          },
+          "counts": {
+            "description": "Records fetched, inserted, updated and so on.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Is the API up and can it reach the database",
+        "tags": [
+          "health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "unavailable"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles": {
+      "get": {
+        "summary": "Search profiles",
+        "tags": [
+          "profiles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "description": "Words to find in name, skills, services and description (Greek or English)"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sme",
+                "young_entrepreneur",
+                "freelancer"
+              ]
+            },
+            "in": "query",
+            "name": "type",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "in": "query",
+            "name": "sector",
+            "required": false,
+            "description": "One or more sectors; repeat the parameter to match any of them"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "description": "One or more regions; repeat the parameter to match any of them"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "skill",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "description": "One or more sources; repeat the parameter to match any of them"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 1,
+              "maxItems": 20
+            },
+            "in": "query",
+            "name": "cluster",
+            "required": false,
+            "description": "One or more cluster ids of the current clustering run (GET /clusters); repeat to match any of them"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "in": "query",
+            "name": "per_page",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response of GET /profiles: one page of search results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/profile-page"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{id}": {
+      "get": {
+        "summary": "Get one profile",
+        "tags": [
+          "profiles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{id}/similar": {
+      "get": {
+        "summary": "Similar profiles, from the current similarity run",
+        "tags": [
+          "profiles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/recommendation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{id}/partners": {
+      "get": {
+        "summary": "Potential partners, from the current matching run",
+        "tags": [
+          "profiles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/recommendation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clusters": {
+      "get": {
+        "summary": "Clusters of the current clustering run, with their labels and sizes",
+        "tags": [
+          "profiles"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/cluster"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/analytics": {
+      "get": {
+        "summary": "Live profiles counted per source, type, sector and region",
+        "tags": [
+          "analytics"
+        ],
+        "description": "Merged and deleted profiles are not counted. A profile merged from two sources counts once in each source. Each list is ordered by count, largest first; value null counts the profiles where that field is empty.",
+        "responses": {
+          "200": {
+            "description": "Response of GET /analytics: counts of live profiles (merged and deleted ones are left out). Each list is ordered by count, largest first, then by value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/analytics"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync/{source}": {
+      "post": {
+        "summary": "Start importing a source; the worker runs its connector",
+        "tags": [
+          "sync"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "full",
+                "incremental"
+              ],
+              "default": "incremental"
+            },
+            "in": "query",
+            "name": "mode",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "source",
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Response of POST /sync/{source}: one import run and its progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sync-run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync/runs/{id}": {
+      "get": {
+        "summary": "Progress of one sync run",
+        "tags": [
+          "sync"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response of POST /sync/{source}: one import run and its progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sync-run"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Body of every API error response (Fastify's default shape).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "profiles",
+      "description": "Search, details, similar profiles, partners and clusters"
+    },
+    {
+      "name": "analytics",
+      "description": "Counts for charts"
+    },
+    {
+      "name": "sync",
+      "description": "Import from the sources"
+    },
+    {
+      "name": "health",
+      "description": "Liveness"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { ProfilePage, Recommendation } from "@smarthelix/shared/generated";
+import type { Analytics, AnalyticsCount, ProfilePage, Recommendation } from "@smarthelix/shared/generated";
 import pg from "pg";
 import { buildApp } from "../src/app.ts";
 import { createDbProfileRepository } from "../src/repositories/dbProfiles.ts";
@@ -95,6 +95,58 @@ describe("profiles API on the database", { skip }, () => {
     assert.deepEqual(await found("/profiles?q=Zzqtest&region=Crete&region=Attica"), []);
     assert.deepEqual(await found("/profiles?q=Zzqtest&sector=software&sector=food"), [ids.live]);
     assert.deepEqual(await found("/profiles?q=Zzqtest&source=source_b&source=source_a"), [ids.live]);
+  });
+
+  test("GET /analytics counts live profiles only, once per source", async () => {
+    const analytics = async () => {
+      const res = await app.inject("/analytics");
+      assert.equal(res.statusCode, 200, res.body);
+      const body = res.json<Analytics>();
+      assertMatches("analytics.json", body);
+      return body;
+    };
+    const count = (list: AnalyticsCount[], value: string | null) => list.find((c) => c.value === value)?.count ?? 0;
+
+    const before = await analytics();
+    // Every list covers every live profile once, except sources (a merged profile has several).
+    for (const list of [before.by_type, before.by_sector, before.by_region]) {
+      assert.equal(list.reduce((n, c) => n + c.count, 0), before.total);
+    }
+    for (let i = 1; i < before.by_region.length; i++) {
+      assert.ok(before.by_region[i - 1].count >= before.by_region[i].count, "largest first");
+    }
+
+    await client.query("SAVEPOINT analytics");
+    try {
+      const ids = ["f0000000-0000-4000-8000-0000000000b1", "f0000000-0000-4000-8000-0000000000b2",
+                   "f0000000-0000-4000-8000-0000000000b3"];
+      // One live profile with two sources and no region, one merged, one deleted: only the first counts.
+      await client.query(
+        `INSERT INTO profiles (id, type, name, sector, region) VALUES
+           ($1, 'freelancer', 'Yyqanalytics Live', 'zzq_sector', NULL),
+           ($2, 'freelancer', 'Yyqanalytics Merged', 'zzq_sector', NULL),
+           ($3, 'freelancer', 'Yyqanalytics Deleted', 'zzq_sector', NULL)`, ids);
+      await client.query("UPDATE profiles SET merged_into = $1 WHERE id = $2", [ids[0], ids[1]]);
+      await client.query("UPDATE profiles SET deleted_at = now() WHERE id = $1", [ids[2]]);
+      await client.query(
+        `INSERT INTO sources (name, base_url) VALUES ('source_b', 'http://localhost:4000/b') ON CONFLICT DO NOTHING`);
+      for (const [n, source] of [[1, "source_a"], [2, "source_b"]] as const) {
+        const { rows } = await client.query<{ id: string }>(
+          `INSERT INTO source_records (source, source_id, raw, hash, original_url)
+           VALUES ($1, $2, '{}', 'h', 'https://example.org/yyq') RETURNING id`, [source, `yyqanalytics-${n}`]);
+        await client.query("INSERT INTO profile_sources VALUES ($1, $2, 'new', 1)", [rows[0].id, ids[0]]);
+      }
+
+      const after = await analytics();
+      assert.equal(after.total, before.total + 1);
+      assert.equal(count(after.by_type, "freelancer"), count(before.by_type, "freelancer") + 1);
+      assert.deepEqual(after.by_sector.find((c) => c.value === "zzq_sector"), { value: "zzq_sector", count: 1 });
+      assert.equal(count(after.by_region, null), count(before.by_region, null) + 1, "an empty region counts as null");
+      assert.equal(count(after.by_source, "source_a"), count(before.by_source, "source_a") + 1);
+      assert.equal(count(after.by_source, "source_b"), count(before.by_source, "source_b") + 1);
+    } finally {
+      await client.query("ROLLBACK TO SAVEPOINT analytics");
+    }
   });
 
   test("a card lists its sources", async () => {

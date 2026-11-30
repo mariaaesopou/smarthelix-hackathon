@@ -11,6 +11,8 @@ import {
     type ProfileType,
     type Recommendation,
 } from "../api";
+import {errorText, type ErrorText} from "../api/errorText";
+import {ApiError} from "../api/types";
 
 // Data logic for the search and profile pages, so the pages only contain markup.
 
@@ -67,8 +69,10 @@ export function useProfileSearch() {
     const queryKey = searchParams.toString();
 
     const [result, setResult] = useState<ProfilePage | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<(ErrorText & {tooDeep: boolean}) | null>(null);
     const [loading, setLoading] = useState(false);
+    // Bumped by retry(), to run the same search again.
+    const [attempt, setAttempt] = useState(0);
 
     // Runs on first render and again whenever the query, a filter or the page changes.
     useEffect(() => {
@@ -81,7 +85,19 @@ export function useProfileSearch() {
                 if (!cancelled) setResult(res);
             })
             .catch((err: unknown) => {
-                if (!cancelled) setError(err instanceof Error ? err.message : "Something went wrong");
+                if (cancelled) return;
+                // The API refuses pages past its offset cap (400): say so, and offer page 1.
+                const tooDeep = err instanceof ApiError && err.status === 400 && page > 1;
+                setError(
+                    tooDeep
+                        ? {
+                              title: "This page is too far back",
+                              detail: "Only the first 1,000 results can be browsed. Narrow the search with a filter, or start from the first page.",
+                              canRetry: false,
+                              tooDeep,
+                          }
+                        : {...errorText(err, "profiles"), tooDeep},
+                );
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -91,7 +107,7 @@ export function useProfileSearch() {
             cancelled = true;
         };
         // queryKey covers every parameter used above.
-    }, [queryKey]);
+    }, [queryKey, attempt]);
 
     // Changes only the given keys and keeps the rest. Any change other than the page
     // starts again from page 1, because the old page number may no longer exist.
@@ -142,6 +158,7 @@ export function useProfileSearch() {
         clearFilters,
         clearAll,
         handleSubmit,
+        retry: () => setAttempt((n) => n + 1),
     };
 }
 
@@ -190,11 +207,12 @@ export function loadProfile(id: string): Promise<Profile> {
 }
 
 export function useProfile(id: string) {
-    const [state, setState] = useState<{id: string; profile: Profile | null; error: string | null}>({
+    const [state, setState] = useState<{id: string; profile: Profile | null; error: ErrorText | null}>({
         id,
         profile: cachedProfile(id),
         error: null,
     });
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -203,24 +221,22 @@ export function useProfile(id: string) {
                 if (!cancelled) setState({id, profile: p, error: null});
             })
             .catch((err: unknown) => {
-                if (cancelled) return;
-                setState({
-                    id,
-                    profile: null,
-                    error:
-                        err instanceof NotFoundError
-                            ? "We couldn't find this profile."
-                            : "Something went wrong loading this profile.",
-                });
+                if (!cancelled) setState({id, profile: null, error: errorText(err, "this profile")});
             });
         return () => {
             cancelled = true;
         };
-    }, [id]);
+    }, [id, attempt]);
+
+    // Try again: back to the skeleton, then a new request (failed ones are not cached).
+    const retry = () => {
+        setState({id, profile: null, error: null});
+        setAttempt((n) => n + 1);
+    };
 
     // A profile that is already loaded shows in the very first render, with no skeleton in between.
-    if (state.id === id) return {profile: state.profile, error: state.error};
-    return {profile: cachedProfile(id), error: null};
+    if (state.id === id) return {profile: state.profile, error: state.error, retry};
+    return {profile: cachedProfile(id), error: null, retry};
 }
 
 // Similar profiles or potential partners of one profile. Loads after the profile itself, so it
@@ -231,6 +247,8 @@ export function useRecommendations(id: string, kind: "similar" | "partners") {
         items: null,
         failed: false,
     });
+
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -244,11 +262,16 @@ export function useRecommendations(id: string, kind: "similar" | "partners") {
         return () => {
             cancelled = true;
         };
-    }, [id, kind]);
+    }, [id, kind, attempt]);
+
+    const retry = () => {
+        setState({id, items: null, failed: false});
+        setAttempt((n) => n + 1);
+    };
 
     // While a new id loads, do not show the previous profile's list.
-    if (state.id !== id) return {items: null, failed: false};
-    return {items: state.items, failed: state.failed};
+    if (state.id !== id) return {items: null, failed: false, retry};
+    return {items: state.items, failed: state.failed, retry};
 }
 
 export function useSimilarProfiles(id: string) {
@@ -261,24 +284,35 @@ export function usePartners(id: string) {
 }
 
 // The clusters of the current run, loaded once per page load and shared by every caller.
+// A failed request is forgotten, so Try again (or the next page load) asks again.
 let clustersRequest: Promise<Cluster[]> | null = null;
 
-export function useClusters(): Cluster[] {
+export function useClusters(): {clusters: Cluster[]; failed: boolean; retry: () => void} {
     const [clusters, setClusters] = useState<Cluster[]>([]);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     useEffect(() => {
         let cancelled = false;
-        clustersRequest ??= api.getClusters().catch(() => {
-            clustersRequest = null; // try again next time
-            return [];
-        });
-        clustersRequest.then((c) => {
-            if (!cancelled) setClusters(c);
-        });
+        const request = (clustersRequest ??= api.getClusters());
+        request
+            .then((c) => {
+                if (cancelled) return;
+                setClusters(c);
+                setFailed(false);
+            })
+            .catch(() => {
+                if (clustersRequest === request) clustersRequest = null;
+                if (!cancelled) setFailed(true);
+            });
         return () => {
             cancelled = true;
         };
-    }, []);
-    return clusters;
+    }, [attempt]);
+    const retry = () => {
+        setFailed(false);
+        setAttempt((n) => n + 1);
+    };
+    return {clusters, failed, retry};
 }
 
 // On narrow screens the detail panel sits above the list, so bring it into view when a profile opens.

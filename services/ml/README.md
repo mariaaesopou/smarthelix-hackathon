@@ -10,6 +10,7 @@ loads `profiles`, calls them and writes the ML tables.
 | `build_features(df)` | done | adds `features` (L2-normalised TF-IDF) and returns the fitted model |
 | `compute_similar(df)` | done | `similar_profiles`: `profile_id, similar_id, rank, score` (top 20 stored, API shows 10) |
 | `compute_partners(df)` | done | `potential_partners`: `profile_id, partner_id, rank, score, reasons` (top 20) |
+| `ground_truth` (CLI) | done | exact top 10 for the LSH benchmark (day 8) |
 | `compute_clusters(df)` | done | `cluster_assignments`: `profile_id, cluster_id, label`; `cluster_profiles(df)` also gives k, silhouettes and sizes |
 
 `run_id` is added by the runner when it writes. Names and ground-truth labels are never features.
@@ -105,6 +106,57 @@ Result: k=10, silhouette 0.228 (k=11 scores 0.227), clusters of about 200 such a
 The near-perfect match is partly the synthetic data, whose sectors follow the fields
 closely; real industry fields are messier, and the best weight is sensitive (×2 and ×4
 already differ).
+
+## Examples for the report
+
+`python -m smarthelix_ml.examples` (from `src/`, stack up, seeds loaded) writes
+`docs/report/ml-examples.md`: a summary of the three features and good and bad examples of
+similar profiles, partners and clusters. Every example is picked by a fixed rule written in
+the document, never by hand. Good and bad are judged against the seed's true fields
+(`benchmarks/ground_truth/seed_profiles.csv`), used for evaluation only; profiles without a
+label are never judged. With real data, `--truth none` picks examples by score instead, writes
+to `data/report/ml-examples.md` (git-ignored) and shows every profile as a short internal id,
+never its name (architecture rule 29), so real names do not reach git.
+
+Regenerate it on a synced database, so it matches what the app shows (after both full syncs,
+cross-source dedup leaves fewer live profiles than the seed loads). The examples are
+recomputed, not read from `ml_current`, so after a data change they can differ from the API
+until the next ML job.
+The labels match only a database seeded from the same `002_profiles.sql`; the document says
+how many profiles matched.
+
+On the seed, most "bad" matches are profiles whose own skills and services describe another
+field (the generator mixes in other fields' terms, like padded real listings): the models
+follow the text, not the business's name. The document prints that text under each bad
+example.
+
+## LSH benchmark: ground truth (day 8)
+
+```bash
+python benchmarks/generate/generate_benchmark_vectors.py --queries 1000   # from the repo root; needs pyarrow
+cd services/ml/src && python -m smarthelix_ml.ground_truth
+```
+
+Exact top 10 (Euclidean, float64, ties by id) of 1,000 held-out queries over the 1M vectors,
+by brute force in numpy: the answer key is computed independently of the systems being
+measured. `--check-spark 5` (default) recomputes 5 queries in Spark from the Parquet file and
+stops if any differs. Writes `data/benchmark/ground_truth.parquet` (git-ignored) and the
+summary `benchmarks/results/ground_truth.json` (committed). Its `*_content_sha256` hash the
+decoded ids and vectors, not the Parquet files: a file records the pyarrow version that wrote
+it, so the same data has a different file hash on another version (checked: pyarrow 20 and 26
+give different files and the same content hash). The JSON also records numpy and pyarrow versions.
+
+1,000 queries, not 200: the benchmark needs separate calibration queries (for the LSH distance
+threshold) and evaluation queries (architecture rule 26). Asking the generator for more
+queries does not change `vectors.parquet` (checked byte for byte).
+
+On the seed-2026 data: 27.5 s for the exact top 10; Spark agrees on 5 of 5 queries; no ties
+at rank 10/11 (smallest gap 2.7e-6); median distance 0.639 to the 1st and 0.670 to the 10th
+neighbour, so neighbours are packed tightly and LSH will lose recall near rank 10. A plain
+Spark cross join takes about 6.5 s per query, too slow for 1,000; the timed exact baseline
+needs a batched approach (day 8-9).
+
+`pyarrow` is pinned below 21: newer versions need numpy 2, which PySpark 3.5 cannot use.
 
 ## Run
 

@@ -73,3 +73,28 @@ export function useCompactSearch(listRef: RefObject<HTMLElement | null>) {
 
     return {compact, expand};
 }
+
+// Phones: the sticky search bar slides away while scrolling down the list and comes back on
+// the first scroll up, like the browser's own address bar. Near the top it always shows.
+export function useHideOnScroll(enabled: boolean): boolean {
+    const [hidden, setHidden] = useState(false);
+    useEffect(() => {
+        if (!enabled) {
+            setHidden(false);
+            return;
+        }
+        const narrow = window.matchMedia("(max-width: 900px)");
+        let lastY = window.scrollY;
+        function onScroll() {
+            const y = window.scrollY;
+            if (!narrow.matches || y < 120) setHidden(false);
+            else if (y > lastY + 8) setHidden(true);
+            else if (y < lastY - 8) setHidden(false);
+            else return; // small moves: keep the last decision and the reference point
+            lastY = y;
+        }
+        window.addEventListener("scroll", onScroll, {passive: true});
+        return () => window.removeEventListener("scroll", onScroll);
+    }, [enabled]);
+    return hidden;
+}
