@@ -12,6 +12,7 @@ x-node-health: &node-health
 services:
   postgres:
     image: postgres:17.12
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-smarthelix}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smarthelix_dev}
@@ -30,6 +31,7 @@ services:
 
   redis:
     image: redis:7.4-alpine
+    restart: unless-stopped
     command: ["redis-server", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:6379:6379"]
     healthcheck:
@@ -67,6 +69,9 @@ services:
     build: { context: ., dockerfile: Dockerfile.worker }
     image: smarthelix-worker
     restart: unless-stopped
+    # tini as PID 1 reaps the Python and Java processes a job leaves behind when it is
+    # killed; without it they stay as zombies (architecture rule 14).
+    init: true
     environment:
       DATABASE_URL: *db-url
       REDIS_URL: redis://redis:6379
@@ -129,10 +134,15 @@ services:
     profiles: [tools]
     build: { context: ., dockerfile: Dockerfile.worker }
     image: smarthelix-worker
+    init: true
     working_dir: /repo/services/pipeline
+    # Mounted, not copied: data/ is left out of the image (.dockerignore), and the tests read
+    # benchmarks/ (ground truth, the seed generator) as it is in the working tree.
     volumes:
       - ./services:/repo/services
       - ./packages/shared:/repo/packages/shared
+      - ./benchmarks:/repo/benchmarks
+      - ./data:/repo/data
     environment:
       DATABASE_URL: *db-url
       ML_DATABASE_URL: *db-url
