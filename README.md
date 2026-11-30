@@ -1,5 +1,7 @@
 # smarthelix-hackathon
 
+[![CI](https://github.com/mariaaesopou/smarthelix-hackathon/actions/workflows/ci.yml/badge.svg)](https://github.com/mariaaesopou/smarthelix-hackathon/actions/workflows/ci.yml)
+
 ## Project purpose
 
 SmartHelix Hackathon, Project 2: an aggregator for SMEs, young entrepreneurs and
@@ -31,7 +33,7 @@ request path.
 | `benchmarks` | `generate`, `ground_truth`, `run`, `results` |
 | `data` | Local data, git-ignored |
 | `docs` | Architecture, ER diagram, `report`, `slides` |
-| `.github/workflows` | CI, not set up yet |
+| `.github/workflows` | CI: every test on every pull request to `main` |
 
 ## Prerequisites
 
@@ -74,12 +76,26 @@ Never edit files in a `generated` folder.
 ## Tests
 
 ```bash
-pnpm db:test      # schema and search checks; needs the stack running
-pnpm test         # schemas against their examples
 pnpm typecheck
-pnpm --filter @smarthelix/api test   # API, on fixtures and on the database (stack running)
-pnpm test:pipeline                   # connectors, ETL and dedup, in a container
+pnpm --filter @smarthelix/shared test   # schemas against their examples
+pnpm --filter @smarthelix/api test      # API, on fixtures and on the database (stack running)
+pnpm db:test                            # schema and search checks (stack running)
+pnpm test:pipeline                      # adapters, ETL, dedup, ML job; needs pnpm db:seed
 ```
+
+### CI
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every pull request to `main`,
+every push to `main`, and by hand from the Actions tab. Two jobs run in parallel:
+
+| Job | What it runs |
+|---|---|
+| Typecheck, schemas, API on fixtures, web build | `pnpm typecheck`, the shared schemas against their examples, that the generated types are up to date, the API tests without a database, `vite build` |
+| Database, pipeline, ML and worker | Postgres and Redis from `docker-compose.yml`, the migrations and the seed, then the schema checks, the API tests on the database, and the pipeline, ML and worker tests (including retried jobs) in the worker image |
+
+A red check on a pull request names the step that failed; the second job prints the
+container logs when something fails. If the generated-types step fails, run
+`pnpm generate` and commit the result.
 
 ## Data and seeds
 
