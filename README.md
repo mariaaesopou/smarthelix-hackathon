@@ -109,7 +109,22 @@ has `source_a` and `source_b`. Files in `data/` are git-ignored.
 ## Benchmark
 
 Exact search vs LSH in Spark on over 1M vectors; plan in
-[architecture.md](docs/architecture.md#benchmark). Commands and results: TBD.
+[architecture.md](docs/architecture.md#benchmark). Results: TBD.
+
+The data is synthetic: 1M dense 128-dimensional vectors in 100 uneven, partly overlapping
+Gaussian clusters, not built from the TF-IDF pipeline. Clusters differ in tightness, and ones
+in the same group overlap, so some true neighbours lie in other clusters and LSH recall is
+not trivially 100%. Needs numpy and pyarrow:
+
+```bash
+uv run --with numpy --with pyarrow python benchmarks/generate/generate_benchmark_vectors.py
+```
+
+It takes about 10 seconds and writes, git-ignored, to `data/benchmark/`:
+`vectors.parquet` (532 MB; `id`, `cluster`, `features`), `queries.parquet` (200 held-out
+queries, not in the vectors) and `vectors.meta.json` (the settings). The same `--seed` gives
+the same files. In Spark, `pyspark.ml.functions.array_to_vector` turns `features` into a
+vector. `--n`, `--dim`, `--clusters`, `--spread` and `--queries` change the shape.
 
 ## Team and roles
 
