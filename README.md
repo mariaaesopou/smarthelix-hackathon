@@ -90,7 +90,7 @@ every push to `main`, and by hand from the Actions tab. Two jobs run in parallel
 
 | Job | What it runs |
 |---|---|
-| Typecheck, schemas, API on fixtures, web build | `pnpm typecheck`, the shared schemas against their examples, that the generated types are up to date, the API tests without a database, `vite build` |
+| Typecheck, schemas, API on fixtures, web build | `pnpm typecheck`, the shared schemas against their examples, that the generated TypeScript and Python types match the schemas, the API tests without a database, `vite build` |
 | Database, pipeline, ML and worker | Postgres and Redis from `docker-compose.yml`, the migrations and the seed, then the schema checks, the API tests on the database, and the pipeline, ML and worker tests (including retried jobs) in the worker image |
 
 A red check on a pull request names the step that failed; the second job prints the

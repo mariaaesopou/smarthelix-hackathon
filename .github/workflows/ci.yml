@@ -38,10 +38,19 @@ jobs:
       - name: Shared schemas against their examples
         run: pnpm --filter @smarthelix/shared test
 
-      - name: Generated TypeScript types are up to date (run pnpm generate if this fails)
+      # TypeScript (packages/shared/generated) and Python (services/pipeline/.../generated).
+      # git status, not git diff, so a schema whose generated file was never committed fails too.
+      - name: Generated types are up to date (run pnpm generate if this fails)
         run: |
           pnpm --filter @smarthelix/shared generate
-          git diff --exit-code -- packages/shared/generated
+          docker compose --profile tools run --rm -T codegen-py
+          changed=$(git status --porcelain -- packages/shared/generated services/pipeline/src/pipeline/generated)
+          if [ -n "$changed" ]; then
+            echo "Generated files differ from the schemas; run pnpm generate and commit:"
+            echo "$changed"
+            git diff -- packages/shared/generated services/pipeline/src/pipeline/generated
+            exit 1
+          fi
 
       - name: API tests on fixtures (the database tests run in the other job)
         run: pnpm --filter @smarthelix/api test
