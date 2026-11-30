@@ -305,6 +305,7 @@ source = { editable = "../ml" }
 dependencies = [
     { name = "numpy" },
     { name = "pandas" },
+    { name = "pyarrow" },
     { name = "pyspark", extra = ["ml"] },
 ]
 
@@ -312,6 +313,7 @@ dependencies = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.22,<2" },
     { name = "pandas", specifier = ">=1.5,<3" },
+    { name = "pyarrow", specifier = ">=12,<21" },
     { name = "pyspark", extras = ["ml"], specifier = "==3.5.1" },
 ]
 

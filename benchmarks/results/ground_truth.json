@@ -1,0 +1,55 @@
+{
+  "k": 10,
+  "vectors": 1000000,
+  "queries": 1000,
+  "dim": 128,
+  "distance": "euclidean (float64); vectors are L2-normalised, so it ranks like cosine",
+  "vectors_content_sha256": "26d55252f6cb90c5e9da8d2ae959cce7354749a59ba6915158e459b6dab38f0e",
+  "queries_content_sha256": "9d2e06f5a39aee5eaa940dc492e992bc4974abe40bd61f909bfa6ead26fa8dce",
+  "versions": {
+    "numpy": "1.26.4",
+    "pyarrow": "20.0.0"
+  },
+  "generator": {
+    "n": 1000000,
+    "dim": 128,
+    "clusters": 100,
+    "groups": 10,
+    "spread": [
+      0.3,
+      1.2
+    ],
+    "mix": [
+      0.85,
+      0.53
+    ],
+    "seed": 2026,
+    "queries": 1000,
+    "cluster_sizes": {
+      "min": 154,
+      "max": 45570
+    }
+  },
+  "seconds": {
+    "load": 0.6,
+    "exact_top_k": 27.6
+  },
+  "distance_at_rank_1": {
+    "median": 0.639222491184579,
+    "max": 0.9182305863454965
+  },
+  "distance_at_rank_k": {
+    "median": 0.6697231619936924,
+    "max": 0.9665379417845896
+  },
+  "gap_after_rank_k": {
+    "median": 0.0007660526925911126,
+    "min": 2.6562926543349796e-06,
+    "ties": 0
+  },
+  "spark_check": {
+    "queries": 5,
+    "identical_top_k": 5,
+    "seconds": 34.1
+  }
+}
