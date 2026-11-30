@@ -4,13 +4,8 @@ import {sectorLabel, sourceLabel, TYPE_LABELS, type AnalyticsCount, type Profile
 import {useAnalytics} from "../hooks/analytics";
 import {Icon} from "../components/ui";
 import {RegionMap} from "../components/RegionMap";
+import {num, pct} from "../components/numbers";
 
-const num = (n: number) => n.toLocaleString("en-US");
-// One decimal under 10% (so 1.8% and 2.6% stay apart), whole numbers above.
-const pct = (n: number, total: number) => {
-    const p = total ? (n / total) * 100 : 0;
-    return `${p < 10 ? p.toFixed(1) : Math.round(p)}%`;
-};
 
 // The overview of the directory (GET /analytics). Every bar links to the search with that
 // filter, so a count is one click away from the profiles behind it.

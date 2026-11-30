@@ -1740,7 +1740,7 @@ a.bar-row:hover .bar-name { color: var(--primary-color); }
 .region-map-caption strong { color: var(--text-main); font-weight: 600; margin-right: 4px; }
 .map-legend { display: grid; gap: 4px; max-width: 280px; margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted); }
 .map-legend-title { margin-bottom: 2px; }
-.map-legend-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; height: 10px; }
+.map-legend-steps { display: grid; gap: 2px; height: 10px; }
 .map-legend-steps span:first-child { border-radius: 2px 0 0 2px; }
 .map-legend-steps span:last-child { border-radius: 0 2px 2px 0; }
 .map-legend-labels { display: grid; font-variant-numeric: tabular-nums; }

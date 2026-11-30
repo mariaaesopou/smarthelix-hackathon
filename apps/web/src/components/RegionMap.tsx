@@ -1,14 +1,15 @@
 import {useNavigate} from "react-router";
 import type {AnalyticsCount} from "../api";
 import {GREECE_VIEWBOX, REGION_PATHS} from "./greeceRegions";
+import {num, pct} from "./numbers";
 
 // Five blues, light to dark: one hue, steps far enough apart to tell, the lightest still
 // clear of the white card (checked with the dataviz palette validator).
 export const MAP_STEPS = ["#93b6f8", "#6a98f5", "#3b82f6", "#1d4ed8", "#1e3a8a"];
 
-// Round a class boundary to a number people read easily: 20, 90, 200, 350...
+// Round a class boundary to a number people read easily: 3, 25, 90, 200, 350...
 function nice(v: number): number {
-    const step = v < 100 ? 10 : v < 1000 ? 50 : 500;
+    const step = v < 10 ? 1 : v < 50 ? 5 : v < 100 ? 10 : v < 1000 ? 50 : 500;
     return Math.max(step, Math.round(v / step) * step);
 }
 
@@ -18,13 +19,17 @@ export function mapBreaks(max: number): number[] {
     const breaks: number[] = [];
     for (const f of [0.2, 0.4, 0.6, 0.8]) {
         const b = nice(max * f * f);
-        if (!breaks.length || b > breaks[breaks.length - 1]) breaks.push(b);
+        // Above 1 (the first class starts there) and rising; equal ones drop out.
+        if (b > 1 && (!breaks.length || b > breaks[breaks.length - 1])) breaks.push(b);
     }
     return breaks;
 }
 
+// Classes always start at the lightest blue. With few profiles some boundaries round to the
+// same number and drop out, so fewer (and only lighter) steps are used, and the legend shows
+// just those.
 export function stepOf(count: number, breaks: number[]): number {
-    return breaks.filter((b) => count >= b).length + (MAP_STEPS.length - 1 - breaks.length);
+    return breaks.filter((b) => count >= b).length;
 }
 
 // Greece by region, each shaded by its number of profiles. A click opens the search for that
@@ -45,6 +50,8 @@ export function RegionMap({
     const counts = new Map(items.filter((i) => i.value).map((i) => [i.value!, i.count]));
     const max = Math.max(1, ...counts.values());
     const breaks = mapBreaks(max);
+    const steps = MAP_STEPS.slice(0, breaks.length + 1);
+    const legendColumns = {gridTemplateColumns: `repeat(${steps.length}, 1fr)`};
     const activeCount = active ? (counts.get(active) ?? 0) : null;
     // Regions with no profile at all (missing from the counts) are drawn grey, with their own key.
     const anyEmpty = Object.keys(REGION_PATHS).some((r) => !counts.has(r));
@@ -56,7 +63,7 @@ export function RegionMap({
                     <>
                         <strong>{active}</strong>{" "}
                         {activeCount
-                            ? `${activeCount.toLocaleString("en-US")} profiles, ${((activeCount / total) * 100).toFixed(1)}%`
+                            ? `${num(activeCount)} profiles, ${pct(activeCount, total)}`
                             : "no profiles yet"}
                     </>
                 ) : (
@@ -82,16 +89,15 @@ export function RegionMap({
             </svg>
             <figcaption className="map-legend">
                 <span className="map-legend-title">Profiles per region</span>
-                <span className="map-legend-steps">
-                    {MAP_STEPS.map((c) => (
+                <span className="map-legend-steps" style={legendColumns}>
+                    {steps.map((c) => (
                         <span key={c} style={{background: c}} />
                     ))}
                 </span>
-                <span className="map-legend-labels" style={{gridTemplateColumns: `repeat(${MAP_STEPS.length}, 1fr)`}}>
-                    {MAP_STEPS.map((c, i) => {
-                        const at = i - (MAP_STEPS.length - 1 - breaks.length);
-                        return <span key={c}>{at > 0 ? breaks[at - 1].toLocaleString("en-US") : i === 0 ? "1" : ""}</span>;
-                    })}
+                <span className="map-legend-labels" style={legendColumns}>
+                    {steps.map((c, i) => (
+                        <span key={c}>{i === 0 ? "1" : num(breaks[i - 1])}</span>
+                    ))}
                 </span>
                 {anyEmpty && (
                     <span className="map-legend-none">
