@@ -11,6 +11,7 @@ loads `profiles`, calls them and writes the ML tables.
 | `compute_similar(df)` | done | `similar_profiles`: `profile_id, similar_id, rank, score` (top 20 stored, API shows 10) |
 | `compute_partners(df)` | done | `potential_partners`: `profile_id, partner_id, rank, score, reasons` (top 20) |
 | `ground_truth` (CLI) | done | exact top 10 for the LSH benchmark (day 8) |
+| `lsh_benchmark` (CLI) | done | exact vs LSH in Spark: `benchmarks/results/lsh.json` (days 8-9) |
 | `compute_clusters(df)` | done | `cluster_assignments`: `profile_id, cluster_id, label`; `cluster_profiles(df)` also gives k, silhouettes and sizes |
 
 `run_id` is added by the runner when it writes. Names and ground-truth labels are never features.
@@ -154,9 +155,81 @@ On the seed-2026 data: 27.5 s for the exact top 10; Spark agrees on 5 of 5 queri
 at rank 10/11 (smallest gap 2.7e-6); median distance 0.639 to the 1st and 0.670 to the 10th
 neighbour, so neighbours are packed tightly and LSH will lose recall near rank 10. A plain
 Spark cross join takes about 6.5 s per query, too slow for 1,000; the timed exact baseline
-needs a batched approach (day 8-9).
+is batched (next section).
 
 `pyarrow` is pinned below 21: newer versions need numpy 2, which PySpark 3.5 cannot use.
+
+## LSH benchmark: exact vs LSH in Spark (days 8-9)
+
+```bash
+cd services/ml/src && python -m smarthelix_ml.lsh_benchmark     # needs the ground truth above
+```
+
+Architecture rules 25-27. All vectors are read from Parquet, cached and warmed up first.
+
+- **Queries.** A seeded shuffle of the 1,000 queries gives 200 calibration queries and a
+  separate batch of 200 evaluation queries.
+- **Exact baseline (primary, rule 26).** A batched exact join in Spark. Each partition
+  multiplies its vectors by the 200 broadcast queries (one numpy matrix product) and keeps its
+  local top 10. It is a strong baseline: a plain SQL cross join would flatter LSH.
+- **LSH (primary, rule 26).** `approxSimilarityJoin(queries, vectors, threshold)` with
+  `BucketedRandomProjectionLSH`.
+- **Same top-k step.** Both go through the same `row_number()` (by distance, then id).
+- **Timing.** The batch time divided by 200, the median of 5 timed runs after 1 warm-up. The
+  build (hashing and caching 1M vectors) is timed separately.
+- **Threshold.** The 99th percentile of the calibration queries' distance to their 10th
+  neighbour (0.912). Its own loss is reported separately: 99.15% of the evaluation queries'
+  true neighbours lie within it, so no setting can exceed Recall@10 = 0.9915.
+- **Secondary (rule 27).** p50/p95 of 20 single `approxNearestNeighbors` calls. Each call is
+  a Spark job that scans all rows, so these times include job overhead.
+- **Resumable.** Settings can be measured in separate runs (`--bucket-lengths`,
+  `--hash-tables`, `--skip-exact`). They merge into `benchmarks/results/lsh.json` only if the
+  data hashes, split and threshold match.
+
+Results on the seed-2026 data (12 cores, local Spark, 4 GB driver):
+
+| Setting (`bucketLength` × `numHashTables`) | Per query (batch of 200) | Recall@10 | Single call p50 / p95 | Build |
+|---|---|---|---|---|
+| **Exact** | **125 ms** | **1.000** | | |
+| 0.02 × 1 | 33 ms | 0.147 | 215 / 293 ms | 5.4 s |
+| 0.02 × 2 | 69 ms | 0.263 | 245 / 326 ms | 2.5 s |
+| 0.02 × 4 | 122 ms | 0.439 | 309 / 351 ms | 5.5 s |
+| 0.02 × 8 | 259 ms | 0.673 | 750 / 835 ms | 5.7 s |
+| 0.05 × 1 | 124 ms | 0.357 | 426 / 499 ms | 11.0 s |
+| 0.05 × 2 | 186 ms | 0.558 | 310 / 416 ms | 10.7 s |
+| 0.05 × 4 | 388 ms | 0.787 | 525 / 615 ms | 6.8 s |
+| 0.1 × 1 | 248 ms | 0.564 | 227 / 277 ms | 5.7 s |
+| 0.1 × 2 | 328 ms | 0.782 | 265 / 321 ms | 4.7 s |
+| 0.1 × 4 | 499 ms | 0.944 | 302 / 318 ms | 5.1 s |
+
+**On this data, LSH in Spark does not beat exact search.**
+
+- It is faster only at very low recall: 33 ms at 0.147 and 69 ms at 0.263.
+- At the exact search's cost (about 125 ms per query) it reaches only 0.36 to 0.44.
+- Reaching 0.94 takes 4× the exact time.
+
+Two reasons:
+
+- **Spark's hashing.** `BucketedRandomProjectionLSH` has one random projection per hash table
+  and ORs the tables. It cannot AND several projections inside a table, the usual way to keep
+  buckets small. So every extra table or wider bucket adds candidate pairs, and checking them
+  costs more than the exact matrix product. A bucket is `floor(projection / bucketLength)`,
+  so even a very wide one splits the data at 0.
+- **The data.** Neighbourhoods are flat: the median distance is 0.639 to the 1st neighbour
+  and 0.670 to the 10th. On a random projection, true neighbours are spread almost as widely
+  as everything else.
+
+Spark's suggested `bucketLength` for normalised data is about n^(−1/dim) ≈ 0.9. That would
+make nearly every vector a candidate.
+
+Caveats:
+
+- The exact baseline gains from numpy's BLAS inside each partition. Against a plain SQL cross
+  join (about 6.5 s per query) LSH would look far better.
+- On a cluster, LSH's candidate pairs spread across machines just as exact search's do, so
+  the ratio is what carries over, not the milliseconds.
+- The runs for 0.05 × 4 and 0.1 × {1, 2, 4} were done in the background and vary more
+  between runs. `lsh.json` keeps every run.
 
 ## Run
 
