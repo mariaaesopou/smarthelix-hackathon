@@ -356,6 +356,18 @@ def test_a_company_form_matches_with_or_without_dots(conn):
     assert len(visible(conn)) == 2, "each pair is one profile, with or without the dots"
 
 
+def test_greek_accents_case_and_punctuation_do_not_make_two_businesses(conn):
+    sync(conn,
+         [raw(1, company_name="Ζαχαροπλαστείο Zzqetl Ήλιος"), raw(2, company_name="Φούρνος Zzqetl - Μαρία")],
+         [rawb(1, company_name="ΖΑΧΑΡΟΠΛΑΣΤΕΙΟ ZZQETL ΗΛΙΟΣ"), rawb(2, company_name="φουρνος zzqetl, μαρια!")])
+    assert len(visible(conn, "%zzqetl%")) == 2, "accented/unaccented, upper/lower and punctuation all match"
+
+
+def test_a_name_that_differs_by_a_real_word_is_not_merged(conn):
+    sync(conn, [raw(1, company_name="Zzqetl Bakery North")], [rawb(1, company_name="Zzqetl Bakery South")])
+    assert len(visible(conn)) == 2
+
+
 def test_the_business_type_wins_whatever_the_arrival_order(conn):
     startup = {"category": "Startup"}
     sync(conn, [raw(1, **startup)], [rawb(1)])           # young entrepreneur first, then an SME
