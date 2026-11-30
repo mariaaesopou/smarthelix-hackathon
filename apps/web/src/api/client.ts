@@ -1,4 +1,4 @@
-import type {Cluster, Profile, ProfilePage, Recommendation, SearchParams} from "./types";
+import type {Analytics, Cluster, Profile, ProfilePage, Recommendation, SearchParams} from "./types";
 
 // Everything the pages may ask the back end for. The mock and the real
 // client both implement this, so the pages never know which one they use.
@@ -12,4 +12,6 @@ export interface ApiClient {
     getPartners(id: string, limit?: number): Promise<Recommendation[]>;
     // GET /clusters: the clusters of the current clustering run, for the cluster filter.
     getClusters(): Promise<Cluster[]>;
+    // GET /analytics: live profiles counted per source, type, sector and region.
+    getAnalytics(): Promise<Analytics>;
 }

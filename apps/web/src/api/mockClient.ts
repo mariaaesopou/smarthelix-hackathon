@@ -1,5 +1,5 @@
 import type {ApiClient} from "./client";
-import {NotFoundError, type Cluster, type Profile, type ProfileCard, type Recommendation, type SearchParams} from "./types";
+import {NotFoundError, type Analytics, type AnalyticsCount, type Cluster, type Profile, type ProfileCard, type Recommendation, type SearchParams} from "./types";
 import data from "./mock/profiles.json";
 
 const profiles = data as Profile[];
@@ -156,5 +156,24 @@ export const mockClient: ApiClient = {
             byId.set(c.id, c);
         }
         return delay([...byId.values()].sort((a, b) => a.id - b.id));
+    },
+
+    // Same counts as GET /analytics: largest first, then by value; null for an empty field.
+    async getAnalytics() {
+        const count = (values: (string | null)[]): AnalyticsCount[] => {
+            const n = new Map<string | null, number>();
+            for (const v of values) n.set(v, (n.get(v) ?? 0) + 1);
+            return [...n]
+                .map(([value, c]) => ({value, count: c}))
+                .sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
+        };
+        const analytics: Analytics = {
+            total: profiles.length,
+            by_source: count(profiles.flatMap((p) => p.sources.map((s) => s.name))),
+            by_type: count(profiles.map((p) => p.type)),
+            by_sector: count(profiles.map((p) => p.sector)),
+            by_region: count(profiles.map((p) => p.region)),
+        };
+        return delay(analytics);
     },
 };

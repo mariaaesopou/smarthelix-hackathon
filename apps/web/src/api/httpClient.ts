@@ -3,6 +3,7 @@ import {
     ApiError,
     NetworkError,
     NotFoundError,
+    type Analytics,
     type Cluster,
     type Profile,
     type ProfilePage,
@@ -66,4 +67,5 @@ export const httpClient: ApiClient = {
             `/profiles/${encodeURIComponent(id)}/partners${limit ? `?limit=${limit}` : ""}`,
         ),
     getClusters: () => getJson<Cluster[]>("/clusters"),
+    getAnalytics: () => getJson<Analytics>("/analytics"),
 };

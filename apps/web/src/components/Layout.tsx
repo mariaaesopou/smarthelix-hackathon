@@ -1,8 +1,10 @@
 import {useEffect, useState} from "react";
-import {Link, Outlet} from "react-router";
+import {Link, NavLink, Outlet, useLocation} from "react-router";
 
 export default function Layout() {
     const [showTop, setShowTop] = useState(false);
+    // Search covers the browse view and every open profile (/profiles/...).
+    const onSearch = !useLocation().pathname.startsWith("/analytics");
 
     // The "back to top" button shows once the page has scrolled down a bit (small screens).
     useEffect(() => {
@@ -17,15 +19,25 @@ export default function Layout() {
     return (
         <div className="app">
             <header className="navbar">
-                <Link to="/" className="navbar-brand" aria-label="SmartHelix home">
-                    <span className="brand-icon" aria-hidden="true">
-                        <HelixIcon />
-                    </span>
-                    <span>
-                        <span className="brand-smart">Smart</span>
-                        <span className="brand-helix">Helix</span>
-                    </span>
-                </Link>
+                <div className="navbar-start">
+                    <Link to="/" className="navbar-brand" aria-label="SmartHelix home">
+                        <span className="brand-icon" aria-hidden="true">
+                            <HelixIcon />
+                        </span>
+                        <span>
+                            <span className="brand-smart">Smart</span>
+                            <span className="brand-helix">Helix</span>
+                        </span>
+                    </Link>
+                    <nav className="navbar-nav" aria-label="Main">
+                        <Link to="/" className={`nav-link${onSearch ? " active" : ""}`} aria-current={onSearch ? "page" : undefined}>
+                            Search
+                        </Link>
+                        <NavLink to="/analytics" className={({isActive}) => `nav-link${isActive ? " active" : ""}`}>
+                            Overview
+                        </NavLink>
+                    </nav>
+                </div>
                 <span className="navbar-tagline">SMEs, startups and freelancers in one search</span>
             </header>
 

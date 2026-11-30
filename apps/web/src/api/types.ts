@@ -2,6 +2,8 @@ import type {Profile} from "@smarthelix/shared/generated";
 
 // The shapes the team agreed on, generated from packages/shared/schemas.
 export type {
+    Analytics,
+    AnalyticsCount,
     Cluster,
     Profile,
     ProfileCard,

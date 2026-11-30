@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import SearchPage from "./pages/SearchPage";
 import ProfilePage from "./pages/ProfilePage";
 import NotFoundPage from "./pages/NotFoundPage";
+import AnalyticsPage from "./pages/AnalyticsPage";
 import "./styles.css";
 
 const router = createBrowserRouter([
@@ -20,6 +21,7 @@ const router = createBrowserRouter([
                     {path: "profiles/:id", element: <ProfilePage />},
                 ],
             },
+            {path: "analytics", element: <AnalyticsPage />},
             {path: "*", element: <NotFoundPage />},
         ],
     },

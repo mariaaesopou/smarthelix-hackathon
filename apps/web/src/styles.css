@@ -1554,3 +1554,208 @@ a.trail-item:hover { border-color: var(--primary-color); }
     .detail-actions { order: 3; flex: 1 1 100%; justify-content: flex-start; }
     .detail-actions .detail-close { margin-left: auto; }
 }
+
+/* =========================================
+   NAVIGATION
+   ========================================= */
+.navbar-start { display: flex; align-items: center; gap: 1.75rem; min-width: 0; }
+.navbar-nav { display: flex; gap: 1.1rem; }
+.nav-link {
+    padding: 6px 0;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+.nav-link:hover { color: var(--text-main); }
+.nav-link.active { color: var(--text-main); border-bottom-color: var(--primary-color); }
+
+/* =========================================
+   OVERVIEW (GET /analytics)
+   One hero number, the type split in the card colours, and quiet blue bars that link to
+   the search. Bars are thin and grow from one baseline; values sit at their tips.
+   ========================================= */
+:root {
+    /* Bar fills for the profile types: a step brighter than the text colours, so all three
+       pass the chart checks (chroma, colour-blind separation, 3:1 on white). */
+    --type-sme-mark: #0d9488;
+    --type-ye-mark: #c2410c;
+    --type-fl-mark: #6d28d9;
+    --bar-fill: var(--primary-color);
+    --bar-empty: #c9c9c9;
+}
+[data-type="sme"] { --type-mark: var(--type-sme-mark); }
+[data-type="young_entrepreneur"] { --type-mark: var(--type-ye-mark); }
+[data-type="freelancer"] { --type-mark: var(--type-fl-mark); }
+
+.analytics-page { padding-bottom: 64px; }
+.analytics-head { margin: 0.5rem 0 1.25rem; }
+.analytics-head p { margin-top: 0.35rem; max-width: 64ch; color: var(--text-muted); font-size: 0.9rem; }
+.analytics-page h2 { margin-bottom: 0.85rem; }
+
+.analytics-overview {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+}
+.analytics-total { display: flex; flex-direction: column; }
+.analytics-total-value {
+    font-size: 3.5rem;
+    font-weight: 800;
+    letter-spacing: -2px;
+    line-height: 1;
+    color: var(--text-main);
+}
+.analytics-total-label { margin-top: 0.4rem; color: var(--text-muted); font-size: 0.9rem; }
+
+/* Profile types: one bar split into parts, 2px of surface between them. */
+.type-bar { display: flex; gap: 2px; height: 28px; }
+.type-bar-part {
+    position: relative;
+    flex-basis: 0;
+    min-width: 6px;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    border-radius: 4px;
+    background: var(--type-mark);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.type-bar-part:hover { filter: brightness(1.08); }
+.type-legend {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 1.25rem;
+    margin-top: 0.75rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+.type-legend li { display: flex; align-items: center; gap: 6px; }
+.type-legend strong { color: var(--text-main); font-weight: 600; }
+.type-legend-key { width: 10px; height: 10px; border-radius: 2px; background: var(--type-mark); }
+
+.analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+    margin-top: var(--gap);
+    align-items: start;
+}
+.analytics-note { margin-top: 0.6rem; max-width: 48ch; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Ranked bars: name | bar with its value at the tip. The whole row is the link. */
+.bar-list { list-style: none; }
+.bar-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    margin-inline: -6px;
+    padding: 5px 6px;
+    border-radius: var(--radius-xs);
+    color: var(--text-body);
+    font-size: 0.86rem;
+    text-decoration: none;
+}
+a.bar-row:hover { background: var(--inner-bg); }
+a.bar-row:hover .bar-name { color: var(--primary-color); }
+.bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bar {
+    flex-shrink: 0;
+    width: calc((100% - 3.5rem) * var(--share));
+    min-width: 2px;
+    height: 10px;
+    border-radius: 0 4px 4px 0; /* square at the baseline, rounded at the data end */
+    background: var(--bar-fill);
+}
+.bar-value { color: var(--text-main); font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar-row.is-empty { color: var(--text-muted); }
+.bar-row.is-empty .bar { background: var(--bar-empty); }
+.bar-row.is-empty .bar-value { color: var(--text-muted); }
+
+/* The tooltip of a bar or type part: on hover and on keyboard focus. */
+.bar-tip {
+    position: absolute;
+    z-index: 5;
+    bottom: calc(100% + 4px);
+    right: 6px;
+    padding: 4px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--ink);
+    color: var(--on-ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+.type-bar-part .bar-tip { right: auto; left: 0; }
+.bar-row:hover .bar-tip,
+.bar-row:focus-visible .bar-tip,
+.type-bar-part:hover .bar-tip,
+.type-bar-part:focus-visible .bar-tip { opacity: 1; }
+
+@media (max-width: 900px) {
+    .analytics-overview { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+    .analytics-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .navbar-start { gap: 1rem; }
+    .analytics-total-value { font-size: 2.75rem; }
+    .bar-row { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: 10px; }
+    /* No hover to show a cut name: let long names wrap instead. */
+    .bar-name { white-space: normal; line-height: 1.25; }
+    /* Touch has no hover: the counts are on the bars already. */
+    .bar-tip { display: none; }
+}
+
+/* Region: the map beside its list; hovering either marks the region in both. */
+.analytics-regions, .analytics-sectors { margin-top: var(--gap); }
+.analytics-regions-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+}
+.region-map { margin: 0; }
+.region-map svg { display: block; width: 100%; max-height: 560px; }
+.region-shape {
+    stroke: var(--surface);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    cursor: pointer;
+    transition: fill 0.12s ease;
+}
+.region-outline { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
+.region-map-caption { min-height: 1.4em; margin-bottom: 0.5rem; font-size: 0.86rem; color: var(--text-muted); }
+.region-map-caption strong { color: var(--text-main); font-weight: 600; margin-right: 4px; }
+.map-legend { display: grid; gap: 4px; max-width: 280px; margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted); }
+.map-legend-title { margin-bottom: 2px; }
+.map-legend-steps { display: grid; gap: 2px; height: 10px; }
+.map-legend-steps span:first-child { border-radius: 2px 0 0 2px; }
+.map-legend-steps span:last-child { border-radius: 0 2px 2px 0; }
+.map-legend-labels { display: grid; font-variant-numeric: tabular-nums; }
+.bar-row.is-active { background: var(--inner-bg); }
+.bar-row.is-active .bar-name { color: var(--primary-color); }
+
+/* Sectors: one ranked list read down the first column, then the second. */
+.bar-list-columns { columns: 2; column-gap: 3rem; }
+.bar-list-columns li { break-inside: avoid; }
+
+@media (max-width: 900px) {
+    .analytics-regions-body { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+    .bar-list-columns { columns: 1; }
+}
+:root { --map-none: #e4e4e4; }
+.map-legend-none { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.map-legend-none span { width: 18px; height: 10px; border-radius: 2px; background: var(--map-none); }
+.region-shape.is-none { cursor: default; }
