@@ -106,6 +106,29 @@ The near-perfect match is partly the synthetic data, whose sectors follow the fi
 closely; real industry fields are messier, and the best weight is sensitive (×2 and ×4
 already differ).
 
+## Examples for the report
+
+`python -m smarthelix_ml.examples` (from `src/`, stack up, seeds loaded) writes
+`docs/report/ml-examples.md`: a summary of the three features and good and bad examples of
+similar profiles, partners and clusters. Every example is picked by a fixed rule written in
+the document, never by hand. Good and bad are judged against the seed's true fields
+(`benchmarks/ground_truth/seed_profiles.csv`), used for evaluation only; profiles without a
+label are never judged. With real data, `--truth none` picks examples by score instead, writes
+to `data/report/ml-examples.md` (git-ignored) and shows every profile as a short internal id,
+never its name (architecture rule 29), so real names do not reach git.
+
+Regenerate it on a synced database, so it matches what the app shows (after both full syncs,
+cross-source dedup leaves fewer live profiles than the seed loads). The examples are
+recomputed, not read from `ml_current`, so after a data change they can differ from the API
+until the next ML job.
+The labels match only a database seeded from the same `002_profiles.sql`; the document says
+how many profiles matched.
+
+On the seed, most "bad" matches are profiles whose own skills and services describe another
+field (the generator mixes in other fields' terms, like padded real listings): the models
+follow the text, not the business's name. The document prints that text under each bad
+example.
+
 ## Run
 
 Python 3.11 and Java 17. From the repo root, with the stack up and seeds loaded:
