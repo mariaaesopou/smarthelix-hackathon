@@ -2,6 +2,7 @@ import type {Profile} from "@smarthelix/shared/generated";
 
 // The shapes the team agreed on, generated from packages/shared/schemas.
 export type {
+    Cluster,
     Profile,
     ProfileCard,
     ProfilePage,
@@ -82,6 +83,7 @@ export interface SearchParams {
     region?: string[];
     skill?: string; // exact skill, e.g. "React"
     source?: string[]; // e.g. ["source_a"]
+    cluster?: number[]; // ids from GET /clusters (current clustering run)
     page?: number; // starts at 1
     per_page?: number; // 1 to 100
 }

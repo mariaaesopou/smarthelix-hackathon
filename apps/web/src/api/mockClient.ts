@@ -1,5 +1,5 @@
 import type {ApiClient} from "./client";
-import {NotFoundError, type Profile, type ProfileCard, type Recommendation, type SearchParams} from "./types";
+import {NotFoundError, type Cluster, type Profile, type ProfileCard, type Recommendation, type SearchParams} from "./types";
 import data from "./mock/profiles.json";
 
 const profiles = data as Profile[];
@@ -25,6 +25,7 @@ function matches(p: Profile, params: SearchParams): boolean {
     // Exact match, like the API: "React" finds React, "react" does not.
     if (params.skill && !p.skills.includes(params.skill)) return false;
     if (params.source?.length && !p.sources.some((s) => params.source!.includes(s.name))) return false;
+    if (params.cluster?.length && !(p.cluster && params.cluster.includes(p.cluster.id))) return false;
     if (!params.q) return true;
     const text = searchableText(p);
     // Every word of the query must appear somewhere, like the real API.
@@ -63,6 +64,14 @@ function similarity(a: Profile, b: Profile): number {
     const sameSector = a.sector !== null && a.sector === b.sector ? 1 : 0;
     const sameRegion = a.region !== null && a.region === b.region ? 1 : 0;
     return 0.6 * jaccard + 0.25 * sameSector + 0.15 * sameRegion;
+}
+
+// Stand-in for the ML matching job: a partner offers (as a skill or service) something
+// this profile needs; the score is the share of needs it covers.
+function partnerMatch(profile: Profile, candidate: Profile): {score: number; matched: string[]} {
+    const offers = new Set([...candidate.skills, ...candidate.services].map((s) => s.toLowerCase()));
+    const matched = profile.needs.filter((n) => offers.has(n.toLowerCase()));
+    return {score: profile.needs.length > 0 ? matched.length / profile.needs.length : 0, matched};
 }
 
 // Pretend to be a network call, so loading states are visible.
@@ -113,5 +122,39 @@ export const mockClient: ApiClient = {
                 matched_needs: [], // only filled for potential partners
             }));
         return delay(items, 450);
+    },
+
+    async getPartners(id, limit = DEFAULT_SIMILAR) {
+        const profile = profiles.find((p) => p.id === id);
+        if (!profile) {
+            await delay(null);
+            throw new NotFoundError(`Profile ${id} not found`);
+        }
+        const n = Math.min(MAX_SIMILAR, Math.max(1, Math.floor(limit)));
+        const items: Recommendation[] = profiles
+            .filter((p) => p.id !== id)
+            .map((p) => ({p, ...partnerMatch(profile, p)}))
+            .filter(({matched}) => matched.length > 0)
+            .sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name))
+            .slice(0, n)
+            .map(({p, score, matched}, i) => ({
+                profile: toCard(p),
+                rank: i + 1,
+                score: Math.round(score * 100) / 100,
+                matched_needs: matched,
+            }));
+        return delay(items, 500);
+    },
+
+    // The mock data has no clustering run, like a database before the first one.
+    async getClusters() {
+        const byId = new Map<number, Cluster>();
+        for (const p of profiles) {
+            if (!p.cluster) continue;
+            const c = byId.get(p.cluster.id) ?? {id: p.cluster.id, label: p.cluster.label, size: 0};
+            c.size += 1;
+            byId.set(c.id, c);
+        }
+        return delay([...byId.values()].sort((a, b) => a.id - b.id));
     },
 };

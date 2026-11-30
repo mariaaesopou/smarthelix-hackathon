@@ -1,4 +1,4 @@
-import type { Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
+import type { Cluster, Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
 import type pg from "pg";
 import type {
   ProfileLookup, ProfileRepository, RecommendationKind, RecommendationLookup, SearchFilters, SearchResult,
@@ -15,8 +15,9 @@ const CARD_COLUMNS = `
 
 /**
  * Filters shared by the page query and the count query. Every value is a bound
- * parameter: $1 q, $2 type, $3 sectors, $4 regions, $5 skill, $6 sources.
- * A NULL parameter switches its filter off; the lists ($3, $4, $6) match any value.
+ * parameter: $1 q, $2 type, $3 sectors, $4 regions, $5 skill, $6 sources, $7 clusters.
+ * A NULL parameter switches its filter off; the lists ($3, $4, $6, $7) match any value.
+ * Clusters are read from the current clustering run only (rule 17).
  *
  * Text match (architecture rule 24): the full-text column, or a name that is
  * similar enough (pg_trgm's <% operator) so small typos in names still match.
@@ -33,7 +34,11 @@ const WHERE = `
   AND ($6::text[] IS NULL OR EXISTS (
         SELECT 1 FROM profile_sources ps
         JOIN source_records sr ON sr.id = ps.source_record_id
-        WHERE ps.profile_id = p.id AND sr.source = ANY($6::text[]) AND sr.deleted_at IS NULL))`;
+        WHERE ps.profile_id = p.id AND sr.source = ANY($6::text[]) AND sr.deleted_at IS NULL))
+  AND ($7::int[] IS NULL OR EXISTS (
+        SELECT 1 FROM ml_current mc
+        JOIN cluster_assignments ca ON ca.run_id = mc.run_id
+        WHERE mc.kind = 'clustering' AND ca.profile_id = p.id AND ca.cluster_id = ANY($7::int[])))`;
 
 /** Rank (rule 24): 0.7 full-text rank + 0.3 name similarity; name order without q. */
 const PAGE_SQL = `
@@ -47,9 +52,19 @@ const PAGE_SQL = `
     END DESC NULLS LAST,
     CASE WHEN $1::text IS NULL THEN p.name END,
     p.id
-  LIMIT $7 OFFSET $8`;
+  LIMIT $8 OFFSET $9`;
 
 const COUNT_SQL = `SELECT count(*)::int AS total FROM profiles p WHERE ${WHERE}`;
+
+/** Clusters of the current clustering run, counting live profiles only. */
+const CLUSTERS_SQL = `
+  SELECT ca.cluster_id AS id, min(ca.label) AS label, count(*)::int AS size
+  FROM ml_current mc
+  JOIN cluster_assignments ca ON ca.run_id = mc.run_id
+  JOIN profiles p ON p.id = ca.profile_id
+  WHERE mc.kind = 'clustering' AND p.deleted_at IS NULL AND p.merged_into IS NULL
+  GROUP BY ca.cluster_id
+  ORDER BY ca.cluster_id`;
 
 const PROFILE_SQL = `
   SELECT p.id, p.type, p.name, p.description, p.sector, p.region, p.skills, p.services,
@@ -136,12 +151,17 @@ export function createDbProfileRepository(pool: Queryable): ProfileRepository {
     async search(f: SearchFilters): Promise<SearchResult> {
       const list = (values?: string[]) => (values?.length ? values : null);
       const filters = [f.q ?? null, f.type ?? null, list(f.sector), list(f.region),
-                       f.skill ?? null, list(f.source)];
+                       f.skill ?? null, list(f.source), f.cluster?.length ? f.cluster : null];
       const [page, count] = await Promise.all([
         pool.query<ProfileCard>(PAGE_SQL, [...filters, f.limit, f.offset]),
         pool.query<{ total: number }>(COUNT_SQL, filters),
       ]);
       return { items: page.rows, total: count.rows[0].total };
+    },
+
+    async clusters(): Promise<Cluster[]> {
+      const { rows } = await pool.query<Cluster>(CLUSTERS_SQL);
+      return rows;
     },
 
     async findById(id: string): Promise<ProfileLookup> {

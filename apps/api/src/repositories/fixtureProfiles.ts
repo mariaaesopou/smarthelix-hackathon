@@ -1,4 +1,4 @@
-import type { Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
+import type { Cluster, Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
 import data from "./fixtures/profiles.json" with { type: "json" };
 import type {
   ProfileLookup, ProfileRepository, RecommendationKind, RecommendationLookup, SearchFilters, SearchResult,
@@ -46,6 +46,7 @@ function matches(p: Profile, f: SearchFilters): boolean {
   if (f.region?.length && !f.region.includes(p.region ?? "")) return false;
   if (f.skill && !p.skills.includes(f.skill)) return false;
   if (f.source?.length && !p.sources.some((s) => f.source!.includes(s.name))) return false;
+  if (f.cluster?.length && !(p.cluster && f.cluster.includes(p.cluster.id))) return false;
   if (!f.q) return true;
   const text = normalize([p.name, p.description, ...p.skills, ...p.services].join(" "));
   return normalize(f.q).split(/\s+/).filter(Boolean).every((word) => text.includes(word));
@@ -64,6 +65,17 @@ export function createFixtureProfileRepository(
     async search(f: SearchFilters): Promise<SearchResult> {
       const hits = live.filter((p) => matches(p, f));
       return { items: hits.slice(f.offset, f.offset + f.limit).map(toCard), total: hits.length };
+    },
+
+    async clusters(): Promise<Cluster[]> {
+      const byCluster = new Map<number, Cluster>();
+      for (const p of live) {
+        if (!p.cluster) continue;
+        const c = byCluster.get(p.cluster.id) ?? { id: p.cluster.id, label: p.cluster.label, size: 0 };
+        c.size += 1;
+        byCluster.set(c.id, c);
+      }
+      return [...byCluster.values()].sort((a, b) => a.id - b.id);
     },
 
     async findById(id: string): Promise<ProfileLookup> {

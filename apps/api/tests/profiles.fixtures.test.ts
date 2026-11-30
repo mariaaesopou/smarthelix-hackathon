@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import type { ProfilePage, Recommendation } from "@smarthelix/shared/generated";
+import type { Cluster, ProfilePage, Recommendation } from "@smarthelix/shared/generated";
 import { buildApp } from "../src/app.ts";
 import data from "../src/repositories/fixtures/profiles.json" with { type: "json" };
 import { createFixtureProfileRepository } from "../src/repositories/fixtureProfiles.ts";
@@ -57,6 +57,25 @@ describe("profiles API on fixtures", () => {
     assert.equal((await page("/profiles?source=source_a&source=source_b")).total, 4);
     // Still combined with the other filters.
     assert.equal((await page("/profiles?type=freelancer&region=Attica&region=Thessaly")).total, 1);
+  });
+
+  test("cluster filter: one or several cluster ids", async () => {
+    assert.deepEqual((await page("/profiles?cluster=1")).items.map((p) => p.id), [BAKERY]);
+    assert.equal((await page("/profiles?cluster=0&cluster=1")).total, 2);
+    assert.equal((await page("/profiles?cluster=9")).total, 0);
+    assert.equal((await app.inject("/profiles?cluster=food")).statusCode, 400);
+  });
+
+  test("GET /clusters lists the clusters with their sizes", async () => {
+    const res = await app.inject("/clusters");
+    assert.equal(res.statusCode, 200, res.body);
+    const clusters = res.json<Cluster[]>();
+    for (const c of clusters) assertMatches("cluster.json", c);
+    assert.deepEqual(clusters, [
+      { id: 0, label: "software", size: 1 },
+      { id: 1, label: "food", size: 1 },
+      { id: 2, label: "agritech", size: 1 },
+    ]);
   });
 
   test("too many values for one filter is a 400", async () => {

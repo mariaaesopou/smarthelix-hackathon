@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from "react";
-import {REGIONS, SECTORS, SOURCE_LABELS, TYPE_LABELS, sectorLabel, sourceLabel, type ProfileType} from "../api";
+import {REGIONS, SECTORS, SOURCE_LABELS, TYPE_LABELS, sectorLabel, sourceLabel, type Cluster, type ProfileType} from "../api";
 import type {FilterKey, Filters, MultiFilterKey} from "../hooks/profiles";
 
 interface Props {
@@ -7,13 +7,15 @@ interface Props {
     activeFilterCount: number;
     // Skills shown as suggestions while typing, e.g. the skills of the current results.
     skillSuggestions: string[];
+    // Clusters of the current run (GET /clusters); the filter is hidden while there are none.
+    clusters: Cluster[];
     onChange: (patch: Filters) => void;
     onClear: () => void;
 }
 
 type Option = {value: string; label: string};
 
-const OPTIONS: Record<MultiFilterKey, Option[]> = {
+const OPTIONS: Record<Exclude<MultiFilterKey, "cluster">, Option[]> = {
     sector: SECTORS.map((s) => ({value: s, label: sectorLabel(s)})),
     region: REGIONS.map((r) => ({value: r, label: r})),
     source: Object.keys(SOURCE_LABELS).map((s) => ({value: s, label: sourceLabel(s)})),
@@ -22,7 +24,10 @@ const OPTIONS: Record<MultiFilterKey, Option[]> = {
 // Sector, region, source and skill filters, plus a chip for each active filter value.
 // The dropdowns sit in a collapsible row that folds away when the search bar is compact;
 // the chips stay visible.
-export default function SearchFilters({filters, activeFilterCount, skillSuggestions, onChange, onClear}: Props) {
+export default function SearchFilters({filters, activeFilterCount, skillSuggestions, clusters, onChange, onClear}: Props) {
+    const clusterLabels = new Map(clusters.map((c) => [String(c.id), c.label]));
+    const text = (key: FilterKey, value: string) =>
+        key === "cluster" ? (clusterLabels.get(value) ?? `#${value}`) : chipText(key, value);
     return (
         <div className="filters-panel">
             <div className="collapsible filters-collapsible">
@@ -37,6 +42,15 @@ export default function SearchFilters({filters, activeFilterCount, skillSuggesti
                                 onChange={(values) => onChange({[key]: values})}
                             />
                         ))}
+                        {clusters.length > 0 && (
+                            <MultiSelectFilter
+                                label={FILTER_NAMES.cluster}
+                                values={filters.cluster ?? []}
+                                options={clusters.map((c) => ({value: String(c.id), label: `${c.label} (${c.size})`}))}
+                                summaryLabel={(value) => clusterLabels.get(value) ?? value}
+                                onChange={(values) => onChange({cluster: values})}
+                            />
+                        )}
                         <SkillFilter value={filters.skill} suggestions={skillSuggestions} onChange={(skill) => onChange({skill})} />
                     </div>
                 </div>
@@ -50,10 +64,10 @@ export default function SearchFilters({filters, activeFilterCount, skillSuggesti
                             type="button"
                             className="filter-chip"
                             onClick={() => onChange(without(filters, key, value))}
-                            aria-label={`Remove filter ${FILTER_NAMES[key]}: ${chipText(key, value)}`}
+                            aria-label={`Remove filter ${FILTER_NAMES[key]}: ${text(key, value)}`}
                         >
                             <span className="filter-chip-key">{FILTER_NAMES[key]}</span>
-                            {chipText(key, value)}
+                            {text(key, value)}
                             <span aria-hidden="true" className="filter-chip-x">×</span>
                         </button>
                     ))}
@@ -72,11 +86,12 @@ const FILTER_NAMES: Record<FilterKey, string> = {
     region: "Region",
     skill: "Skill",
     source: "Source",
+    cluster: "Cluster",
 };
 
 // One chip per value, in a fixed order.
 function chips(filters: Filters): {key: FilterKey; value: string}[] {
-    const order: FilterKey[] = ["type", "sector", "region", "source", "skill"];
+    const order: FilterKey[] = ["type", "sector", "region", "source", "cluster", "skill"];
     return order.flatMap((key) => {
         const v = filters[key];
         if (!v) return [];
@@ -104,11 +119,14 @@ function MultiSelectFilter({
     label,
     values,
     options,
+    summaryLabel,
     onChange,
 }: {
     label: string;
     values: string[];
     options: Option[];
+    // Text for the button when one value is picked; defaults to the option's label.
+    summaryLabel?: (value: string) => string;
     onChange: (values: string[]) => void;
 }) {
     const id = useId();
@@ -157,7 +175,9 @@ function MultiSelectFilter({
         onChange(options.filter((o) => next.has(o.value)).map((o) => o.value));
     }
 
-    const selectedLabels = options.filter((o) => values.includes(o.value)).map((o) => o.label);
+    const selectedLabels = options
+        .filter((o) => values.includes(o.value))
+        .map((o) => (summaryLabel ? summaryLabel(o.value) : o.label));
     const summary =
         selectedLabels.length === 0
             ? "All"

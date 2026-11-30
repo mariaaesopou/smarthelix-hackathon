@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "vite --host 0.0.0.0",
+    "build": "tsc && vite build",
     "typecheck": "tsc"
   },
   "dependencies": {

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cluster.json",
+  "title": "Cluster",
+  "description": "One group of the current clustering run: an item of GET /clusters.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "label",
+    "size"
+  ],
+  "properties": {
+    "id": {
+      "description": "Cluster number in the current run; the value of the cluster filter of GET /profiles.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "label": {
+      "description": "Top terms of the cluster, e.g. \"finance · consulting · funding\".",
+      "type": "string",
+      "minLength": 1
+    },
+    "size": {
+      "description": "Live profiles in the cluster.",
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
