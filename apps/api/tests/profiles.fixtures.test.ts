@@ -50,6 +50,20 @@ describe("profiles API on fixtures", () => {
     assert.equal((await page("/profiles?skill=React")).total, 1);
   });
 
+  test("a repeated filter matches any of its values", async () => {
+    assert.equal((await page("/profiles?region=Attica")).total, 2);
+    assert.equal((await page("/profiles?region=Attica&region=Crete")).total, 3);
+    assert.equal((await page("/profiles?sector=food&sector=agritech")).total, 2);
+    assert.equal((await page("/profiles?source=source_a&source=source_b")).total, 4);
+    // Still combined with the other filters.
+    assert.equal((await page("/profiles?type=freelancer&region=Attica&region=Thessaly")).total, 1);
+  });
+
+  test("too many values for one filter is a 400", async () => {
+    const many = Array.from({ length: 21 }, (_, i) => `region=R${i}`).join("&");
+    assert.equal((await app.inject(`/profiles?${many}`)).statusCode, 400);
+  });
+
   test("pages", async () => {
     const second = await page("/profiles?per_page=3&page=2");
     assert.equal(second.items.length, 1);

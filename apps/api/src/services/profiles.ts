@@ -8,16 +8,19 @@ export const MAX_PER_PAGE = 100;
 /** The ML jobs store 20 per profile; the API shows 10 unless asked for more (rule 21). */
 export const DEFAULT_RECOMMENDATIONS = 10;
 export const MAX_RECOMMENDATIONS = 20;
+/** Values one list filter (sector, region, source) may have in one request. */
+export const MAX_FILTER_VALUES = 20;
 /** Capped OFFSET pagination (architecture rule 23): narrow the search instead of paging deeper. */
 export const MAX_OFFSET = 1000;
 
 export interface ProfileQuery {
   q?: string;
   type?: ProfileType;
-  sector?: string;
-  region?: string;
+  /** A profile matches when it has any of the listed values. */
+  sector?: string[];
+  region?: string[];
   skill?: string;
-  source?: string;
+  source?: string[];
   page: number;
   per_page: number;
 }

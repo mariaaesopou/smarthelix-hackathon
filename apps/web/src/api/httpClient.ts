@@ -1,5 +1,5 @@
 import type {ApiClient} from "./client";
-import {NotFoundError, type Profile, type ProfilePage, type SearchParams} from "./types";
+import {NotFoundError, type Profile, type ProfilePage, type Recommendation, type SearchParams} from "./types";
 
 // vite.config.ts forwards /api/* to the API container (http://api:3000).
 const BASE_URL = "/api";
@@ -11,11 +11,12 @@ async function getJson<T>(path: string): Promise<T> {
     return (await res.json()) as T;
 }
 
-// { q: "design", type: undefined, page: 2 } becomes "?q=design&page=2".
+// { q: "design", region: ["Crete", "Attica"], page: 2 } becomes "?q=design&region=Crete&region=Attica&page=2".
 function toQueryString(params: SearchParams): string {
     const qs = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) {
-        if (value !== undefined && value !== "") qs.set(key, String(value));
+        if (Array.isArray(value)) value.forEach((v) => qs.append(key, String(v)));
+        else if (value !== undefined && value !== "") qs.set(key, String(value));
     }
     const text = qs.toString();
     return text ? `?${text}` : "";
@@ -24,4 +25,9 @@ function toQueryString(params: SearchParams): string {
 export const httpClient: ApiClient = {
     searchProfiles: (params) => getJson<ProfilePage>(`/profiles${toQueryString(params)}`),
     getProfile: (id) => getJson<Profile>(`/profiles/${encodeURIComponent(id)}`),
+    // A merged profile answers with a redirect to its survivor; fetch follows it.
+    getSimilar: (id, limit) =>
+        getJson<Recommendation[]>(
+            `/profiles/${encodeURIComponent(id)}/similar${limit ? `?limit=${limit}` : ""}`,
+        ),
 };

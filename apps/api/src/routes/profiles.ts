@@ -1,10 +1,23 @@
 import type { FastifyInstance } from "fastify";
 import { createProfileController } from "../controllers/profiles.ts";
 import {
-  DEFAULT_PER_PAGE, DEFAULT_RECOMMENDATIONS, MAX_PER_PAGE, MAX_RECOMMENDATIONS, type ProfileService,
+  DEFAULT_PER_PAGE, DEFAULT_RECOMMENDATIONS, MAX_FILTER_VALUES, MAX_PER_PAGE, MAX_RECOMMENDATIONS,
+  type ProfileService,
 } from "../services/profiles.ts";
 
 const filterText = { type: "string", minLength: 1, maxLength: 200 } as const;
+/**
+ * One or more values, matching any of them: region=Crete&region=Attica. Fastify's
+ * default coerceTypes "array" turns a single region=Crete into ["Crete"], so old
+ * single-value requests keep working.
+ */
+const filterList = (what: string) => ({
+  type: "array",
+  items: filterText,
+  minItems: 1,
+  maxItems: MAX_FILTER_VALUES,
+  description: `One or more ${what}; repeat the parameter to match any of them`,
+}) as const;
 const errorResponse = { $ref: "error.json#" } as const;
 
 const listSchema = {
@@ -14,10 +27,10 @@ const listSchema = {
     properties: {
       q: { type: "string", maxLength: 200, description: "Words to find in name, skills, services and description (Greek or English)" },
       type: { type: "string", enum: ["sme", "young_entrepreneur", "freelancer"] },
-      sector: filterText,
-      region: filterText,
+      sector: filterList("sectors"),
+      region: filterList("regions"),
       skill: filterText,
-      source: filterText,
+      source: filterList("sources"),
       page: { type: "integer", minimum: 1, default: 1 },
       per_page: { type: "integer", minimum: 1, maximum: MAX_PER_PAGE, default: DEFAULT_PER_PAGE },
     },

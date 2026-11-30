@@ -89,6 +89,14 @@ describe("profiles API on the database", { skip }, () => {
     assert.ok(!found.includes(ids.deleted));
   });
 
+  test("a repeated filter matches any of its values", async () => {
+    const found = async (url: string) => (await page(url)).items.map((p) => p.id);
+    assert.deepEqual(await found("/profiles?q=Zzqtest&region=Crete&region=Epirus"), [ids.live]);
+    assert.deepEqual(await found("/profiles?q=Zzqtest&region=Crete&region=Attica"), []);
+    assert.deepEqual(await found("/profiles?q=Zzqtest&sector=software&sector=food"), [ids.live]);
+    assert.deepEqual(await found("/profiles?q=Zzqtest&source=source_b&source=source_a"), [ids.live]);
+  });
+
   test("a card lists its sources", async () => {
     const body = await page("/profiles?q=Zzqtest&source=source_a");
     assert.deepEqual(body.items.find((p) => p.id === ids.live)?.sources, ["source_a"]);

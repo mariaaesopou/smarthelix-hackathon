@@ -6,10 +6,11 @@ export type ProfileType = Profile["type"];
 export interface SearchFilters {
   q?: string;
   type?: ProfileType;
-  sector?: string;
-  region?: string;
+  /** Lists match any of their values; an empty or missing list switches the filter off. */
+  sector?: string[];
+  region?: string[];
   skill?: string;
-  source?: string;
+  source?: string[];
   limit: number;
   offset: number;
 }

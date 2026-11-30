@@ -15,8 +15,8 @@ const CARD_COLUMNS = `
 
 /**
  * Filters shared by the page query and the count query. Every value is a bound
- * parameter: $1 q, $2 type, $3 sector, $4 region, $5 skill, $6 source.
- * A NULL parameter switches its filter off.
+ * parameter: $1 q, $2 type, $3 sectors, $4 regions, $5 skill, $6 sources.
+ * A NULL parameter switches its filter off; the lists ($3, $4, $6) match any value.
  *
  * Text match (architecture rule 24): the full-text column, or a name that is
  * similar enough (pg_trgm's <% operator) so small typos in names still match.
@@ -27,13 +27,13 @@ const WHERE = `
        OR p.search @@ public.f_tsq($1)
        OR public.f_norm($1) <% public.f_norm(p.name))
   AND ($2::text IS NULL OR p.type = $2)
-  AND ($3::text IS NULL OR p.sector = $3)
-  AND ($4::text IS NULL OR p.region = $4)
+  AND ($3::text[] IS NULL OR p.sector = ANY($3::text[]))
+  AND ($4::text[] IS NULL OR p.region = ANY($4::text[]))
   AND ($5::text IS NULL OR p.skills @> ARRAY[$5::text])
-  AND ($6::text IS NULL OR EXISTS (
+  AND ($6::text[] IS NULL OR EXISTS (
         SELECT 1 FROM profile_sources ps
         JOIN source_records sr ON sr.id = ps.source_record_id
-        WHERE ps.profile_id = p.id AND sr.source = $6 AND sr.deleted_at IS NULL))`;
+        WHERE ps.profile_id = p.id AND sr.source = ANY($6::text[]) AND sr.deleted_at IS NULL))`;
 
 /** Rank (rule 24): 0.7 full-text rank + 0.3 name similarity; name order without q. */
 const PAGE_SQL = `
@@ -134,8 +134,9 @@ export type Queryable = Pick<pg.Pool, "query">;
 export function createDbProfileRepository(pool: Queryable): ProfileRepository {
   return {
     async search(f: SearchFilters): Promise<SearchResult> {
-      const filters = [f.q ?? null, f.type ?? null, f.sector ?? null, f.region ?? null,
-                       f.skill ?? null, f.source ?? null];
+      const list = (values?: string[]) => (values?.length ? values : null);
+      const filters = [f.q ?? null, f.type ?? null, list(f.sector), list(f.region),
+                       f.skill ?? null, list(f.source)];
       const [page, count] = await Promise.all([
         pool.query<ProfileCard>(PAGE_SQL, [...filters, f.limit, f.offset]),
         pool.query<{ total: number }>(COUNT_SQL, filters),

@@ -24,7 +24,8 @@ Errors use `error.json`: `{ "statusCode", "error", "message" }`.
 |---|---|
 | `q` | Words to find in name, skills, services and description, Greek or English; accents and case are ignored, and similar names match |
 | `type` | `sme`, `young_entrepreneur` or `freelancer` |
-| `sector`, `region`, `skill`, `source` | Exact value, for example `region=Attica`, `skill=React`, `source=source_b` |
+| `sector`, `region`, `source` | Exact value, for example `region=Attica` or `source=source_b`. Repeat to match any of several: `region=Attica&region=Crete` (at most 20 each) |
+| `skill` | Exact skill, for example `skill=React` |
 | `page` | From 1, default 1 |
 | `per_page` | 1–100, default 20 |
 

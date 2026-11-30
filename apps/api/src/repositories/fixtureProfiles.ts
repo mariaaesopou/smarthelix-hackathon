@@ -41,10 +41,11 @@ function toCard(p: Profile): ProfileCard {
 
 function matches(p: Profile, f: SearchFilters): boolean {
   if (f.type && p.type !== f.type) return false;
-  if (f.sector && p.sector !== f.sector) return false;
-  if (f.region && p.region !== f.region) return false;
+  // Lists match any of their values, like the database.
+  if (f.sector?.length && !f.sector.includes(p.sector ?? "")) return false;
+  if (f.region?.length && !f.region.includes(p.region ?? "")) return false;
   if (f.skill && !p.skills.includes(f.skill)) return false;
-  if (f.source && !p.sources.some((s) => s.name === f.source)) return false;
+  if (f.source?.length && !p.sources.some((s) => f.source!.includes(s.name))) return false;
   if (!f.q) return true;
   const text = normalize([p.name, p.description, ...p.skills, ...p.services].join(" "));
   return normalize(f.q).split(/\s+/).filter(Boolean).every((word) => text.includes(word));
