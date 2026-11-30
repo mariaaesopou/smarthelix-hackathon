@@ -4,7 +4,7 @@ import pytest
 
 from smarthelix_ml.ground_truth import exact_top_k
 from smarthelix_ml.lsh_benchmark import (calibrate_threshold, collect_top_k, exact_pairs, lsh_pairs,
-                                         recall_at_k, recall_ceiling, split_queries)
+                                         recall_at_k, recall_ceiling, recalls, split_queries, sql_pairs)
 
 
 def unit(rng, n, dim):
@@ -39,6 +39,26 @@ def test_recall_counts_missing_queries_as_zero():
     truth = pd.DataFrame({"query_id": [0, 0, 1, 1], "rank": [1, 2, 1, 2], "vector_id": [5, 6, 7, 8],
                           "distance": [0.1, 0.2, 0.3, 0.4]})
     assert recall_at_k({0: [6, 9]}, truth, [0, 1], k=2) == 0.25
+
+
+def test_recall_at_smaller_cutoffs_uses_only_the_top_ranks():
+    truth = pd.DataFrame({"query_id": [0] * 3, "rank": [1, 2, 3], "vector_id": [5, 6, 7], "distance": [.1, .2, .3]})
+    found = {0: [6, 5, 9]}                                      # top 2 swapped, third wrong
+    assert recalls(found, truth, [0], k=3) == {"1": 0.0, "3": pytest.approx(2 / 3)}
+    assert recall_at_k(found, truth, [0], k=2) == 1.0
+
+
+def test_plain_sql_join_is_exact_within_the_threshold(spark):
+    rng = np.random.default_rng(9)
+    x, q = unit(rng, 300, 8), unit(rng, 5, 8)
+    vectors = spark.createDataFrame([(i, row.tolist()) for i, row in enumerate(x)], "id long, features array<float>")
+    ids, dists = exact_top_k(x, np.arange(300, dtype=np.int64), q, k=10)
+    threshold = float(dists[:, 9].max())                        # every true top 10 fits
+    found = collect_top_k(sql_pairs(spark, vectors, np.arange(5), q, threshold), k=10)
+    assert all(found[i] == ids[i, :10].tolist() for i in range(5))
+    # Just above the single nearest pair (SQL sums in another order than numpy: 1e-6 margin).
+    tight = collect_top_k(sql_pairs(spark, vectors, np.arange(5), q, float(dists[:, 0].min()) + 1e-6), k=10)
+    assert sum(map(len, tight.values())) == 1                   # nothing beyond the threshold
 
 
 def test_exact_join_in_spark_matches_numpy(spark):

@@ -154,8 +154,8 @@ queries does not change `vectors.parquet` (checked byte for byte).
 On the seed-2026 data: 27.5 s for the exact top 10; Spark agrees on 5 of 5 queries; no ties
 at rank 10/11 (smallest gap 2.7e-6); median distance 0.639 to the 1st and 0.670 to the 10th
 neighbour, so neighbours are packed tightly and LSH will lose recall near rank 10. A plain
-Spark cross join takes about 6.5 s per query, too slow for 1,000; the timed exact baseline
-is batched (next section).
+Spark cross join takes about 6.5 s per query (one query at a time, full sort); batched with a
+threshold it takes 1.8 s (next section).
 
 `pyarrow` is pinned below 21: newer versions need numpy 2, which PySpark 3.5 cannot use.
 
@@ -169,46 +169,62 @@ Architecture rules 25-27. All vectors are read from Parquet, cached and warmed u
 
 - **Queries.** A seeded shuffle of the 1,000 queries gives 200 calibration queries and a
   separate batch of 200 evaluation queries.
-- **Exact baseline (primary, rule 26).** A batched exact join in Spark. Each partition
-  multiplies its vectors by the 200 broadcast queries (one numpy matrix product) and keeps its
-  local top 10. It is a strong baseline: a plain SQL cross join would flatter LSH.
-- **LSH (primary, rule 26).** `approxSimilarityJoin(queries, vectors, threshold)` with
+- **Two exact baselines, both in Spark (rule 26).** The comparison depends on the baseline,
+  so both are reported:
+  - *Tuned:* a batched exact join. Each partition multiplies its vectors by the 200 broadcast
+    queries (one numpy matrix product) and keeps its local top 10.
+  - *Naive:* a plain SQL cross join with the distance as a SQL expression (`zip_with` +
+    `aggregate`), filtered by the same threshold as the LSH join. It is an exact similarity
+    join that differs from LSH only in checking every pair.
+- **LSH (rule 26).** `approxSimilarityJoin(queries, vectors, threshold)` with
   `BucketedRandomProjectionLSH`.
-- **Same top-k step.** Both go through the same `row_number()` (by distance, then id).
-- **Timing.** The batch time divided by 200, the median of 5 timed runs after 1 warm-up. The
-  build (hashing and caching 1M vectors) is timed separately.
+- **Same top-k step.** All three go through the same `row_number()` (by distance, then id).
+- **Timing.** The batch time divided by 200, the median of 5 timed runs after 1 warm-up (the
+  naive baseline: 3 runs of 6 minutes, no warm-up). The build (hashing and caching 1M vectors)
+  is timed separately. While LSH is timed only its hashed copy of the vectors is cached, so
+  nothing spills to disk (`cache_mb` in the JSON).
 - **Threshold.** The 99th percentile of the calibration queries' distance to their 10th
   neighbour (0.912). Its own loss is reported separately: 99.15% of the evaluation queries'
-  true neighbours lie within it, so no setting can exceed Recall@10 = 0.9915.
+  true neighbours lie within it, so no setting can exceed Recall@10 = 0.9915. The naive
+  exact join, limited by the same threshold, reaches exactly that.
+- **Recall@1, @5 and @10.** The distances around rank 10 are nearly equal, so @10 alone could
+  hide misses at the top.
 - **Secondary (rule 27).** p50/p95 of 20 single `approxNearestNeighbors` calls. Each call is
   a Spark job that scans all rows, so these times include job overhead.
 - **Resumable.** Settings can be measured in separate runs (`--bucket-lengths`,
-  `--hash-tables`, `--skip-exact`). They merge into `benchmarks/results/lsh.json` only if the
-  data hashes, split and threshold match.
+  `--hash-tables`, `--skip-exact`, `--sql-runs`, `--no-lsh`). They merge into
+  `benchmarks/results/lsh.json` only if the data hashes, split and threshold match.
+  `--recall-only` adds the recall columns to timed entries without re-timing them, and stops
+  if it does not reproduce their Recall@10 (it did for all 10).
 
 Results on the seed-2026 data (12 cores, local Spark, 4 GB driver):
 
-| Setting (`bucketLength` × `numHashTables`) | Per query (batch of 200) | Recall@10 | Single call p50 / p95 | Build |
-|---|---|---|---|---|
-| **Exact** | **125 ms** | **1.000** | | |
-| 0.02 × 1 | 33 ms | 0.147 | 215 / 293 ms | 5.4 s |
-| 0.02 × 2 | 69 ms | 0.263 | 245 / 326 ms | 2.5 s |
-| 0.02 × 4 | 122 ms | 0.439 | 309 / 351 ms | 5.5 s |
-| 0.02 × 8 | 259 ms | 0.673 | 750 / 835 ms | 5.7 s |
-| 0.05 × 1 | 124 ms | 0.357 | 426 / 499 ms | 11.0 s |
-| 0.05 × 2 | 186 ms | 0.558 | 310 / 416 ms | 10.7 s |
-| 0.05 × 4 | 388 ms | 0.787 | 525 / 615 ms | 6.8 s |
-| 0.1 × 1 | 248 ms | 0.564 | 227 / 277 ms | 5.7 s |
-| 0.1 × 2 | 328 ms | 0.782 | 265 / 321 ms | 4.7 s |
-| 0.1 × 4 | 499 ms | 0.944 | 302 / 318 ms | 5.1 s |
+| Setting (`bucketLength` × `numHashTables`) | Per query (batch of 200) | Batch runs, min–max | Recall@1 / @5 / @10 | Single call p50 / p95 | Build |
+|---|---|---|---|---|---|
+| **Exact, naive (plain SQL)** | **1,803 ms** | 360–363 s | 0.995 / 0.993 / 0.992 | | |
+| **Exact, tuned (numpy)** | **133 ms** | 26–29 s | 1.000 / 1.000 / 1.000 | | |
+| 0.02 × 1 | 33 ms | 6.4–6.6 s | 0.145 / 0.147 / 0.147 | 215 / 293 ms | 5.4 s |
+| 0.02 × 2 | 69 ms | 13–14 s | 0.250 / 0.271 / 0.263 | 245 / 326 ms | 2.5 s |
+| 0.02 × 4 | 122 ms | 23–32 s | 0.450 / 0.440 / 0.439 | 309 / 351 ms | 5.5 s |
+| 0.02 × 8 | 259 ms | 48–75 s | 0.675 / 0.669 / 0.674 | 750 / 835 ms | 5.7 s |
+| 0.05 × 1 | 124 ms | 24–26 s | 0.370 / 0.364 / 0.358 | 426 / 499 ms | 11.0 s |
+| 0.05 × 2 | 186 ms | 36–43 s | 0.585 / 0.572 / 0.558 | 310 / 416 ms | 10.7 s |
+| 0.05 × 4 | 388 ms | 62–100 s | 0.815 / 0.802 / 0.787 | 525 / 615 ms | 6.8 s |
+| 0.1 × 1 | 248 ms | 35–57 s | 0.585 / 0.579 / 0.564 | 227 / 277 ms | 5.7 s |
+| 0.1 × 2 | 328 ms | 53–87 s | 0.800 / 0.797 / 0.783 | 265 / 321 ms | 4.7 s |
+| 0.1 × 4 | 499 ms | 76–111 s | 0.920 / 0.945 / 0.944 | 302 / 318 ms | 5.1 s |
 
-**On this data, LSH in Spark does not beat exact search.**
+**LSH wins against a naive exact join and loses against a tuned one.**
 
-- It is faster only at very low recall: 33 ms at 0.147 and 69 ms at 0.263.
-- At the exact search's cost (about 125 ms per query) it reaches only 0.36 to 0.44.
-- Reaching 0.94 takes 4× the exact time.
+- *Against the naive plain-SQL join (1.8 s per query):* every setting is faster, from 3.6×
+  (0.1 × 4, recall 0.94) to 55× (0.02 × 1, recall 0.15).
+- *Against the tuned exact join (133 ms per query):* LSH is faster only at very low recall
+  (33 ms at 0.15, 69 ms at 0.26). At the same cost it reaches 0.36 to 0.44, and reaching 0.94
+  takes 3.7× the exact time.
+- *Recall@1 ≈ @5 ≈ @10 in every row:* LSH misses the nearest neighbour as often as the 10th.
+  The loss comes from the hashing, not from the near-ties at rank 10.
 
-Two reasons:
+Why LSH in Spark does not beat the tuned exact join:
 
 - **Spark's hashing.** `BucketedRandomProjectionLSH` has one random projection per hash table
   and ORs the tables. It cannot AND several projections inside a table, the usual way to keep
@@ -224,12 +240,16 @@ make nearly every vector a candidate.
 
 Caveats:
 
-- The exact baseline gains from numpy's BLAS inside each partition. Against a plain SQL cross
-  join (about 6.5 s per query) LSH would look far better.
+- The tuned baseline is mostly numpy's BLAS. The naive one is the cost of the same exact
+  answer in Spark's own SQL functions.
 - On a cluster, LSH's candidate pairs spread across machines just as exact search's do, so
-  the ratio is what carries over, not the milliseconds.
-- The runs for 0.05 × 4 and 0.1 × {1, 2, 4} were done in the background and vary more
-  between runs. `lsh.json` keeps every run.
+  the ratios are what carry over, not the milliseconds.
+- Run-to-run spread grows with the number of candidate pairs (see the min–max column),
+  most for 0.02 × 8, 0.05 × 4 and 0.1 × {1, 2, 4}. The medians are used, and `lsh.json`
+  keeps every run.
+- Possible next step, not in the plan: partition the vectors by KMeans cluster and search
+  only the nearest few clusters. The data is clustered, so this is likely to beat random
+  projections.
 
 ## Run
 

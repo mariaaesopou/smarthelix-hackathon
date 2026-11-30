@@ -14,7 +14,11 @@ Primary (rule 26): one batch of evaluation queries goes through
   least one hash table, kept if their distance is within the threshold.
 Both go through the same top-k step (row_number by distance, then id) on the same engine.
 Reported: batch time / queries (median of --runs timed runs after a warm-up, everything
-cached) and Recall@10 against the exact ground truth.
+cached) and Recall@1, @5 and @10 against the exact ground truth.
+
+A second, naive exact baseline (--sql-runs): a plain SQL cross join with the distance as a
+SQL expression, filtered by the same threshold as the LSH join. The comparison depends on
+the baseline, so both are reported: LSH against a naive and against a tuned exact search.
 
 The threshold is set from separate calibration queries (a quantile of their distance to the
 k-th neighbour), never from the evaluation batch. Its own recall loss (true neighbours
@@ -81,9 +85,20 @@ def recall_ceiling(truth: pd.DataFrame, evaluation_ids, threshold: float, k: int
 
 
 def recall_at_k(found: dict, truth: pd.DataFrame, query_ids, k: int = K) -> float:
-    """Mean over queries of |found top k ∩ true top k| / k (a query with nothing found counts 0)."""
-    true_sets = truth.groupby("query_id")["vector_id"].apply(set).to_dict()
-    return float(np.mean([len(true_sets[int(q)] & set(found.get(int(q), ()))) / k for q in query_ids]))
+    """Mean over queries of |found top k ∩ true top k| / k (a query with nothing found counts 0).
+
+    found holds each query's ids by rank; only its first k count.
+    """
+    true_sets = truth[truth["rank"] <= k].groupby("query_id")["vector_id"].apply(set).to_dict()
+    return float(np.mean([len(true_sets[int(q)] & set(found.get(int(q), [])[:k])) / k for q in query_ids]))
+
+
+RECALL_AT = (1, 5, 10)
+
+
+def recalls(found: dict, truth: pd.DataFrame, query_ids, k: int = K) -> dict:
+    """Recall@1, @5 and @k: with near-equal distances around rank k, @10 alone can hide misses at the top."""
+    return {str(j): recall_at_k(found, truth, query_ids, j) for j in sorted({*RECALL_AT, k}) if j <= k}
 
 
 def top_k(pairs, k: int = K):
@@ -116,6 +131,24 @@ def exact_pairs(spark, vectors, query_ids: np.ndarray, queries: np.ndarray, k: i
                                 "distance": np.take_along_axis(d, part, 1).ravel()})
 
     return vectors.mapInPandas(per_partition, "query_id long, vector_id long, distance double")
+
+
+def sql_pairs(spark, vectors, query_ids: np.ndarray, queries: np.ndarray, threshold: float):
+    """Exact pairs with plain Spark SQL: every (query, vector) pair, filtered by the threshold.
+
+    The naive baseline: a cross join with the distance as a SQL expression, no numpy. It
+    filters by the same threshold as approxSimilarityJoin, so it is an exact similarity join
+    that differs from LSH only in checking every pair instead of the candidates.
+    """
+    from pyspark.sql import functions as F
+
+    qdf = spark.createDataFrame([(int(i), [float(v) for v in row]) for i, row in zip(query_ids, queries)],
+                                "query_id long, q array<double>")
+    sq = F.aggregate(F.zip_with("features", "q", lambda a, b: (a.cast("double") - b) * (a.cast("double") - b)),
+                     F.lit(0.0), lambda acc, v: acc + v)
+    return (vectors.crossJoin(F.broadcast(qdf))
+            .select("query_id", F.col("id").alias("vector_id"), F.sqrt(sq).alias("distance"))
+            .where(F.col("distance") <= threshold))
 
 
 def lsh_pairs(model, hashed_queries, hashed_vectors, threshold: float):
@@ -153,6 +186,12 @@ def batch_summary(seconds: list[float], n_queries: int) -> dict:
             "per_query_ms": round(1000 * statistics.median(seconds) / n_queries, 1)}
 
 
+def cached_mb(spark) -> dict:
+    """How much of everything cached sits in memory and how much spilled to disk."""
+    infos = spark.sparkContext._jsc.sc().getRDDStorageInfo()
+    return {"memory": round(sum(i.memSize() for i in infos) / 2**20), "disk": round(sum(i.diskSize() for i in infos) / 2**20)}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Exact search vs BucketedRandomProjectionLSH in Spark.")
     ap.add_argument("--data", type=Path, default=DATA)
@@ -168,7 +207,14 @@ def main() -> None:
     ap.add_argument("--partitions", type=int, default=2 * (os.cpu_count() or 4))
     ap.add_argument("--driver-memory", default="4g")
     ap.add_argument("--skip-exact", action="store_true", help="keep the exact baseline already in --out")
+    ap.add_argument("--sql-runs", type=int, default=0,
+                    help="timed runs of the plain SQL exact join (slow; 0 = keep the one in --out)")
+    ap.add_argument("--no-lsh", action="store_true", help="measure only the baselines")
+    ap.add_argument("--recall-only", action="store_true",
+                    help="one untimed LSH join per setting: add recall_at to its entry in --out, keep its timings")
     args = ap.parse_args()
+    if args.recall_only:
+        args.skip_exact = True
     k = args.k
 
     # The data the ground truth was computed from, checked by content hash.
@@ -226,51 +272,93 @@ def main() -> None:
     else:
         seconds, found = timed_runs(lambda: collect_top_k(exact_pairs(spark, vectors, ev_ids, ev_queries, k), k),
                                     args.runs)
-        exact = {**batch_summary(seconds, len(ev_ids)), "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k)}
+        exact = {"method": "batched exact join: numpy matrix product per partition, local top k",
+                 **batch_summary(seconds, len(ev_ids)), "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
+                 "recall_at": recalls(found, ev_truth, ev_ids, k)}
         print("exact", json.dumps(exact), flush=True)
+
+    # The naive exact baseline: plain SQL, every pair, same threshold and top-k step. About
+    # 20 minutes a run, so fewer runs and no warm-up (the vectors are already cached).
+    if args.sql_runs:
+        seconds, found = timed_runs(
+            lambda: collect_top_k(sql_pairs(spark, vectors, ev_ids, ev_queries, threshold), k),
+            args.sql_runs, warmup=0)
+        exact_sql = {"method": "plain SQL cross join, distance by zip_with/aggregate, threshold, same top-k step",
+                     "warmup_runs": 0, **batch_summary(seconds, len(ev_ids)),
+                     "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
+                     "recall_at": recalls(found, ev_truth, ev_ids, k)}
+        print("exact_sql", json.dumps(exact_sql), flush=True)
+    else:
+        exact_sql = (previous or {}).get("exact_sql")
+
+    # Only the hashed copy is needed while LSH is timed: two cached copies of 1M vectors
+    # fill a 4 GB driver, and blocks spilled to disk make run times uneven.
+    baselines_here = not args.skip_exact or args.sql_runs
 
     query_df = spark.createDataFrame([(int(i), [float(v) for v in row]) for i, row in zip(ev_ids, ev_queries)],
                                      "id long, features array<double>")
     as_vec = lambda df: df.select("id", array_to_vector("features").alias("v"))
     settings = []
-    for bucket_length in args.bucket_lengths:
-        for tables in args.hash_tables:
-            t0 = time.perf_counter()
-            model = BucketedRandomProjectionLSH(inputCol="v", outputCol="hashes", bucketLength=bucket_length,
-                                                numHashTables=tables, seed=SEED).fit(as_vec(vectors))
-            hashed = model.transform(as_vec(vectors)).cache()
-            hashed.count()
-            build_s = time.perf_counter() - t0
-            hashed_q = model.transform(as_vec(query_df)).cache()
-            hashed_q.count()
+    grid = [] if args.no_lsh else [(b, t) for b in args.bucket_lengths for t in args.hash_tables]
+    for bucket_length, tables in grid:
+        vectors.cache().count()  # cached again if a previous setting released it (not timed)
+        t0 = time.perf_counter()
+        model = BucketedRandomProjectionLSH(inputCol="v", outputCol="hashes", bucketLength=bucket_length,
+                                            numHashTables=tables, seed=SEED).fit(as_vec(vectors))
+        hashed = model.transform(as_vec(vectors)).cache()
+        hashed.count()
+        build_s = time.perf_counter() - t0
+        hashed_q = model.transform(as_vec(query_df)).cache()
+        hashed_q.count()
+        if not baselines_here:
+            vectors.unpersist(blocking=True)
+        cache = cached_mb(spark)
 
-            seconds, found = timed_runs(lambda: collect_top_k(lsh_pairs(model, hashed_q, hashed, threshold), k),
-                                        args.runs)
-            entry = {"bucket_length": bucket_length, "num_hash_tables": tables, "build_s": round(build_s, 1),
-                     **batch_summary(seconds, len(ev_ids)),
-                     "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
-                     "queries_with_fewer_than_k": int(sum(len(found.get(int(q), ())) < k for q in ev_ids))}
-
-            if args.single:
-                single_ids, single_q = ev_ids[:args.single], ev_queries[:args.single]
-                call = lambda q: [r.id for r in model.approxNearestNeighbors(hashed, Vectors.dense(q), k)
-                                  .select("id").collect()]
-                call(single_q[0])  # warm-up
-                times, single_found = [], {}
-                for qid, q in zip(single_ids, single_q):
-                    t1 = time.perf_counter()
-                    single_found[int(qid)] = call(q)
-                    times.append(time.perf_counter() - t1)
-                entry["single_query"] = {
-                    "calls": len(times), "includes_job_overhead": True,
-                    "p50_ms": round(1000 * float(np.percentile(times, 50)), 1),
-                    "p95_ms": round(1000 * float(np.percentile(times, 95)), 1),
-                    "recall_at_k": recall_at_k(single_found, ev_truth, single_ids, k)}
-
+        if args.recall_only:
+            old = next((e for e in (previous or {}).get("lsh", [])
+                        if (e["bucket_length"], e["num_hash_tables"]) == (bucket_length, tables)), None)
+            if old is None:
+                raise SystemExit(f"--recall-only: no timed entry for {bucket_length} x {tables} in {args.out}")
+            found = collect_top_k(lsh_pairs(model, hashed_q, hashed, threshold), k)
+            entry = {**old, "recall_at": recalls(found, ev_truth, ev_ids, k)}
+            if abs(entry["recall_at"][str(k)] - old["recall_at_k"]) > 1e-9:  # same seed, same answer
+                raise SystemExit(f"{bucket_length} x {tables}: recall differs from the timed run")
             hashed.unpersist()
             hashed_q.unpersist()
             settings.append(entry)
-            print("lsh", json.dumps(entry), flush=True)
+            print("lsh", json.dumps(entry["recall_at"]), bucket_length, tables, flush=True)
+            continue
+
+        seconds, found = timed_runs(lambda: collect_top_k(lsh_pairs(model, hashed_q, hashed, threshold), k),
+                                    args.runs)
+        entry = {"bucket_length": bucket_length, "num_hash_tables": tables, "build_s": round(build_s, 1),
+                 **batch_summary(seconds, len(ev_ids)),
+                 "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
+                 "recall_at": recalls(found, ev_truth, ev_ids, k),
+                 "queries_with_fewer_than_k": int(sum(len(found.get(int(q), ())) < k for q in ev_ids)),
+                 "cache_mb": cache}
+
+        if args.single:
+            single_ids, single_q = ev_ids[:args.single], ev_queries[:args.single]
+            call = lambda q: [r.id for r in model.approxNearestNeighbors(hashed, Vectors.dense(q), k)
+                              .select("id").collect()]
+            call(single_q[0])  # warm-up
+            times, single_found = [], {}
+            for qid, q in zip(single_ids, single_q):
+                t1 = time.perf_counter()
+                single_found[int(qid)] = call(q)
+                times.append(time.perf_counter() - t1)
+            entry["single_query"] = {
+                "calls": len(times), "includes_job_overhead": True,
+                "p50_ms": round(1000 * float(np.percentile(times, 50)), 1),
+                "p95_ms": round(1000 * float(np.percentile(times, 95)), 1),
+                "recall_at_k": recall_at_k(single_found, ev_truth, single_ids, k),
+                "recall_at": recalls(single_found, ev_truth, single_ids, k)}
+
+        hashed.unpersist()
+        hashed_q.unpersist()
+        settings.append(entry)
+        print("lsh", json.dumps(entry), flush=True)
 
     # Merge with settings measured before; a re-measured setting replaces the old entry.
     key = lambda e: (e["bucket_length"], e["num_hash_tables"])
@@ -282,6 +370,7 @@ def main() -> None:
                    "load_and_cache_s": round(load_s, 1),
                    "note": "settings may come from separate invocations (same data, split and threshold)"},
         "exact": exact,
+        "exact_sql": exact_sql,
         "lsh": [merged[kk] for kk in sorted(merged)],
         "environment": {"spark": spark.version, "numpy": np.__version__, "cores": os.cpu_count(),
                         "driver_memory": args.driver_memory, "partitions": args.partitions,
