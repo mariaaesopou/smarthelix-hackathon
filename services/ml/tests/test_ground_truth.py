@@ -3,7 +3,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from smarthelix_ml.ground_truth import exact_top_k, load_matrix, spark_top_k
+from smarthelix_ml.ground_truth import content_sha256, exact_top_k, load_matrix, spark_top_k
 
 
 def brute_force(x, ids, q, k):
@@ -72,3 +72,22 @@ def test_spark_gives_the_same_top_k_as_numpy(spark, tmp_path):
     expected, _ = exact_top_k(x, ids, q, k=10)
     got = spark_top_k(spark, tmp_path / "vectors.parquet", [0, 1, 2], q, k=10)
     assert all(got[i] == expected[i, :10].tolist() for i in range(3))
+
+
+def test_content_hash_ignores_how_the_file_was_written(tmp_path):
+    rng = np.random.default_rng(5)
+    x = unit(rng, 500, 8)
+    table = pa.table({"id": np.arange(500, dtype=np.int64), "features": pa.FixedSizeListArray.from_arrays(pa.array(x.ravel()), 8)})
+    pq.write_table(table, tmp_path / "a.parquet", compression="snappy")
+    pq.write_table(table, tmp_path / "b.parquet", compression="zstd", row_group_size=100)
+    assert (tmp_path / "a.parquet").read_bytes() != (tmp_path / "b.parquet").read_bytes()   # files differ
+    assert content_sha256(*load_matrix(tmp_path / "a.parquet")) == content_sha256(*load_matrix(tmp_path / "b.parquet"))
+
+
+def test_content_hash_changes_with_the_data():
+    ids, m = np.arange(3, dtype=np.int64), np.zeros((3, 2), np.float32)
+    base = content_sha256(ids, m)
+    m2 = m.copy(); m2[1, 1] = 1e-7
+    assert content_sha256(ids, m2) != base                       # one value
+    assert content_sha256(ids[::-1].copy(), m) != base           # the ids
+    assert content_sha256(np.arange(2, dtype=np.int64), np.zeros((2, 3), np.float32)) != base  # the shape

@@ -4,8 +4,12 @@
   "queries": 1000,
   "dim": 128,
   "distance": "euclidean (float64); vectors are L2-normalised, so it ranks like cosine",
-  "vectors_sha256": "8884ee62b105909f28e7993f43e51ced48e860728f3a766290d858ac93cadadc",
-  "queries_sha256": "9a0b34b7ceb899a90ddb9a67d9bb519f0b1ab01e04789c4d6daf2f39ffbc42b1",
+  "vectors_content_sha256": "26d55252f6cb90c5e9da8d2ae959cce7354749a59ba6915158e459b6dab38f0e",
+  "queries_content_sha256": "9d2e06f5a39aee5eaa940dc492e992bc4974abe40bd61f909bfa6ead26fa8dce",
+  "versions": {
+    "numpy": "1.26.4",
+    "pyarrow": "20.0.0"
+  },
   "generator": {
     "n": 1000000,
     "dim": 128,
@@ -27,8 +31,8 @@
     }
   },
   "seconds": {
-    "load": 0.5,
-    "exact_top_k": 27.5
+    "load": 0.6,
+    "exact_top_k": 27.6
   },
   "distance_at_rank_1": {
     "median": 0.639222491184579,
@@ -46,6 +50,6 @@
   "spark_check": {
     "queries": 5,
     "identical_top_k": 5,
-    "seconds": 32.3
+    "seconds": 34.1
   }
 }

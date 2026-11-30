@@ -141,7 +141,10 @@ Exact top 10 (Euclidean, float64, ties by id) of 1,000 held-out queries over the
 by brute force in numpy: the answer key is computed independently of the systems being
 measured. `--check-spark 5` (default) recomputes 5 queries in Spark from the Parquet file and
 stops if any differs. Writes `data/benchmark/ground_truth.parquet` (git-ignored) and the
-summary `benchmarks/results/ground_truth.json` (committed).
+summary `benchmarks/results/ground_truth.json` (committed). Its `*_content_sha256` hash the
+decoded ids and vectors, not the Parquet files: a file records the pyarrow version that wrote
+it, so the same data has a different file hash on another version (checked: pyarrow 20 and 26
+give different files and the same content hash). The JSON also records numpy and pyarrow versions.
 
 1,000 queries, not 200: the benchmark needs separate calibration queries (for the LSH distance
 threshold) and evaluation queries (architecture rule 26). Asking the generator for more

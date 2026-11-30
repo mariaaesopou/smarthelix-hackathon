@@ -18,6 +18,8 @@ Why these choices:
   (|a-b|^2 = 2 - 2 cos), and it is what BucketedRandomProjectionLSH measures. float64
   avoids rounding swapping two nearly equal neighbours.
 - Chunks of the 1M vectors, so memory stays around 200 MB whatever the size.
+- Content hashes of the decoded vectors and queries (not of the Parquet files, which record
+  the writing library's version), so anyone can check they have the same data.
 - Ties broken by vector id, so every run gives the same answer. The (k+1)-th neighbour is
   kept to measure the gap after rank k: a near-zero gap means the top k is ambiguous.
 - 1,000 queries (the plan's 500-1,000): the benchmark needs separate calibration queries
@@ -110,11 +112,17 @@ def spark_top_k(spark, vectors_path: Path, query_ids: list[int], queries: np.nda
     return out
 
 
-def file_sha256(path: Path) -> str:
+def content_sha256(ids: np.ndarray, matrix: np.ndarray) -> str:
+    """SHA-256 of the decoded data: shape, ids (int64) and values (float32), little-endian.
+
+    Not the file's bytes: a Parquet file records the library version that wrote it and its
+    encoding can change between versions, so the same vectors give a different file hash on
+    another pyarrow. This hash depends only on the data.
+    """
     h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
+    h.update(np.asarray(matrix.shape, dtype="<i8").tobytes())
+    h.update(np.ascontiguousarray(ids, dtype="<i8").tobytes())
+    h.update(np.ascontiguousarray(matrix, dtype="<f4").tobytes())
     return h.hexdigest()
 
 
@@ -149,7 +157,10 @@ def main() -> None:
     meta = {
         "k": k, "vectors": len(vectors), "queries": len(queries), "dim": vectors.shape[1],
         "distance": "euclidean (float64); vectors are L2-normalised, so it ranks like cosine",
-        "vectors_sha256": file_sha256(vectors_path), "queries_sha256": file_sha256(queries_path),
+        # Hashes of the decoded data, not of the files, so they reproduce on any pyarrow.
+        "vectors_content_sha256": content_sha256(vector_ids, vectors),
+        "queries_content_sha256": content_sha256(query_ids, queries),
+        "versions": {"numpy": np.__version__, "pyarrow": pa.__version__},
         "generator": generator,
         "seconds": {"load": round(loaded - started, 1), "exact_top_k": round(computed - loaded, 1)},
         "distance_at_rank_1": {"median": float(np.median(dist[:, 0])), "max": float(dist[:, 0].max())},
