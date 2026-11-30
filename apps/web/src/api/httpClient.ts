@@ -1,5 +1,5 @@
 import type {ApiClient} from "./client";
-import {NotFoundError, type Profile, type ProfilePage, type Recommendation, type SearchParams} from "./types";
+import {NotFoundError, type Cluster, type Profile, type ProfilePage, type Recommendation, type SearchParams} from "./types";
 
 // vite.config.ts forwards /api/* to the API container (http://api:3000).
 const BASE_URL = "/api";
@@ -30,4 +30,9 @@ export const httpClient: ApiClient = {
         getJson<Recommendation[]>(
             `/profiles/${encodeURIComponent(id)}/similar${limit ? `?limit=${limit}` : ""}`,
         ),
+    getPartners: (id, limit) =>
+        getJson<Recommendation[]>(
+            `/profiles/${encodeURIComponent(id)}/partners${limit ? `?limit=${limit}` : ""}`,
+        ),
+    getClusters: () => getJson<Cluster[]>("/clusters"),
 };

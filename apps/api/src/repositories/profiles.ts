@@ -1,4 +1,4 @@
-import type { Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
+import type { Cluster, Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
 
 export type ProfileType = Profile["type"];
 
@@ -11,6 +11,8 @@ export interface SearchFilters {
   region?: string[];
   skill?: string;
   source?: string[];
+  /** Cluster ids of the current clustering run; matches any of them. */
+  cluster?: number[];
   limit: number;
   offset: number;
 }
@@ -49,4 +51,6 @@ export interface ProfileRepository {
   search(filters: SearchFilters): Promise<SearchResult>;
   findById(id: string): Promise<ProfileLookup>;
   recommendations(id: string, kind: RecommendationKind, limit: number): Promise<RecommendationLookup>;
+  /** Clusters of the current clustering run with their live sizes; empty before the first run. */
+  clusters(): Promise<Cluster[]>;
 }

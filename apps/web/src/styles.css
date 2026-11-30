@@ -250,7 +250,22 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     color: var(--text-main);
     transition: var(--transition);
 }
-.search-row .btn { height: 46px; padding-inline: 1.5rem; font-size: 0.9rem; }
+/* Search: outlined, not solid, so it does not compete with the listings; blue on hover. */
+.search-row .btn {
+    height: 46px;
+    padding-inline: 1.5rem;
+    font-size: 0.9rem;
+    background: var(--surface);
+    color: var(--text-main);
+    border: var(--border-w) solid var(--inner-border);
+    box-shadow: none;
+}
+.search-row .btn:hover {
+    background: var(--primary-soft);
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+    box-shadow: none;
+}
 .search-input:focus {
     outline: none;
     background: var(--inner-bg-hover);
@@ -315,7 +330,8 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 }
 .filters-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* 4 or 5 filters (cluster appears once there is a clustering run), one row on wide screens. */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 10px;
 }
 .filter-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -1056,6 +1072,110 @@ a.similar-item:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
     font-variant-numeric: tabular-nums;
 }
 .similar-skeleton { background: transparent; }
+/* TRAIL: top of the left column after opening a profile from a panel. */
+.trail {
+    margin-bottom: var(--gap);
+    padding: 10px 12px 12px;
+    background: var(--inner-bg);
+    border-color: var(--inner-border);
+}
+.trail-steps { list-style: none; }
+.trail-label {
+    margin-bottom: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.trail-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: var(--border-w) solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    color: inherit;
+    text-decoration: none;
+}
+a.trail-item { transition: var(--transition); }
+a.trail-item:hover { border-color: var(--primary-color); }
+.trail-current { border-color: var(--primary-color); box-shadow: 0 0 0 1px var(--primary-color) inset; }
+.trail-avatar { width: 30px; height: 30px; font-size: 0.72rem; }
+.trail-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trail-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.trail-name { font-size: 0.88rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trail-name-row .type-pill { flex-shrink: 0; }
+.trail-main .meta-row { font-size: 0.74rem; }
+.trail-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--primary-color);
+}
+.trail-via {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 4px;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+.trail-via svg { flex-shrink: 0; }
+.trail-via strong { color: var(--text-main); font-weight: 600; }
+.trail-viewing {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--primary-soft);
+    color: var(--primary-color);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+/* Cluster tag in the profile header: the ML group, links to all profiles in it. */
+.cluster-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    margin-top: 5px;
+    padding: 2px 8px;
+    border: 1px solid var(--inner-border);
+    border-radius: var(--radius-xs);
+    background: var(--inner-bg);
+    color: var(--text-muted);
+    font-size: 0.74rem;
+    text-decoration: none;
+    transition: var(--transition);
+}
+.cluster-tag:hover { border-color: var(--primary-color); color: var(--primary-color); }
+.cluster-tag svg { flex-shrink: 0; }
+.cluster-tag-key { font-weight: 600; }
+.cluster-tag-label { color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cluster-tag:hover .cluster-tag-label { color: inherit; }
+
+/* Why a partner matches: the needs it covers. */
+.match-reason {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    margin-top: 3px;
+    font-size: 0.74rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+.match-reason svg { flex-shrink: 0; margin-top: 2px; color: var(--type-sme); }
+.match-reason strong { color: var(--text-main); font-weight: 600; }
+/* One column, so the reason reads on one line. */
+.partner-list { grid-template-columns: 1fr; }
+.partner-list .similar-item { align-items: flex-start; }
+.partner-list .similar-score { margin-top: 2px; }
+
 .similar-more {
     margin-top: 0.5rem;
     padding: 0;

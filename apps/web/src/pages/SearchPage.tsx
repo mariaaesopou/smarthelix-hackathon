@@ -1,12 +1,13 @@
 import {useRef, useState} from "react";
 import {Link, Outlet, useLocation, useParams} from "react-router";
 import {TYPE_LABELS} from "../api";
-import {loadProfile, PER_PAGE, TYPES, useProfileSearch} from "../hooks/profiles";
+import {loadProfile, PER_PAGE, TYPES, useClusters, useProfileSearch} from "../hooks/profiles";
 import {Icon, Meta, PillList, SourceBadge, TypePill} from "../components/ui";
 import {useBrowseTransition} from "../hooks/browseTransition";
 import type {ProfileOutletContext} from "./ProfilePage";
 import {useCompactSearch} from "../hooks/compactSearch";
 import SearchFilters from "../components/SearchFilters";
+import {nextTrail, TrailPanel, trailCurrent, type Trail, type TrailProfile, type TrailVia} from "../components/Trail";
 import Pagination from "../components/Pagination";
 
 // Browse view: full-width search bar on top. With no profile open the listings fill a grid;
@@ -33,6 +34,12 @@ export default function SearchPage() {
     const {id: openId} = useParams();
     const {go, linkHandler} = useBrowseTransition(listRef, openId, loading ? null : result);
     const {compact, expand} = useCompactSearch(listRef);
+    const clusters = useClusters();
+    // Set when a profile is opened from "Similar profiles" or "Potential partners".
+    const [trail, setTrail] = useState<Trail | null>(null);
+    // Only while its profile is the open one (e.g. not after the Back button moved elsewhere).
+    const activeTrail = trail && openId === trailCurrent(trail).id ? trail : null;
+    const clearTrail = () => setTrail(null);
     // Small screens: the filter dropdowns stay folded until "Filters" is pressed.
     const [filtersOpen, setFiltersOpen] = useState(false);
     // Skeletons only before the first results; later searches keep the old list, dimmed,
@@ -114,6 +121,7 @@ export default function SearchPage() {
                         filters={filters}
                         activeFilterCount={activeFilterCount}
                         skillSuggestions={skillSuggestions(result?.items.flatMap((p) => p.skills) ?? [])}
+                        clusters={clusters}
                         onChange={updateParams}
                         onClear={clearFilters}
                     />
@@ -122,6 +130,20 @@ export default function SearchPage() {
 
             <div className={`browse${openId ? " is-open" : ""}`}>
                 <div className="browse-list" ref={listRef}>
+                    {activeTrail && (
+                        <TrailPanel
+                            trail={activeTrail}
+                            search={search}
+                            currentInList={!!result?.items.some((p) => p.id === trailCurrent(activeTrail).id)}
+                            // Back to stop i: the trail ends there (at the start it is not needed any more).
+                            onJump={(i) => {
+                                const id = activeTrail.steps[i].profile.id;
+                                return linkHandler({pathname: `/profiles/${id}`, search}, id, () =>
+                                    setTrail(i === 0 ? null : {steps: activeTrail.steps.slice(0, i + 1)}),
+                                );
+                            }}
+                        />
+                    )}
                     {firstLoad && <SkeletonList />}
 
                     {error && !loading && (
@@ -190,6 +212,7 @@ export default function SearchPage() {
                                                             onClick={linkHandler(
                                                                 {pathname: isOpen ? "/" : `/profiles/${p.id}`, search},
                                                                 isOpen ? undefined : p.id,
+                                                                clearTrail,
                                                             )}
                                                             className="btn btn-sm btn-outline card-action"
                                                             aria-current={isOpen ? "page" : undefined}
@@ -229,8 +252,15 @@ export default function SearchPage() {
                         <Outlet
                             context={
                                 {
-                                    closeProfile: () => void go({pathname: "/", search}, undefined),
-                                    openProfile: (id: string) => void go({pathname: `/profiles/${id}`, search}, id),
+                                    closeProfile: () => void go({pathname: "/", search}, undefined, clearTrail),
+                                    // From a panel of `from`: open the target and extend the trail.
+                                    openRecommendation: (target: TrailProfile, from: TrailProfile, via: TrailVia) =>
+                                        void go({pathname: `/profiles/${target.id}`, search}, target.id, () =>
+                                            setTrail((t) => nextTrail(t, from, target, via)),
+                                        ),
+                                    // A cluster tag: close the profile and list that cluster only.
+                                    showCluster: (cluster: number) =>
+                                        void go({pathname: "/", search: `?cluster=${cluster}`}, undefined, clearTrail),
                                 } satisfies ProfileOutletContext
                             }
                         />

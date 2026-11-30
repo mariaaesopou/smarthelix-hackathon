@@ -13,6 +13,7 @@ Through the web app the same routes are under `/api`, for example
 | `GET /profiles/{id}` | `Profile` (`profile.json`) | 307, 400, 404 |
 | `GET /profiles/{id}/similar` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
 | `GET /profiles/{id}/partners` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
+| `GET /clusters` | `Cluster[]` (`cluster.json`) | — |
 | `POST /sync/{source}` | 202 + `SyncRun` (`sync-run.json`) | 400, 404, 409, 422, 503 |
 | `GET /sync/runs/{id}` | `SyncRun` (`sync-run.json`) | 400, 404 |
 
@@ -26,6 +27,7 @@ Errors use `error.json`: `{ "statusCode", "error", "message" }`.
 | `type` | `sme`, `young_entrepreneur` or `freelancer` |
 | `sector`, `region`, `source` | Exact value, for example `region=Attica` or `source=source_b`. Repeat to match any of several: `region=Attica&region=Crete` (at most 20 each) |
 | `skill` | Exact skill, for example `skill=React` |
+| `cluster` | Cluster id of the current clustering run (see `GET /clusters`). Repeat to match any of several: `cluster=1&cluster=4` |
 | `page` | From 1, default 1 |
 | `per_page` | 1–100, default 20 |
 
@@ -64,6 +66,14 @@ Until the Spark matchmaking job exists, `pnpm db:seed` loads hand-made partners
 (`db/seeds/003_dev_partners.sql`: a partner offers something the profile needs).
 Real similar profiles come from `docker compose --profile tools run --rm pipeline
 python -m pipeline similarity`.
+
+### `GET /clusters`
+
+The clusters of the current clustering run (`ml_current` kind `clustering`):
+`{ id, label, size }`, ordered by `id`. `label` is the cluster's top terms, and
+`size` counts live profiles only. Before the first clustering run the list is `[]`.
+Use `id` as the `cluster` filter of `GET /profiles`; ids belong to one run, so a
+new run can renumber them.
 
 ### `POST /sync/{source}`
 

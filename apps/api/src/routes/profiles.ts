@@ -31,11 +31,23 @@ const listSchema = {
       region: filterList("regions"),
       skill: filterText,
       source: filterList("sources"),
+      cluster: {
+        type: "array",
+        items: { type: "integer", minimum: 0 },
+        minItems: 1,
+        maxItems: MAX_FILTER_VALUES,
+        description: "One or more cluster ids of the current clustering run (GET /clusters); repeat to match any of them",
+      },
       page: { type: "integer", minimum: 1, default: 1 },
       per_page: { type: "integer", minimum: 1, maximum: MAX_PER_PAGE, default: DEFAULT_PER_PAGE },
     },
   },
   response: { 200: { $ref: "profile-page.json#" }, 400: errorResponse },
+} as const;
+
+const clustersSchema = {
+  summary: "Clusters of the current clustering run, with their labels and sizes",
+  response: { 200: { type: "array", items: { $ref: "cluster.json#" } } },
 } as const;
 
 const idParams = {
@@ -77,5 +89,6 @@ export function profileRoutes(service: ProfileService) {
     app.get("/profiles/:id/partners",
       { schema: recommendationSchema("Potential partners, from the current matching run") },
       controller.partners);
+    app.get("/clusters", { schema: clustersSchema }, controller.clusters);
   };
 }

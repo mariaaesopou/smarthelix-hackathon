@@ -198,6 +198,37 @@ describe("profiles API on the database", { skip }, () => {
       assert.deepEqual(await list(`/profiles/${rec.other}/similar`), []);
     });
 
+    test("cluster filter and GET /clusters read the current clustering run", async () => {
+      const run = "f0000000-0000-4000-8000-0000000000c3";
+      await client.query(
+        "INSERT INTO ml_runs (id, batch_id, kind, data_version, status) VALUES ($1, $2, 'clustering', 0, 'succeeded')",
+        [run, rec.batch]);
+      await client.query(
+        `INSERT INTO cluster_assignments (run_id, profile_id, cluster_id, label) VALUES
+           ($1, $2, 7, 'zzqtest pastry'), ($1, $3, 8, 'zzqtest other'), ($1, $4, 8, 'zzqtest other')`,
+        [run, ids.live, rec.other, ids.deleted]);
+      await client.query(
+        `INSERT INTO ml_current (kind, run_id) VALUES ('clustering', $1)
+         ON CONFLICT (kind) DO UPDATE SET run_id = EXCLUDED.run_id`, [run]);
+
+      const found = async (url: string) => {
+        const res = await app.inject(url);
+        assert.equal(res.statusCode, 200, res.body);
+        return res.json<ProfilePage>().items.map((p) => p.id);
+      };
+      assert.deepEqual(await found("/profiles?q=Zzqtest&cluster=7"), [ids.live]);
+      assert.deepEqual((await found("/profiles?q=Zzqtest&cluster=7&cluster=8")).sort(), [ids.live, rec.other].sort());
+      assert.deepEqual(await found("/profiles?q=Zzqtest&cluster=9"), []);
+
+      const res = await app.inject("/clusters");
+      assert.equal(res.statusCode, 200, res.body);
+      // The deleted profile is not counted.
+      assert.deepEqual(res.json(), [
+        { id: 7, label: "zzqtest pastry", size: 1 },
+        { id: 8, label: "zzqtest other", size: 1 },
+      ]);
+    });
+
     test("307 for a merged subject, 404 for a deleted one", async () => {
       const merged = await app.inject(`/profiles/${rec.mergedIntoLive}/similar`);
       assert.equal(merged.statusCode, 307);

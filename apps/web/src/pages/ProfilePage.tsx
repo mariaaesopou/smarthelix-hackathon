@@ -1,13 +1,22 @@
-import {useRef, useState, type MouseEvent, type ReactNode} from "react";
-import {Link, useLocation, useOutletContext, useParams} from "react-router";
+import {useEffect, useRef, useState, type MouseEvent, type ReactNode} from "react";
+import {Link, useLocation, useNavigate, useOutletContext, useParams} from "react-router";
 import {sourceLabel, type Recommendation} from "../api";
-import {formatDate, initials, useProfile, useScrollIntoViewOnMobile, useSimilarProfiles} from "../hooks/profiles";
+import {
+    formatDate,
+    initials,
+    usePartners,
+    useProfile,
+    useScrollIntoViewOnMobile,
+    useSimilarProfiles,
+} from "../hooks/profiles";
 import {Icon, Meta, PillList, TypePill} from "../components/ui";
+import type {TrailProfile, TrailVia} from "../components/Trail";
 
 // Given by SearchPage, so closing and opening profiles from here animate like the list does.
 export interface ProfileOutletContext {
     closeProfile: () => void;
-    openProfile: (id: string) => void;
+    openRecommendation: (target: TrailProfile, from: TrailProfile, via: TrailVia) => void;
+    showCluster: (cluster: number) => void;
 }
 
 // Plain clicks run the animated version; ctrl/cmd-click, middle-click etc. stay normal links.
@@ -25,7 +34,17 @@ export default function ProfilePage() {
     const {id = ""} = useParams();
     const {search} = useLocation();
     const {profile, error} = useProfile(id);
-    const {closeProfile, openProfile} = useOutletContext<ProfileOutletContext>();
+    const navigate = useNavigate();
+
+    // A merged id loads its survivor (the API answers 307 and fetch follows it). Put the
+    // survivor's id in the address bar, replacing the old entry, so shared links and Back
+    // use the right id.
+    useEffect(() => {
+        if (profile && profile.id !== id) {
+            navigate({pathname: `/profiles/${profile.id}`, search}, {replace: true});
+        }
+    }, [profile, id, search, navigate]);
+    const {closeProfile, openRecommendation, showCluster} = useOutletContext<ProfileOutletContext>();
     const onClose = animatedClick(closeProfile);
     const ref = useRef<HTMLDivElement>(null);
     useScrollIntoViewOnMobile(ref, id);
@@ -67,6 +86,19 @@ export default function ProfilePage() {
                         <TypePill type={profile.type} />
                     </div>
                     <Meta sector={profile.sector} region={profile.region} />
+                    {/* The ML clustering group; clicking lists every profile in it. */}
+                    {profile.cluster && (
+                        <Link
+                            to={{pathname: "/", search: `?cluster=${profile.cluster.id}`}}
+                            className="cluster-tag"
+                            title="Show every profile in this cluster"
+                            onClick={animatedClick(() => showCluster(profile.cluster!.id))}
+                        >
+                            <Icon path="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" size={12} />
+                            <span className="cluster-tag-key">Cluster</span>
+                            <span className="cluster-tag-label">{profile.cluster.label}</span>
+                        </Link>
+                    )}
                 </div>
                 <div className="detail-actions">
                     {profile.website && (
@@ -107,7 +139,22 @@ export default function ProfilePage() {
                 </Row>
             </dl>
 
-            <SimilarProfiles id={profile.id} search={search} onOpen={openProfile} />
+            <RecommendationsPanel
+                id={profile.id}
+                kind="similar"
+                title="Similar profiles"
+                empty="No similar profiles yet."
+                search={search}
+                onOpen={(target) => openRecommendation(target, profile, "similar")}
+            />
+            <RecommendationsPanel
+                id={profile.id}
+                kind="partners"
+                title="Potential partners"
+                empty={profile.needs.length > 0 ? "No partners found yet." : "No needs listed, so no partners to suggest."}
+                search={search}
+                onOpen={(target) => openRecommendation(target, profile, "partners")}
+            />
 
             <footer className="detail-footer">
                 <span>
@@ -120,10 +167,29 @@ export default function ProfilePage() {
 }
 
 // Shown at first; the rest behind "Show all".
-const SIMILAR_SHOWN = 4;
+const SHOWN = 4;
 
-function SimilarProfiles({id, search, onOpen}: {id: string; search: string; onOpen: (id: string) => void}) {
-    const {items, failed} = useSimilarProfiles(id);
+type Kind = "similar" | "partners";
+
+// One list of ML recommendations: potential partners (with why each one matches) or
+// similar profiles. Each row opens that profile.
+function RecommendationsPanel({
+    id,
+    kind,
+    title,
+    empty,
+    search,
+    onOpen,
+}: {
+    id: string;
+    kind: Kind;
+    title: string;
+    empty: string;
+    search: string;
+    onOpen: (target: Recommendation["profile"]) => void;
+}) {
+    // kind is fixed for each panel, so the same hook runs on every render.
+    const {items, failed} = kind === "partners" ? usePartners(id) : useSimilarProfiles(id);
     const [showAll, setShowAll] = useState(false);
     // A different profile starts collapsed again.
     const [shownFor, setShownFor] = useState(id);
@@ -131,14 +197,15 @@ function SimilarProfiles({id, search, onOpen}: {id: string; search: string; onOp
         setShownFor(id);
         setShowAll(false);
     }
+    const headingId = `${kind}-heading`;
 
     let body: ReactNode;
     if (failed) {
-        body = <p className="empty-note">Similar profiles could not be loaded.</p>;
+        body = <p className="empty-note">{title} could not be loaded.</p>;
     } else if (!items) {
         body = (
-            <ul className="similar-list" aria-busy="true" aria-label="Loading similar profiles">
-                {Array.from({length: 3}, (_, i) => (
+            <ul className="similar-list" aria-busy="true" aria-label={`Loading ${title.toLowerCase()}`}>
+                {Array.from({length: 2}, (_, i) => (
                     <li key={i} className="similar-item similar-skeleton">
                         <div className="skeleton" style={{width: 30, height: 30}} />
                         <div style={{flex: 1, display: "grid", gap: 6}}>
@@ -150,17 +217,17 @@ function SimilarProfiles({id, search, onOpen}: {id: string; search: string; onOp
             </ul>
         );
     } else if (items.length === 0) {
-        body = <p className="empty-note">No similar profiles yet.</p>;
+        body = <p className="empty-note">{empty}</p>;
     } else {
-        const shown = showAll ? items : items.slice(0, SIMILAR_SHOWN);
+        const shown = showAll ? items : items.slice(0, SHOWN);
         body = (
             <>
-                <ul className="similar-list">
+                <ul className={`similar-list${kind === "partners" ? " partner-list" : ""}`}>
                     {shown.map((r) => (
-                        <SimilarItem key={r.profile.id} item={r} search={search} onOpen={onOpen} />
+                        <RecommendationItem key={r.profile.id} item={r} kind={kind} search={search} onOpen={onOpen} />
                     ))}
                 </ul>
-                {items.length > SIMILAR_SHOWN && (
+                {items.length > SHOWN && (
                     <button type="button" className="text-link similar-more" onClick={() => setShowAll(!showAll)}>
                         {showAll ? "Show fewer" : `Show all ${items.length}`}
                     </button>
@@ -170,23 +237,37 @@ function SimilarProfiles({id, search, onOpen}: {id: string; search: string; onOp
     }
 
     return (
-        <section className="similar" aria-labelledby="similar-heading">
-            <h2 id="similar-heading" className="similar-heading">
-                Similar profiles
+        <section className="similar" aria-labelledby={headingId}>
+            <h2 id={headingId} className="similar-heading">
+                {title}
             </h2>
             {body}
         </section>
     );
 }
 
-function SimilarItem({item, search, onOpen}: {item: Recommendation; search: string; onOpen: (id: string) => void}) {
+function RecommendationItem({
+    item,
+    kind,
+    search,
+    onOpen,
+}: {
+    item: Recommendation;
+    kind: Kind;
+    search: string;
+    onOpen: (target: Recommendation["profile"]) => void;
+}) {
     const p = item.profile;
+    const scoreTitle =
+        kind === "partners"
+            ? "How well this partner covers what the profile is looking for, from the ML matching job"
+            : "How similar this profile is, from the ML similarity job";
     return (
         <li>
             <Link
                 to={{pathname: `/profiles/${p.id}`, search}}
                 className="similar-item"
-                onClick={animatedClick(() => onOpen(p.id))}
+                onClick={animatedClick(() => onOpen(p))}
             >
                 <span className="avatar similar-avatar" data-type={p.type} aria-hidden="true">
                     {initials(p.name)}
@@ -197,9 +278,18 @@ function SimilarItem({item, search, onOpen}: {item: Recommendation; search: stri
                         <TypePill type={p.type} />
                     </span>
                     <Meta sector={p.sector} region={p.region} />
+                    {/* Why this partner: the needs of the open profile that it offers. */}
+                    {kind === "partners" && item.matched_needs.length > 0 && (
+                        <span className="match-reason">
+                            <Icon path="M20 6 9 17l-5-5" size={12} />
+                            <span>
+                                Covers: <strong>{item.matched_needs.join(", ")}</strong>
+                            </span>
+                        </span>
+                    )}
                 </span>
-                {/* The similarity job's score, 0 to 1. */}
-                <span className="similar-score" title="How similar this profile is, from the ML similarity job">
+                {/* The ML job's score, 0 to 1. */}
+                <span className="similar-score" title={scoreTitle}>
                     {Math.round(item.score * 100)}%
                 </span>
             </Link>

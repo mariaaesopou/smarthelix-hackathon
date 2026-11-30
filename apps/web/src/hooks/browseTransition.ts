@@ -51,6 +51,11 @@ function alignOpenCard(list: HTMLElement, openId: string | undefined, behavior: 
     list.style.removeProperty("--end-space");
     if (!openId || !isWide()) return;
     const card = list.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(openId)}"]`);
+    // Reached through a panel: the trail at the top of the list shows it, so show the top.
+    if (list.querySelector(".trail")) {
+        list.scrollTo({top: 0, behavior});
+        return;
+    }
     if (!card) return;
     const top = card.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
     // The list can still grow after this (the search bar shrinks, sizes settle by a few px),
@@ -110,10 +115,13 @@ export function useBrowseTransition(
     }, [openId, resultsKey, listRef]);
 
     const go = useCallback(
-        async (to: To, nextOpenId: string | undefined) => {
+        // commit: state changes that belong to the new page (e.g. the trail); they run in the
+        // same update as the navigation, so they appear together with it.
+        async (to: To, nextOpenId: string | undefined, commit?: () => void) => {
             const list = listRef.current;
             if (list && !openId && nextOpenId) gridScroll.current = list.scrollTop;
             if (!list || !canAnimate() || nextOpenId === openId) {
+                commit?.();
                 navigate(to);
                 return;
             }
@@ -140,6 +148,7 @@ export function useBrowseTransition(
                             window.clearTimeout(timer);
                             resolve();
                         };
+                        commit?.();
                         navigate(to);
                     }),
             );
@@ -154,10 +163,10 @@ export function useBrowseTransition(
 
     // onClick for a <Link>: keeps ctrl/cmd-click, middle-click etc. working as normal links.
     const linkHandler = useCallback(
-        (to: To, nextOpenId: string | undefined) => (event: MouseEvent<HTMLAnchorElement>) => {
+        (to: To, nextOpenId: string | undefined, commit?: () => void) => (event: MouseEvent<HTMLAnchorElement>) => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
-            void go(to, nextOpenId);
+            void go(to, nextOpenId, commit);
         },
         [go],
     );
