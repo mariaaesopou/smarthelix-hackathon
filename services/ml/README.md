@@ -181,8 +181,9 @@ Architecture rules 25-27. All vectors are read from Parquet, cached and warmed u
 - **Same top-k step.** All three go through the same `row_number()` (by distance, then id).
 - **Timing.** The batch time divided by 200, the median of 5 timed runs after 1 warm-up (the
   naive baseline: 3 runs of 6 minutes, no warm-up). The build (hashing and caching 1M vectors)
-  is timed separately. While LSH is timed only its hashed copy of the vectors is cached, so
-  nothing spills to disk (`cache_mb` in the JSON).
+  is timed separately. The code now caches only the hashed copy of the vectors while LSH is
+  timed and records `cache_mb`. The 10 LSH timings below predate that change: both copies
+  were cached then (see the spot check under Caveats).
 - **Threshold.** The 99th percentile of the calibration queries' distance to their 10th
   neighbour (0.912). Its own loss is reported separately: 99.15% of the evaluation queries'
   true neighbours lie within it, so no setting can exceed Recall@10 = 0.9915. The naive
@@ -247,6 +248,13 @@ Caveats:
 - Run-to-run spread grows with the number of candidate pairs (see the min–max column),
   most for 0.02 × 8, 0.05 × 4 and 0.1 × {1, 2, 4}. The medians are used, and `lsh.json`
   keeps every run.
+- Spot check of the old setup: the two noisiest settings were re-timed with only the hashed
+  copy cached. 0.02 × 8 took 335 ms per query (runs 46–78 s), against 259 ms in the table.
+  0.1 × 4 took 550 ms (runs 80–114 s), against 499 ms. Both had 0 MB on disk and the same
+  recall. So the published LSH times are not pessimistic (if anything 10–30% low), and the
+  spread is not caused by spills to disk. In both checks the first run was the fastest,
+  which suggests the time builds up within a session (JVM memory pressure from tens of
+  millions of candidate pairs, or the laptop throttling). The conclusion is unchanged.
 - Possible next step, not in the plan: partition the vectors by KMeans cluster and search
   only the nearest few clusters. The data is clustered, so this is likely to beat random
   projections.
