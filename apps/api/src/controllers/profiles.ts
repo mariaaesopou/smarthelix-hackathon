@@ -41,5 +41,9 @@ export function createProfileController(service: ProfileService) {
     clusters() {
       return service.clusters();
     },
+
+    analytics() {
+      return service.analytics();
+    },
   };
 }

@@ -5,8 +5,10 @@
 SmartHelix Hackathon, Project 2: an aggregator for SMEs, young entrepreneurs and
 freelancers, with Spark ML recommendations.
 
-**Status: Day 2.** The database, shared schemas and a runnable stack are in place.
-The API serves only `/health`; the worker, web app and mock sources are placeholders.
+**Status: Day 7.** Both sources sync through the API and the worker (full or partial),
+duplicates across sources are merged, the Spark jobs fill similar profiles, partners
+and clusters, and the web app searches the real API. API reference:
+http://localhost:3000/docs.
 
 ## Architecture
 
@@ -53,6 +55,7 @@ changes, run `docker compose up --build` again.
 |---|---|
 | Web | http://localhost:5173 |
 | API | http://localhost:3000/health |
+| API reference (Swagger) | http://localhost:3000/docs, also http://localhost:5173/api/docs |
 | Mock sources | http://localhost:4000/health |
 | PostgreSQL / Redis | localhost:5432 / localhost:6379 |
 
@@ -74,9 +77,9 @@ Never edit files in a `generated` folder.
 pnpm db:test      # schema and search checks; needs the stack running
 pnpm test         # schemas against their examples
 pnpm typecheck
+pnpm --filter @smarthelix/api test   # API, on fixtures and on the database (stack running)
+pnpm test:pipeline                   # connectors, ETL and dedup, in a container
 ```
-
-API, worker and pipeline tests: TBD.
 
 ## Data and seeds
 

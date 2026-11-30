@@ -1,5 +1,33 @@
 // Generated from schemas/. Do not edit; run pnpm generate.
 
+/**
+ * How many live profiles have one value of a field: an item of the lists in GET /analytics.
+ */
+export interface AnalyticsCount {
+  /**
+   * The value, e.g. "Crete" or "source_b"; null counts the profiles where the field is empty.
+   */
+  value: string | null;
+  count: number;
+}
+
+/**
+ * Response of GET /analytics: counts of live profiles (merged and deleted ones are left out). Each list is ordered by count, largest first, then by value.
+ */
+export interface Analytics {
+  /**
+   * Live profiles.
+   */
+  total: number;
+  /**
+   * Profiles per source. A profile merged from several sources counts once in each, so these counts can add up to more than total.
+   */
+  by_source: AnalyticsCount[];
+  by_type: AnalyticsCount[];
+  by_sector: AnalyticsCount[];
+  by_region: AnalyticsCount[];
+}
+
 export interface ClusterAssignment {
   profile_id: string;
   cluster_id: number;

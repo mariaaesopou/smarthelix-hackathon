@@ -78,6 +78,20 @@ describe("profiles API on fixtures", () => {
     ]);
   });
 
+  test("GET /analytics counts the profiles per source, type, sector and region", async () => {
+    const res = await app.inject("/analytics");
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json();
+    assertMatches("analytics.json", body);
+    assert.deepEqual(body, {
+      total: 4,
+      by_source: [{ value: "source_a", count: 2 }, { value: "source_b", count: 2 }],
+      by_type: [{ value: "freelancer", count: 2 }, { value: "sme", count: 1 }, { value: "young_entrepreneur", count: 1 }],
+      by_sector: [{ value: "software", count: 2 }, { value: "agritech", count: 1 }, { value: "food", count: 1 }],
+      by_region: [{ value: "Attica", count: 2 }, { value: "Crete", count: 1 }, { value: "Thessaly", count: 1 }],
+    });
+  });
+
   test("too many values for one filter is a 400", async () => {
     const many = Array.from({ length: 21 }, (_, i) => `region=R${i}`).join("&");
     assert.equal((await app.inject(`/profiles?${many}`)).statusCode, 400);

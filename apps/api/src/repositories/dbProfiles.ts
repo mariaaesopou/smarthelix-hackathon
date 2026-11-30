@@ -1,8 +1,11 @@
-import type { Cluster, Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
+import type {
+  Analytics, AnalyticsCount, Cluster, Profile, ProfileCard, Recommendation,
+} from "@smarthelix/shared/generated";
 import type pg from "pg";
 import type {
   ProfileLookup, ProfileRepository, RecommendationKind, RecommendationLookup, SearchFilters, SearchResult,
 } from "./profiles.ts";
+import { byCountThenValue } from "./profiles.ts";
 
 /** The ProfileCard columns of profile `p`; shared by search and recommendations. */
 const CARD_COLUMNS = `
@@ -65,6 +68,30 @@ const CLUSTERS_SQL = `
   WHERE mc.kind = 'clustering' AND p.deleted_at IS NULL AND p.merged_into IS NULL
   GROUP BY ca.cluster_id
   ORDER BY ca.cluster_id`;
+
+/**
+ * GET /analytics in one statement, so the total and every list come from the same moment.
+ * Live profiles only. A profile merged from two sources counts once in each source.
+ * Rows: (field, value, count), plus one ('total', NULL, n) row.
+ */
+const ANALYTICS_SQL = `
+  WITH live AS (
+    SELECT id, type, sector, region FROM profiles
+    WHERE deleted_at IS NULL AND merged_into IS NULL
+  )
+  SELECT 'total' AS field, NULL AS value, count(*)::int AS count FROM live
+  UNION ALL
+  SELECT 'source', sr.source, count(DISTINCT l.id)::int
+  FROM live l
+  JOIN profile_sources ps ON ps.profile_id = l.id
+  JOIN source_records sr ON sr.id = ps.source_record_id AND sr.deleted_at IS NULL
+  GROUP BY sr.source
+  UNION ALL
+  SELECT 'type', type, count(*)::int FROM live GROUP BY type
+  UNION ALL
+  SELECT 'sector', sector, count(*)::int FROM live GROUP BY sector
+  UNION ALL
+  SELECT 'region', region, count(*)::int FROM live GROUP BY region`;
 
 const PROFILE_SQL = `
   SELECT p.id, p.type, p.name, p.description, p.sector, p.region, p.skills, p.services,
@@ -162,6 +189,19 @@ export function createDbProfileRepository(pool: Queryable): ProfileRepository {
     async clusters(): Promise<Cluster[]> {
       const { rows } = await pool.query<Cluster>(CLUSTERS_SQL);
       return rows;
+    },
+
+    async analytics(): Promise<Analytics> {
+      const { rows } = await pool.query<{ field: string; value: string | null; count: number }>(ANALYTICS_SQL);
+      const list = (field: string): AnalyticsCount[] =>
+        rows.filter((r) => r.field === field).map(({ value, count }) => ({ value, count })).sort(byCountThenValue);
+      return {
+        total: rows.find((r) => r.field === "total")?.count ?? 0,
+        by_source: list("source"),
+        by_type: list("type"),
+        by_sector: list("sector"),
+        by_region: list("region"),
+      };
     },
 
     async findById(id: string): Promise<ProfileLookup> {

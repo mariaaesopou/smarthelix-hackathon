@@ -1,4 +1,6 @@
-import type { Cluster, Profile, ProfileCard, Recommendation } from "@smarthelix/shared/generated";
+import type {
+  Analytics, AnalyticsCount, Cluster, Profile, ProfileCard, Recommendation,
+} from "@smarthelix/shared/generated";
 
 export type ProfileType = Profile["type"];
 
@@ -53,4 +55,15 @@ export interface ProfileRepository {
   recommendations(id: string, kind: RecommendationKind, limit: number): Promise<RecommendationLookup>;
   /** Clusters of the current clustering run with their live sizes; empty before the first run. */
   clusters(): Promise<Cluster[]>;
+  /** Live profiles counted per source, type, sector and region (analytics.json). */
+  analytics(): Promise<Analytics>;
+}
+
+/** The order of every analytics list: largest count first, then by value, empty value last. */
+export function byCountThenValue(a: AnalyticsCount, b: AnalyticsCount): number {
+  if (a.count !== b.count) return b.count - a.count;
+  if (a.value === b.value) return 0;
+  if (a.value === null) return 1;
+  if (b.value === null) return -1;
+  return a.value < b.value ? -1 : 1;
 }

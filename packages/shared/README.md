@@ -10,6 +10,8 @@ Each file in `schemas/` has an example with the same name in `examples/`.
 | `profile-page.json` | One page of results: `GET /profiles` | API, web |
 | `recommendation.json` | One item of `GET /profiles/{id}/similar` and `/partners` | API, web |
 | `cluster.json` | One item of `GET /clusters`: a cluster of the current run | API, web |
+| `analytics.json` | `GET /analytics`: live profiles counted per source, type, sector and region | API, web |
+| `analytics-count.json` | One `{ value, count }` item of those lists | API, web |
 | `sync-run.json` | An import run: `POST /sync/{source}` | API, web |
 | `error.json` | Body of every API error | API, web |
 | `source-a-record.json` | A profile as source A sends it | connector A, mock sources |

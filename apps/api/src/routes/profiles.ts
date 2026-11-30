@@ -50,6 +50,14 @@ const clustersSchema = {
   response: { 200: { type: "array", items: { $ref: "cluster.json#" } } },
 } as const;
 
+const analyticsSchema = {
+  summary: "Live profiles counted per source, type, sector and region",
+  description: "Merged and deleted profiles are not counted. A profile merged from two sources counts " +
+    "once in each source. Each list is ordered by count, largest first; value null counts the " +
+    "profiles where that field is empty.",
+  response: { 200: { $ref: "analytics.json#" } },
+} as const;
+
 const idParams = {
   type: "object",
   required: ["id"],
@@ -90,5 +98,6 @@ export function profileRoutes(service: ProfileService) {
       { schema: recommendationSchema("Potential partners, from the current matching run") },
       controller.partners);
     app.get("/clusters", { schema: clustersSchema }, controller.clusters);
+    app.get("/analytics", { schema: analyticsSchema }, controller.analytics);
   };
 }

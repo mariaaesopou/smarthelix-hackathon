@@ -5,9 +5,12 @@
   "scripts": {
     "start": "tsx src/server.ts",
     "typecheck": "tsc",
-    "test": "tsx --test \"tests/**/*.test.ts\""
+    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "openapi": "tsx src/openapi.ts"
   },
   "dependencies": {
+    "@fastify/swagger": "9.9.5",
+    "@fastify/swagger-ui": "6.1.4",
     "@smarthelix/shared": "workspace:*",
     "bullmq": "6.7.10",
     "fastify": "5.12.8",
