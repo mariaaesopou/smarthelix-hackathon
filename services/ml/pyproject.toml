@@ -5,7 +5,8 @@ description = "Role 2 ML functions: preprocessing, similarity, matchmaking, clus
 requires-python = ">=3.11,<3.12"
 # pyspark[ml] brings numpy; PySpark 3.5 predates numpy 2 (it calls np.in1d and np.string_, both removed there).
 # pyspark.ml.functions (vector_to_array) imports pandas; pandas 3 needs numpy 2, hence < 3.
-dependencies = ["pyspark[ml]==3.5.1", "numpy>=1.22,<2", "pandas>=1.5,<3"]
+# pyarrow reads the benchmark Parquet into numpy; pyarrow 21+ needs numpy 2, hence < 21.
+dependencies = ["pyspark[ml]==3.5.1", "numpy>=1.22,<2", "pandas>=1.5,<3", "pyarrow>=12,<21"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

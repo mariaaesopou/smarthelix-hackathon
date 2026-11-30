@@ -1,0 +1,51 @@
+{
+  "k": 10,
+  "vectors": 1000000,
+  "queries": 1000,
+  "dim": 128,
+  "distance": "euclidean (float64); vectors are L2-normalised, so it ranks like cosine",
+  "vectors_sha256": "8884ee62b105909f28e7993f43e51ced48e860728f3a766290d858ac93cadadc",
+  "queries_sha256": "9a0b34b7ceb899a90ddb9a67d9bb519f0b1ab01e04789c4d6daf2f39ffbc42b1",
+  "generator": {
+    "n": 1000000,
+    "dim": 128,
+    "clusters": 100,
+    "groups": 10,
+    "spread": [
+      0.3,
+      1.2
+    ],
+    "mix": [
+      0.85,
+      0.53
+    ],
+    "seed": 2026,
+    "queries": 1000,
+    "cluster_sizes": {
+      "min": 154,
+      "max": 45570
+    }
+  },
+  "seconds": {
+    "load": 0.5,
+    "exact_top_k": 27.5
+  },
+  "distance_at_rank_1": {
+    "median": 0.639222491184579,
+    "max": 0.9182305863454965
+  },
+  "distance_at_rank_k": {
+    "median": 0.6697231619936924,
+    "max": 0.9665379417845896
+  },
+  "gap_after_rank_k": {
+    "median": 0.0007660526925911126,
+    "min": 2.6562926543349796e-06,
+    "ties": 0
+  },
+  "spark_check": {
+    "queries": 5,
+    "identical_top_k": 5,
+    "seconds": 32.3
+  }
+}
