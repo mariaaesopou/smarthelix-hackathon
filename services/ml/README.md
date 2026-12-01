@@ -12,6 +12,7 @@ loads `profiles`, calls them and writes the ML tables.
 | `compute_partners(df)` | done | `potential_partners`: `profile_id, partner_id, rank, score, reasons` (top 20) |
 | `ground_truth` (CLI) | done | exact top 10 for the LSH benchmark (day 8) |
 | `lsh_benchmark` (CLI) | done | exact vs LSH in Spark: `benchmarks/results/lsh.json` (days 8-9) |
+| `lsh_charts` (CLI) | done | the benchmark charts in `docs/report/figures/` (day 9) |
 | `compute_clusters(df)` | done | `cluster_assignments`: `profile_id, cluster_id, label`; `cluster_profiles(df)` also gives k, silhouettes and sizes |
 
 `run_id` is added by the runner when it writes. Names and ground-truth labels are never features.
@@ -263,6 +264,45 @@ Caveats:
 - Possible next step, not in the plan: partition the vectors by KMeans cluster and search
   only the nearest few clusters. The data is clustered, so this is likely to beat random
   projections.
+
+## LSH benchmark: charts (day 9)
+
+```bash
+cd services/ml && pip install -e ".[charts]"          # matplotlib, only needed here
+cd src && python -m smarthelix_ml.lsh_charts           # reads benchmarks/results/lsh.json
+```
+
+Writes PNG (for the report and slides) and SVG to `docs/report/figures/`. The same
+`lsh.json` gives byte-identical files.
+
+**Recall against time per query** (the plan's day-9 chart; both exact searches as
+baselines). Each line is one `bucketLength` and ×n is `numHashTables`. Points left of the
+tuned-exact line are faster than exact search. Only 0.02 × 1 is, at recall 0.15.
+
+![Recall@10 against time per query](../../docs/report/figures/lsh-recall-vs-time.png)
+
+**Recall and time against `numHashTables` and `bucketLength`** (architecture rule 27). These
+are two panels, not one chart with two y-axes. Each `bucketLength` is shifted slightly
+sideways so that close points (0.05 and 0.1 at 2 and 4 tables) do not hide each other. More
+tables or wider buckets raise recall and time together. No setting gets near the ceiling in less time than the tuned exact join.
+
+![Recall@10 and time per query against numHashTables](../../docs/report/figures/lsh-grid.png)
+
+Chart choices:
+
+- Log time axes, because the times run from 33 ms to 1.76 s.
+- Three colours, checked for colour-blind separation.
+- Each `bucketLength` also has its own marker shape and a label, so colour is never the only
+  cue.
+- The ×n labels are placed automatically where no line or marker is, and never nearer to
+  another point than to their own.
+- The subtitle gives the data size: 1,001,000 generated vectors, of which 1,000,000 are
+  searched and 1,000 are held-out queries.
+- Light background only: the figures are for a printed report.
+- The table in the previous section holds the same numbers.
+
+`matplotlib` is an optional extra (`charts`): the worker image and CI do not install it,
+and the test that renders the charts is skipped there.
 
 ## Run
 
