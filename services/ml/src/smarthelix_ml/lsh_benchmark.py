@@ -35,6 +35,7 @@ floor(projection / bucketLength), so even a very wide one splits the data at 0.
 """
 
 import argparse
+import datetime
 import json
 import os
 import platform
@@ -51,6 +52,11 @@ K = 10
 SEED = 2026
 BUCKET_LENGTHS = (0.02, 0.05, 0.1)
 NUM_HASH_TABLES = (1, 2, 4, 8)
+# The measured grid. 8 tables only for the narrowest bucket: at 0.05 and 0.1, 4 tables were
+# already 3-4x slower than the exact join, and 8 tables double the candidate pairs again.
+DEFAULT_GRID = ((0.02, 1), (0.02, 2), (0.02, 4), (0.02, 8),
+                (0.05, 1), (0.05, 2), (0.05, 4),
+                (0.1, 1), (0.1, 2), (0.1, 4))
 
 
 def split_queries(query_ids: np.ndarray, n_calibration: int, n_evaluation: int,
@@ -192,6 +198,15 @@ def cached_mb(spark) -> dict:
     return {"memory": round(sum(i.memSize() for i in infos) / 2**20), "disk": round(sum(i.diskSize() for i in infos) / 2**20)}
 
 
+def run_info(args, spark, runs: int, warmup: int, cached: str, load_s: float) -> dict:
+    """How one entry was measured: entries can come from separate invocations."""
+    return {"date": datetime.date.today().isoformat(), "runs": runs, "warmup_runs": warmup,
+            "statistic": "median", "cached": cached, "load_and_cache_s": round(load_s, 1),
+            "driver_memory": args.driver_memory, "partitions": args.partitions, "spark": spark.version,
+            "numpy": np.__version__, "cores": os.cpu_count(), "os": platform.platform(),
+            "master": spark.sparkContext.master}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Exact search vs BucketedRandomProjectionLSH in Spark.")
     ap.add_argument("--data", type=Path, default=DATA)
@@ -200,8 +215,9 @@ def main() -> None:
     ap.add_argument("--calibration", type=int, default=200, help="queries that set the threshold")
     ap.add_argument("--evaluation", type=int, default=200, help="queries in the timed batch")
     ap.add_argument("--quantile", type=float, default=0.99, help="of the calibration k-th distances")
-    ap.add_argument("--bucket-lengths", type=float, nargs="+", default=list(BUCKET_LENGTHS))
-    ap.add_argument("--hash-tables", type=int, nargs="+", default=list(NUM_HASH_TABLES))
+    ap.add_argument("--bucket-lengths", type=float, nargs="+",
+                    help=f"with --hash-tables, a grid instead of the measured one (default {DEFAULT_GRID})")
+    ap.add_argument("--hash-tables", type=int, nargs="+")
     ap.add_argument("--runs", type=int, default=5, help="timed runs per setting (median reported)")
     ap.add_argument("--single", type=int, default=20, help="single approxNearestNeighbors calls (0 = skip)")
     ap.add_argument("--partitions", type=int, default=2 * (os.cpu_count() or 4))
@@ -274,11 +290,13 @@ def main() -> None:
                                     args.runs)
         exact = {"method": "batched exact join: numpy matrix product per partition, local top k",
                  **batch_summary(seconds, len(ev_ids)), "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
-                 "recall_at": recalls(found, ev_truth, ev_ids, k)}
+                 "recall_at": recalls(found, ev_truth, ev_ids, k),
+                 "run": run_info(args, spark, args.runs, 1, "vectors", load_s)}
         print("exact", json.dumps(exact), flush=True)
 
     # The naive exact baseline: plain SQL, every pair, same threshold and top-k step. About
-    # 20 minutes a run, so fewer runs and no warm-up (the vectors are already cached).
+    # 6 minutes a run (200 queries). A deliberate exception to rule 26's 5 runs: 3 runs and
+    # no warm-up (the vectors are already cached); its runs differ by under 1%.
     if args.sql_runs:
         seconds, found = timed_runs(
             lambda: collect_top_k(sql_pairs(spark, vectors, ev_ids, ev_queries, threshold), k),
@@ -286,20 +304,26 @@ def main() -> None:
         exact_sql = {"method": "plain SQL cross join, distance by zip_with/aggregate, threshold, same top-k step",
                      "warmup_runs": 0, **batch_summary(seconds, len(ev_ids)),
                      "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
-                     "recall_at": recalls(found, ev_truth, ev_ids, k)}
+                     "recall_at": recalls(found, ev_truth, ev_ids, k),
+                     "run": run_info(args, spark, args.sql_runs, 0, "vectors", load_s)}
         print("exact_sql", json.dumps(exact_sql), flush=True)
     else:
         exact_sql = (previous or {}).get("exact_sql")
 
-    # Only the hashed copy is needed while LSH is timed: two cached copies of 1M vectors
-    # fill a 4 GB driver, and blocks spilled to disk make run times uneven.
+    # Only the hashed copy is needed while LSH is timed. Releasing the plain copy keeps the
+    # cache well inside a 4 GB driver, so nothing spills to disk (cache_mb records it).
     baselines_here = not args.skip_exact or args.sql_runs
 
     query_df = spark.createDataFrame([(int(i), [float(v) for v in row]) for i, row in zip(ev_ids, ev_queries)],
                                      "id long, features array<double>")
     as_vec = lambda df: df.select("id", array_to_vector("features").alias("v"))
     settings = []
-    grid = [] if args.no_lsh else [(b, t) for b in args.bucket_lengths for t in args.hash_tables]
+    if args.bucket_lengths or args.hash_tables:
+        grid = [(b, t) for b in (args.bucket_lengths or BUCKET_LENGTHS) for t in (args.hash_tables or NUM_HASH_TABLES)]
+    else:
+        grid = list(DEFAULT_GRID)
+    if args.no_lsh:
+        grid = []
     for bucket_length, tables in grid:
         vectors.cache().count()  # cached again if a previous setting released it (not timed)
         t0 = time.perf_counter()
@@ -336,7 +360,9 @@ def main() -> None:
                  "recall_at_k": recall_at_k(found, ev_truth, ev_ids, k),
                  "recall_at": recalls(found, ev_truth, ev_ids, k),
                  "queries_with_fewer_than_k": int(sum(len(found.get(int(q), ())) < k for q in ev_ids)),
-                 "cache_mb": cache}
+                 "cache_mb": cache,
+                 "run": run_info(args, spark, args.runs, 1, "hashed vectors only" if not baselines_here
+                                 else "hashed and plain vectors", load_s)}
 
         if args.single:
             single_ids, single_q = ev_ids[:args.single], ev_queries[:args.single]
@@ -366,15 +392,11 @@ def main() -> None:
     merged.update({key(e): e for e in settings})
     result = {
         **setup, "vectors": n_vectors,
-        "timing": {"runs": args.runs, "warmup_runs": 1, "statistic": "median", "cached": True,
-                   "load_and_cache_s": round(load_s, 1),
-                   "note": "settings may come from separate invocations (same data, split and threshold)"},
+        "note": "entries may come from separate invocations (same data, split and threshold); "
+                "each records how it was measured under 'run'",
         "exact": exact,
         "exact_sql": exact_sql,
         "lsh": [merged[kk] for kk in sorted(merged)],
-        "environment": {"spark": spark.version, "numpy": np.__version__, "cores": os.cpu_count(),
-                        "driver_memory": args.driver_memory, "partitions": args.partitions,
-                        "os": platform.platform(), "master": spark.sparkContext.master},
     }
     spark.stop()
     args.out.parent.mkdir(parents=True, exist_ok=True)
