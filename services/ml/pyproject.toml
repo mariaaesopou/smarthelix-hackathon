@@ -8,6 +8,10 @@ requires-python = ">=3.11,<3.12"
 # pyarrow reads the benchmark Parquet into numpy; pyarrow 21+ needs numpy 2, hence < 21.
 dependencies = ["pyspark[ml]==3.5.1", "numpy>=1.22,<2", "pandas>=1.5,<3", "pyarrow>=12,<21"]
 
+[project.optional-dependencies]
+# Only for the report charts (python -m smarthelix_ml.lsh_charts), so the worker image does not need it.
+charts = ["matplotlib>=3.8,<4"]
+
 [dependency-groups]
 dev = ["pytest>=8"]
 

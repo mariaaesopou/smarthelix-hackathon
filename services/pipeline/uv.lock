@@ -311,6 +311,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "matplotlib", marker = "extra == 'charts'", specifier = ">=3.8,<4" },
     { name = "numpy", specifier = ">=1.22,<2" },
     { name = "pandas", specifier = ">=1.5,<3" },
     { name = "pyarrow", specifier = ">=12,<21" },
