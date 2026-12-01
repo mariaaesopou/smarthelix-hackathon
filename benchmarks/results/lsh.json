@@ -1,0 +1,809 @@
+{
+  "k": 10,
+  "dim": 128,
+  "data": {
+    "vectors_content_sha256": "26d55252f6cb90c5e9da8d2ae959cce7354749a59ba6915158e459b6dab38f0e",
+    "queries_content_sha256": "9d2e06f5a39aee5eaa940dc492e992bc4974abe40bd61f909bfa6ead26fa8dce"
+  },
+  "queries": {
+    "calibration": 200,
+    "evaluation": 200,
+    "split_seed": 2026,
+    "evaluation_ids": [
+      13,
+      979,
+      652,
+      760,
+      237,
+      3,
+      877,
+      330,
+      949,
+      619,
+      353,
+      208,
+      286,
+      592,
+      920,
+      247,
+      40,
+      201,
+      409,
+      441,
+      766,
+      413,
+      821,
+      566,
+      861,
+      547,
+      210,
+      818,
+      407,
+      908,
+      599,
+      281,
+      51,
+      380,
+      937,
+      715,
+      570,
+      450,
+      60,
+      360,
+      136,
+      638,
+      779,
+      170,
+      401,
+      864,
+      694,
+      292,
+      911,
+      849,
+      163,
+      976,
+      998,
+      385,
+      179,
+      868,
+      218,
+      151,
+      666,
+      403,
+      80,
+      546,
+      372,
+      634,
+      917,
+      788,
+      686,
+      521,
+      73,
+      498,
+      514,
+      651,
+      667,
+      55,
+      669,
+      624,
+      324,
+      326,
+      10,
+      656,
+      352,
+      606,
+      600,
+      176,
+      431,
+      196,
+      144,
+      933,
+      404,
+      177,
+      175,
+      197,
+      750,
+      303,
+      347,
+      365,
+      805,
+      515,
+      777,
+      433,
+      89,
+      427,
+      311,
+      974,
+      677,
+      172,
+      458,
+      451,
+      258,
+      219,
+      26,
+      727,
+      581,
+      752,
+      956,
+      384,
+      332,
+      24,
+      84,
+      739,
+      479,
+      475,
+      992,
+      314,
+      444,
+      595,
+      758,
+      717,
+      463,
+      387,
+      644,
+      707,
+      193,
+      340,
+      228,
+      583,
+      320,
+      775,
+      29,
+      826,
+      34,
+      923,
+      708,
+      732,
+      914,
+      491,
+      443,
+      580,
+      198,
+      962,
+      32,
+      252,
+      105,
+      392,
+      905,
+      954,
+      982,
+      279,
+      540,
+      589,
+      83,
+      553,
+      327,
+      679,
+      925,
+      936,
+      145,
+      315,
+      156,
+      493,
+      167,
+      312,
+      300,
+      780,
+      776,
+      626,
+      150,
+      799,
+      248,
+      333,
+      351,
+      50,
+      423,
+      482,
+      811,
+      432,
+      816,
+      38,
+      718,
+      217,
+      399,
+      505,
+      222,
+      494,
+      16,
+      25,
+      213,
+      673,
+      166,
+      57
+    ]
+  },
+  "threshold": {
+    "quantile_of_calibration_kth_distance": 0.99,
+    "value": 0.9123,
+    "recall_ceiling": 0.9915
+  },
+  "vectors": 1000000,
+  "note": "entries may come from separate invocations (same data, split and threshold); each records how it was measured under 'run'",
+  "exact": {
+    "method": "batched exact join: numpy matrix product per partition, local top k",
+    "runs_s": [
+      15.99,
+      15.66,
+      15.76,
+      15.84,
+      15.78
+    ],
+    "median_batch_s": 15.78,
+    "per_query_ms": 78.9,
+    "recall_at_k": 1.0,
+    "recall_at": {
+      "1": 1.0,
+      "5": 1.0,
+      "10": 1.0
+    },
+    "run": {
+      "date": "2026-12-01",
+      "runs": 5,
+      "warmup_runs": 1,
+      "statistic": "median",
+      "cached": "vectors",
+      "load_and_cache_s": 7.7,
+      "driver_memory": "4g",
+      "partitions": 24,
+      "spark": "3.5.1",
+      "numpy": "1.26.4",
+      "cores": 12,
+      "os": "Windows-10-10.0.26300-SP0",
+      "master": "local[*]"
+    }
+  },
+  "exact_sql": {
+    "method": "plain SQL cross join, distance by zip_with/aggregate, threshold, same top-k step",
+    "warmup_runs": 0,
+    "runs_s": [
+      365.81,
+      349.63,
+      352.17
+    ],
+    "median_batch_s": 352.17,
+    "per_query_ms": 1760.9,
+    "recall_at_k": 0.9915,
+    "recall_at": {
+      "1": 0.995,
+      "5": 0.993,
+      "10": 0.9915
+    },
+    "run": {
+      "date": "2026-12-01",
+      "runs": 3,
+      "warmup_runs": 0,
+      "statistic": "median",
+      "cached": "vectors",
+      "load_and_cache_s": 7.1,
+      "driver_memory": "4g",
+      "partitions": 24,
+      "spark": "3.5.1",
+      "numpy": "1.26.4",
+      "cores": 12,
+      "os": "Windows-10-10.0.26300-SP0",
+      "master": "local[*]"
+    }
+  },
+  "lsh": [
+    {
+      "bucket_length": 0.02,
+      "num_hash_tables": 1,
+      "build_s": 4.6,
+      "runs_s": [
+        6.08,
+        6.17,
+        6.64,
+        8.37,
+        7.59
+      ],
+      "median_batch_s": 6.64,
+      "per_query_ms": 33.2,
+      "recall_at_k": 0.14650000000000002,
+      "recall_at": {
+        "1": 0.145,
+        "5": 0.14700000000000002,
+        "10": 0.14650000000000002
+      },
+      "queries_with_fewer_than_k": 23,
+      "cache_mb": {
+        "memory": 1137,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 5.3,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 148.8,
+        "p95_ms": 201.1,
+        "recall_at_k": 0.14,
+        "recall_at": {
+          "1": 0.15,
+          "5": 0.17000000000000004,
+          "10": 0.14
+        }
+      }
+    },
+    {
+      "bucket_length": 0.02,
+      "num_hash_tables": 2,
+      "build_s": 4.1,
+      "runs_s": [
+        16.78,
+        20.79,
+        19.43,
+        14.19,
+        23.92
+      ],
+      "median_batch_s": 19.43,
+      "per_query_ms": 97.2,
+      "recall_at_k": 0.2625,
+      "recall_at": {
+        "1": 0.25,
+        "5": 0.271,
+        "10": 0.2625
+      },
+      "queries_with_fewer_than_k": 18,
+      "cache_mb": {
+        "memory": 1206,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 7.3,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 208.1,
+        "p95_ms": 239.6,
+        "recall_at_k": 0.21000000000000002,
+        "recall_at": {
+          "1": 0.25,
+          "5": 0.25000000000000006,
+          "10": 0.21000000000000002
+        }
+      }
+    },
+    {
+      "bucket_length": 0.02,
+      "num_hash_tables": 4,
+      "build_s": 5.0,
+      "runs_s": [
+        47.53,
+        43.46,
+        42.43,
+        45.86,
+        46.52
+      ],
+      "median_batch_s": 45.86,
+      "per_query_ms": 229.3,
+      "recall_at_k": 0.439,
+      "recall_at": {
+        "1": 0.45,
+        "5": 0.44,
+        "10": 0.439
+      },
+      "queries_with_fewer_than_k": 12,
+      "cache_mb": {
+        "memory": 1343,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 8.0,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 257.3,
+        "p95_ms": 309.6,
+        "recall_at_k": 0.42000000000000004,
+        "recall_at": {
+          "1": 0.4,
+          "5": 0.41,
+          "10": 0.42000000000000004
+        }
+      }
+    },
+    {
+      "bucket_length": 0.02,
+      "num_hash_tables": 8,
+      "build_s": 4.8,
+      "runs_s": [
+        74.98,
+        67.21,
+        67.87,
+        79.16,
+        70.43
+      ],
+      "median_batch_s": 70.43,
+      "per_query_ms": 352.2,
+      "recall_at_k": 0.6735,
+      "recall_at": {
+        "1": 0.675,
+        "5": 0.669,
+        "10": 0.6735
+      },
+      "queries_with_fewer_than_k": 7,
+      "cache_mb": {
+        "memory": 1618,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 9.6,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 394.8,
+        "p95_ms": 421.4,
+        "recall_at_k": 0.6399999999999999,
+        "recall_at": {
+          "1": 0.55,
+          "5": 0.62,
+          "10": 0.6399999999999999
+        }
+      }
+    },
+    {
+      "bucket_length": 0.05,
+      "num_hash_tables": 1,
+      "build_s": 4.3,
+      "runs_s": [
+        25.51,
+        31.44,
+        21.92,
+        33.34,
+        30.29
+      ],
+      "median_batch_s": 30.29,
+      "per_query_ms": 151.5,
+      "recall_at_k": 0.3575,
+      "recall_at": {
+        "1": 0.37,
+        "5": 0.364,
+        "10": 0.3575
+      },
+      "queries_with_fewer_than_k": 16,
+      "cache_mb": {
+        "memory": 1137,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 6.6,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 168.9,
+        "p95_ms": 196.9,
+        "recall_at_k": 0.33499999999999996,
+        "recall_at": {
+          "1": 0.45,
+          "5": 0.38,
+          "10": 0.33499999999999996
+        }
+      }
+    },
+    {
+      "bucket_length": 0.05,
+      "num_hash_tables": 2,
+      "build_s": 4.3,
+      "runs_s": [
+        47.57,
+        49.88,
+        54.46,
+        51.19,
+        36.21
+      ],
+      "median_batch_s": 49.88,
+      "per_query_ms": 249.4,
+      "recall_at_k": 0.5579999999999999,
+      "recall_at": {
+        "1": 0.585,
+        "5": 0.5720000000000001,
+        "10": 0.5579999999999999
+      },
+      "queries_with_fewer_than_k": 8,
+      "cache_mb": {
+        "memory": 1206,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 12.0,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 208.2,
+        "p95_ms": 248.6,
+        "recall_at_k": 0.485,
+        "recall_at": {
+          "1": 0.6,
+          "5": 0.5399999999999999,
+          "10": 0.485
+        }
+      }
+    },
+    {
+      "bucket_length": 0.05,
+      "num_hash_tables": 4,
+      "build_s": 4.6,
+      "runs_s": [
+        85.26,
+        60.94,
+        71.37,
+        46.91,
+        68.08
+      ],
+      "median_batch_s": 68.08,
+      "per_query_ms": 340.4,
+      "recall_at_k": 0.7869999999999999,
+      "recall_at": {
+        "1": 0.815,
+        "5": 0.802,
+        "10": 0.7869999999999999
+      },
+      "queries_with_fewer_than_k": 6,
+      "cache_mb": {
+        "memory": 1343,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 9.8,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 282.5,
+        "p95_ms": 310.7,
+        "recall_at_k": 0.7300000000000001,
+        "recall_at": {
+          "1": 0.8,
+          "5": 0.78,
+          "10": 0.7300000000000001
+        }
+      }
+    },
+    {
+      "bucket_length": 0.1,
+      "num_hash_tables": 1,
+      "build_s": 4.5,
+      "runs_s": [
+        39.03,
+        39.93,
+        35.9,
+        48.19,
+        45.88
+      ],
+      "median_batch_s": 39.93,
+      "per_query_ms": 199.6,
+      "recall_at_k": 0.5635,
+      "recall_at": {
+        "1": 0.585,
+        "5": 0.579,
+        "10": 0.5635
+      },
+      "queries_with_fewer_than_k": 9,
+      "cache_mb": {
+        "memory": 1137,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 8.6,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 195.5,
+        "p95_ms": 240.1,
+        "recall_at_k": 0.5199999999999999,
+        "recall_at": {
+          "1": 0.6,
+          "5": 0.6,
+          "10": 0.5199999999999999
+        }
+      }
+    },
+    {
+      "bucket_length": 0.1,
+      "num_hash_tables": 2,
+      "build_s": 4.4,
+      "runs_s": [
+        47.2,
+        47.75,
+        47.0,
+        52.1,
+        53.47
+      ],
+      "median_batch_s": 47.75,
+      "per_query_ms": 238.8,
+      "recall_at_k": 0.7825,
+      "recall_at": {
+        "1": 0.8,
+        "5": 0.797,
+        "10": 0.7825
+      },
+      "queries_with_fewer_than_k": 6,
+      "cache_mb": {
+        "memory": 1206,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 9.3,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 215.4,
+        "p95_ms": 254.4,
+        "recall_at_k": 0.73,
+        "recall_at": {
+          "1": 0.75,
+          "5": 0.79,
+          "10": 0.73
+        }
+      }
+    },
+    {
+      "bucket_length": 0.1,
+      "num_hash_tables": 4,
+      "build_s": 4.7,
+      "runs_s": [
+        73.36,
+        72.55,
+        71.52,
+        90.91,
+        70.07
+      ],
+      "median_batch_s": 72.55,
+      "per_query_ms": 362.8,
+      "recall_at_k": 0.9440000000000001,
+      "recall_at": {
+        "1": 0.92,
+        "5": 0.945,
+        "10": 0.9440000000000001
+      },
+      "queries_with_fewer_than_k": 5,
+      "cache_mb": {
+        "memory": 1343,
+        "disk": 0
+      },
+      "run": {
+        "date": "2026-12-01",
+        "runs": 5,
+        "warmup_runs": 1,
+        "statistic": "median",
+        "cached": "hashed vectors only",
+        "load_and_cache_s": 8.4,
+        "driver_memory": "4g",
+        "partitions": 24,
+        "spark": "3.5.1",
+        "numpy": "1.26.4",
+        "cores": 12,
+        "os": "Windows-10-10.0.26300-SP0",
+        "master": "local[*]"
+      },
+      "single_query": {
+        "calls": 20,
+        "includes_job_overhead": true,
+        "p50_ms": 297.4,
+        "p95_ms": 325.2,
+        "recall_at_k": 0.9099999999999999,
+        "recall_at": {
+          "1": 0.9,
+          "5": 0.9099999999999999,
+          "10": 0.9099999999999999
+        }
+      }
+    }
+  ]
+}
