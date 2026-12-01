@@ -8,7 +8,8 @@ and slides) and SVG:
 - lsh-recall-vs-time: Recall@10 against time per query for every setting, with both exact
   baselines and the threshold's recall ceiling as reference lines.
 - lsh-grid: Recall@10 and time per query against numHashTables, one line per bucketLength
-  (two panels, not one chart with two y-axes).
+  (two panels, not one chart with two y-axes). Each bucketLength is shifted slightly sideways
+  so that close points do not hide each other.
 
 Colours: three categorical slots (blue, orange, aqua) checked for colour-blind separation;
 each bucketLength also has its own marker shape and every point is labelled, so colour is
@@ -29,8 +30,10 @@ MARKERS = ("o", "s", "^")
 INK, INK_2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 
 
-def chart_data(result: dict) -> dict:
-    """lsh.json -> what the charts plot: one series per bucketLength, points by table count."""
+def chart_data(result: dict, generated: dict | None = None) -> dict:
+    """lsh.json -> what the charts plot: one series per bucketLength, points by table count.
+
+    generated: {"vectors", "queries"} from ground_truth.json, for the subtitle (optional)."""
     series: dict = {}
     for e in sorted(result["lsh"], key=lambda e: (e["bucket_length"], e["num_hash_tables"])):
         series.setdefault(e["bucket_length"], []).append(
@@ -41,7 +44,8 @@ def chart_data(result: dict) -> dict:
     return {"series": series,
             "baselines": {name: {"ms": b["per_query_ms"], "recall": b["recall_at_k"]} for name, b in baselines.items()},
             "ceiling": result["threshold"]["recall_ceiling"],
-            "queries": result["queries"]["evaluation"], "vectors": result["vectors"], "k": result["k"]}
+            "queries": result["queries"]["evaluation"], "vectors": result["vectors"], "k": result["k"],
+            "generated": generated}
 
 
 def _style(ax) -> None:
@@ -77,26 +81,51 @@ def _spread(ends: list, close) -> dict:
     return offsets
 
 
+def _free_offset(anchor, obstacles, others=(), size=(12, 8), gap=(7, 9)):
+    """Offset (points) and alignment for a point's label: the place around the point whose box
+    touches the fewest obstacles (x, y, radius), all in points; ties go to the earlier place
+    (right-below first). A place nearer to another marker (others) than to its own point is
+    skipped, so that no label seems to belong to the wrong point."""
+    (x, y), (w, h), (gx, gy) = anchor, size, gap
+    places = [(gx, -gy, "left"), (-gx, -gy, "right"), (gx, gy, "left"), (-gx, gy, "right"),
+              (gx + 3, 0, "left"), (-gx - 3, 0, "right")]
+
+    def hits(dx, dy, ha) -> int:
+        x0 = x + dx if ha == "left" else x + dx - w
+        y0 = y + dy - h / 2
+        return sum(max(x0 - ox, 0, ox - x0 - w) ** 2 + max(y0 - oy, 0, oy - y0 - h) ** 2 < r * r
+                   for ox, oy, r in obstacles)
+
+    def own(dx, dy, ha) -> bool:
+        cx, cy = x + dx + (w / 2 if ha == "left" else -w / 2), y + dy
+        return all((cx - ox) ** 2 + (cy - oy) ** 2 > (cx - x) ** 2 + (cy - y) ** 2 for ox, oy in others)
+
+    dx, dy, ha = min([c for c in places if own(*c)] or places, key=lambda c: hits(*c))  # first of equals
+    return (dx, dy), ha
+
+
+def _subtitle(data: dict) -> str:
+    g = data["generated"]
+    if not g:
+        return f"{data['vectors']:,} vectors searched, batch of {data['queries']} queries"
+    return (f"{g['vectors'] + g['queries']:,} generated vectors: {data['vectors']:,} searched and "
+            f"{g['queries']:,} held out as queries ({data['queries']} timed per batch)")
+
+
 def recall_vs_time(data: dict):
     import matplotlib.pyplot as plt
+    from matplotlib.patheffects import withStroke
     from matplotlib.ticker import FuncFormatter
 
-    fig, ax = plt.subplots(figsize=(8, 5), dpi=100)
+    fig, ax = plt.subplots(figsize=(8, 6), dpi=100)
     _style(ax)
-    every = [(b, p) for b, pts in data["series"].items() for p in pts]
-
-    def crowded_right(bucket, p) -> bool:  # another series' point just right of this one
-        return any(b != bucket and 1 < q["ms"] / p["ms"] < 1.35 and abs(q["recall"] - p["recall"]) < 0.05
-                   for b, q in every)
-
+    ax.set_xscale("log")
+    ax.set_xlim(25, 2500)
+    ax.set_ylim(0, 1.05)
     for (bucket, points), color, marker in zip(data["series"].items(), SERIES, MARKERS):
         xs, ys = [p["ms"] for p in points], [p["recall"] for p in points]
         ax.plot(xs, ys, color=color, linewidth=2, marker=marker, markersize=8,
                 markeredgecolor="white", markeredgewidth=2, label=f"bucketLength {bucket:g}", zorder=3)
-        for p in points:
-            left = crowded_right(bucket, p)
-            ax.annotate(f"×{p['tables']}", (p["ms"], p["recall"]), xytext=(-8 if left else 7, -10),
-                        textcoords="offset points", ha="right" if left else "left", fontsize=8.5, color=INK_2)
     for i, (name, b) in enumerate(data["baselines"].items()):
         ax.axvline(b["ms"], color=INK, linewidth=1, linestyle=(0, (4, 3)), zorder=2)
         ax.annotate(f"{name}\n{_ms_label(b['ms'])} / query, recall {b['recall']:.3f}", (b["ms"], 0.02 + 0.13 * i),
@@ -105,16 +134,30 @@ def recall_vs_time(data: dict):
     naive = max(b["ms"] for b in data["baselines"].values())
     ax.annotate(f"ceiling set by the distance threshold ({data['ceiling']:.4f})", (naive, data["ceiling"]),
                 xytext=(-6, -4), textcoords="offset points", ha="right", va="top", fontsize=8.5, color=INK_2)
-    ax.set_xscale("log")
     ax.xaxis.set_major_formatter(FuncFormatter(_ms))
-    ax.set_xlim(20, 4000)
-    ax.set_ylim(0, 1.05)
     ax.set_xlabel(f"Time per query (median batch of {data['queries']}, log scale)", color=INK_2, fontsize=9.5)
     ax.set_ylabel(f"Recall@{data['k']}", color=INK_2, fontsize=9.5)
-    ax.set_title(f"LSH vs exact search in Spark, {data['vectors']:,} vectors · ×n = numHashTables",
-                 loc="left", fontsize=11, color=INK)
-    ax.legend(loc="upper left", frameon=False, fontsize=9, labelcolor=INK)
+    ax.set_title("LSH vs exact search in Spark · ×n = numHashTables", loc="left", fontsize=11, color=INK,
+                 pad=20)
+    ax.text(0, 1.015, _subtitle(data), transform=ax.transAxes, fontsize=9, color=INK_2, va="bottom")
+    ax.legend(loc="upper left", bbox_to_anchor=(0, 0.93), frameon=False, fontsize=9, labelcolor=INK)  # below the ceiling
     fig.tight_layout()
+
+    # Table-count labels go where no line or marker is: positions in points, after the layout.
+    to_pt = lambda x, y: tuple(v * 72 / fig.dpi for v in ax.transData.transform((x, y)))
+    obstacles, markers = [], [to_pt(p["ms"], p["recall"]) for pts in data["series"].values() for p in pts]
+    for points in data["series"].values():
+        pts = [to_pt(p["ms"], p["recall"]) for p in points]
+        obstacles += [(x, y, 5) for x, y in pts]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            obstacles += [(x0 + (x1 - x0) * i / 40, y0 + (y1 - y0) * i / 40, 1.5) for i in range(41)]
+    for points in data["series"].values():
+        for p in points:
+            at = to_pt(p["ms"], p["recall"])
+            offset, ha = _free_offset(at, obstacles, [m for m in markers if m != at])
+            ax.annotate(f"×{p['tables']}", (p["ms"], p["recall"]), xytext=offset, textcoords="offset points",
+                        ha=ha, va="center", fontsize=8.5, color=INK_2, zorder=4,
+                        path_effects=[withStroke(linewidth=3, foreground="white")])  # legible over a line
     return fig
 
 
@@ -138,8 +181,10 @@ def grid(data: dict):
             ends[m].append((bucket, points[-1]["tables"], points[-1][m]))
     nudge = {"recall": _spread(ends["recall"], lambda a, b: b - a < 0.05),
              "ms": _spread(ends["ms"], lambda a, b: b / a < 1.25)}
-    for (bucket, points), color, marker in zip(data["series"].items(), SERIES, MARKERS):
-        xs = [p["tables"] for p in points]
+    n = len(data["series"])
+    for i, ((bucket, points), color, marker) in enumerate(zip(data["series"].items(), SERIES, MARKERS)):
+        shift = 2 ** ((i - (n - 1) / 2) * 0.15)  # sideways, so that close points stay visible
+        xs = [p["tables"] * shift for p in points]
         for ax, m in ((rec, "recall"), (tim, "ms")):
             ys = [p[m] for p in points]
             ax.plot(xs, ys, color=color, linewidth=2, marker=marker, markersize=8, markeredgecolor="white",
@@ -177,7 +222,12 @@ def main() -> None:
     matplotlib.rcParams["svg.hashsalt"] = "smarthelix"  # same input, same SVG bytes
     matplotlib.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans", "sans-serif"]
 
-    data = chart_data(json.loads(args.results.read_text()))
+    truth = args.results.parent / "ground_truth.json"
+    generated = None
+    if truth.exists():
+        t = json.loads(truth.read_text())
+        generated = {"vectors": t["vectors"], "queries": t["queries"]}
+    data = chart_data(json.loads(args.results.read_text()), generated)
     args.out.mkdir(parents=True, exist_ok=True)
     for name, make in (("lsh-recall-vs-time", recall_vs_time), ("lsh-grid", grid)):
         fig = make(data)

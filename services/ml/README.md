@@ -282,8 +282,9 @@ tuned-exact line are faster than exact search. Only 0.02 × 1 is, at recall 0.15
 ![Recall@10 against time per query](../../docs/report/figures/lsh-recall-vs-time.png)
 
 **Recall and time against `numHashTables` and `bucketLength`** (architecture rule 27). These
-are two panels, not one chart with two y-axes. More tables or wider buckets raise recall and
-time together. No setting gets near the ceiling in less time than the tuned exact join.
+are two panels, not one chart with two y-axes. Each `bucketLength` is shifted slightly
+sideways so that close points (0.05 and 0.1 at 2 and 4 tables) do not hide each other. More
+tables or wider buckets raise recall and time together. No setting gets near the ceiling in less time than the tuned exact join.
 
 ![Recall@10 and time per query against numHashTables](../../docs/report/figures/lsh-grid.png)
 
@@ -293,6 +294,10 @@ Chart choices:
 - Three colours, checked for colour-blind separation.
 - Each `bucketLength` also has its own marker shape and a label, so colour is never the only
   cue.
+- The ×n labels are placed automatically where no line or marker is, and never nearer to
+  another point than to their own.
+- The subtitle gives the data size: 1,001,000 generated vectors, of which 1,000,000 are
+  searched and 1,000 are held-out queries.
 - Light background only: the figures are for a printed report.
 - The table in the previous section holds the same numbers.
 

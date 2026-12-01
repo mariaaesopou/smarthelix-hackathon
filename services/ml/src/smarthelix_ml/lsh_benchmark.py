@@ -216,8 +216,10 @@ def main() -> None:
     ap.add_argument("--evaluation", type=int, default=200, help="queries in the timed batch")
     ap.add_argument("--quantile", type=float, default=0.99, help="of the calibration k-th distances")
     ap.add_argument("--bucket-lengths", type=float, nargs="+",
-                    help=f"with --hash-tables, a grid instead of the measured one (default {DEFAULT_GRID})")
-    ap.add_argument("--hash-tables", type=int, nargs="+")
+                    help=f"every bucketLength with every table count replaces the measured grid {DEFAULT_GRID}; "
+                         f"default {BUCKET_LENGTHS} when only --hash-tables is given")
+    ap.add_argument("--hash-tables", type=int, nargs="+",
+                    help=f"table counts for that grid; default {NUM_HASH_TABLES} when only --bucket-lengths is given")
     ap.add_argument("--runs", type=int, default=5, help="timed runs per setting (median reported)")
     ap.add_argument("--single", type=int, default=20, help="single approxNearestNeighbors calls (0 = skip)")
     ap.add_argument("--partitions", type=int, default=2 * (os.cpu_count() or 4))
