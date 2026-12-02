@@ -47,6 +47,10 @@ export function useCompactSearch(listRef: RefObject<HTMLElement | null>) {
 
             const before = below?.getBoundingClientRect().top ?? 0;
             bar.classList.toggle("compact", next);
+            // The class changes without a render, so the Filters button's state is set here too:
+            // never "expanded" while the filters are folded away.
+            const toggle = bar.querySelector<HTMLElement>(".filters-toggle");
+            toggle?.setAttribute("aria-expanded", String(!next && toggle.dataset.filtersOpen === "true"));
             document.dispatchEvent(new Event(COMPACT_CHANGE_EVENT));
             if (!below || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 

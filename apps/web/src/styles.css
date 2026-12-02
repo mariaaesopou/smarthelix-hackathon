@@ -755,7 +755,8 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     opacity: 0;
     visibility: hidden;
     transform: translateY(12px) scale(0.9);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Not "all": a new place (left, set from Layout) jumps there rather than sliding. */
+    transition: opacity 0.3s, visibility 0.3s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, color 0.2s;
     z-index: 99;
 }
 .scroll-to-top.visible { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
@@ -882,6 +883,8 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 }
 .browse-list::-webkit-scrollbar,
 .browse-side::-webkit-scrollbar { display: none; }
+/* Room below the pagination, so the back-to-top button (Layout.tsx) never covers it. */
+.browse-list .pagination { margin-bottom: 56px; }
 
 /* Listings are cut off exactly at the top and bottom edges of the profile card next to them.
    While a listing scrolls under either edge, its own border stays pinned there until the
@@ -1506,6 +1509,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
     .scroll-to-top { bottom: 1.2rem; right: 1.2rem; width: 42px; height: 42px; }
     /* Room at the end of the page, so the back-to-top button never covers the pagination. */
     .browse-list { padding-bottom: 64px; }
+    .browse-list .pagination { margin-bottom: 0; }
 }
 
 /* Denser listings on phones: narrow screens, and short ones (a phone held sideways). */

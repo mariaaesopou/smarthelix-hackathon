@@ -143,7 +143,10 @@ export default function SearchPage() {
                         type="button"
                         className="btn btn-sm btn-outline filters-toggle"
                         onClick={() => (isCompact() ? expand() : setFiltersOpen(!filtersOpen))}
-                        aria-expanded={filtersOpen}
+                        // Folded into the compact bar the filters are hidden, even if they were open.
+                        // compactSearch.ts keeps this in step when the bar folds between renders.
+                        aria-expanded={!isCompact() && filtersOpen}
+                        data-filters-open={filtersOpen}
                     >
                         Filters{activeFilterCount > 0 && <span className="filters-toggle-count">{activeFilterCount}</span>}
                     </button>
