@@ -71,8 +71,10 @@ def test_row_order_and_partitioning_do_not_change_the_result(spark):
                for order, parts in ((rows, 1), (rows[::-1], 3), (rng.sample(rows, len(rows)), 5))]
     first = results[0]
     for other in results[1:]:
-        assert (other.k, other.silhouette, other.labels) == (first.k, first.silhouette, first.labels)
+        assert (other.k, other.labels) == (first.k, first.labels)
         assert by_profile(other) == by_profile(first)
+        # Spark adds partial sums in the order its tasks finish, so the last digits may differ
+        assert other.silhouette == pytest.approx(first.silhouette, rel=1e-9)
 
 
 def test_profile_without_words_gets_no_cluster(spark):

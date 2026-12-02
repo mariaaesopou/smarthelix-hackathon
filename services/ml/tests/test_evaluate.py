@@ -3,9 +3,9 @@ import random
 import pandas as pd
 import pytest
 
-from smarthelix_ml.evaluate import (RATING_COLUMNS, add_typos, build, cluster_scores, fresh_data, load_ratings,
-                                    needed_field_share, noisy_profiles, random_pairs, same_field_share,
-                                    same_sector_pairs, typo)
+from smarthelix_ml.evaluate import (RATING_COLUMNS, add_typos, build, cluster_scores, f_norm, fresh_data,
+                                    load_ratings, needed_field_share, needs_rule_pairs, noisy_profiles,
+                                    random_pairs, same_field_share, same_sector_pairs, typo)
 from smarthelix_ml.schema import PROFILE_SCHEMA
 from test_examples import FAST, profiles
 
@@ -48,6 +48,18 @@ def test_baselines_draw_k_others_never_the_profile_itself():
     assert set(same[same.profile_id == "1"].other_id) == {"2", "3"}   # only 2 others in sector a
     assert set(same[same.profile_id == "4"].other_id) == {"5"}
     assert len(same[same.profile_id == "6"]) == 3                      # no sector: random ones
+
+
+def test_needs_rule_matches_the_sql_seed():
+    info = pd.DataFrame({
+        "needs":    [["Ιστοσελίδες", "SEO"], [], [], [], []],
+        "skills":   [["web"], ["ιστοσελιδες"], ["seo"], ["SEO", "ιστοσελίδες"], ["SEO", "Ιστοσελίδες", "x", "y"]],
+        "services": [[], [], [], [], []],
+    }, index=["a", "b", "c", "d", "e"])
+    assert f_norm("Ιστοσελίδες") == "ιστοσελιδεσ"
+    pairs = needs_rule_pairs(info, ["a"], k=3)
+    assert list(pairs.other_id) == ["e", "d", "b"]   # both needs, more offers first; then one need, lower id
+    assert needs_rule_pairs(info, ["b"]).empty      # no needs, no partners
 
 
 def test_measures():

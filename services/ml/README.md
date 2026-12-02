@@ -70,7 +70,9 @@ no partners, so the UI needs an empty state for the panel.
 
 B is a candidate only if it covers at least one of A's needs; `reasons` is the JSON text
 `{"matched_needs": [...]}` with those needs in A's own wording (the runner writes it to the
-jsonb column). Chosen by measurement on the 2k seed, labels used for inspection only: share
+jsonb column). Chosen by measurement on the unsynced seed (2,004 profiles), when the formula
+was tuned, labels used for inspection only. The evaluation below repeats the SQL rule as a
+baseline on the synced 2,050 profiles, so those are the numbers to quote. Share
 of top-10 partners from an archetype A really needs is 95.8% for cosine, 93.9% for the SQL
 rule in `db/seeds/003_dev_partners.sql`, 92.7% for idf-weighted coverage. Cosine favours
 focused providers (5.8 offers on average) over padded lists (8.5). The 0.05 boosts raise
@@ -145,7 +147,8 @@ what the generator planted, not match quality on real listings, and the settings
 on the same seed.
 
 - **Baselines.** Each feature against random picks and against "same sector code" picks
-  (10 per profile, or one cluster per code), with a fixed random seed.
+  (10 per profile, or one cluster per code), with a fixed random seed. Partners also face
+  the hand-made needs rule of `db/seeds/003_dev_partners.sql`, the strongest simple opponent.
 - **Noisy text.** The features run again after typos (two neighbouring letters swapped) are
   added to 10% and 30% of the words in the description, skills, services and needs.
 - **Random starts.** The clusters again with 4 other sets of 10 KMeans starts, to show how
@@ -165,11 +168,11 @@ another fingerprint, and its numbers differ.
 
 Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
 
-| | Random | Same sector | Ours | Fresh seeds 1–3 |
-|---|---|---|---|---|
-| Similar: top 10 from the same field | 9.7% | 85.4% | 97.5% | 97.0–97.4% |
-| Partners: top 10 from a needed field | 26.3% | 6.1% | 94.5% | 93.0–93.9% |
-| Clusters: NMI | 0.008 | 0.774 | 0.997–0.999 | 0.985–0.997 |
+| | Random | Same sector | Needs rule (SQL) | Ours | Fresh seeds 1–3 |
+|---|---|---|---|---|---|
+| Similar: top 10 from the same field | 9.7% | 85.4% | – | 97.5% | 97.0–97.4% |
+| Partners: top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% | 93.0–93.9% |
+| Clusters: NMI | 0.009 | 0.774 | – | 0.997–0.999 | 0.985–0.997 |
 
 The clusters' NMI is a range over 5 sets of random starts: four give 0.999 (purity 100.0%),
 one gives 0.997 (99.9%). At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and

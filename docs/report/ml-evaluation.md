@@ -18,12 +18,13 @@ The settings (a word must be in 4 profiles, sector weight 3, 10 KMeans starts, t
 
 - **Random:** 10 random profiles as neighbours or partners, and random clusters (same k as ours).
 - **Same sector:** 10 random profiles with the same sector code, and one cluster per sector code. A profile without a sector gets random ones.
+- **Needs rule (SQL seed):** partners only. The hand-made rule of `db/seeds/003_dev_partners.sql`: the profiles that offer the most of A's needs, ties to the one with more offers.
 
-| Feature | Measure | Random | Same sector | Our model |
-|---|---|---|---|---|
-| Similar profiles | top-10 from the same field | 9.7% | 85.4% | 97.5% |
-| Potential partners | top-10 from a needed field | 26.3% | 6.1% | 94.5% |
-| Clusters | NMI / ARI / purity | 0.008 / -0.000 / 13.0% | 0.774 / 0.554 / 87.0% | 0.999 / 0.999 / 100.0% |
+| Feature | Measure | Random | Same sector | Needs rule (SQL seed) | Our model |
+|---|---|---|---|---|---|
+| Similar profiles | top-10 from the same field | 9.7% | 85.4% | – | 97.5% |
+| Potential partners | top-10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% |
+| Clusters | NMI / ARI / purity | 0.009 / 0.000 / 13.5% | 0.774 / 0.554 / 87.0% | – | 0.999 / 0.999 / 100.0% |
 
 ## Noisy text
 

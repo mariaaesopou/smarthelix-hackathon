@@ -4,8 +4,9 @@
 
 Writes docs/report/ml-evaluation.md:
 
-1. Baselines. The three features against a random baseline and a same-sector baseline, on the
-   same profiles and measured the same way as in ml-examples.md.
+1. Baselines. The three features against a random baseline and a same-sector baseline, and the
+   partners also against the simple needs rule of db/seeds/003_dev_partners.sql, on the same
+   profiles and measured the same way as in ml-examples.md.
 2. Noisy text. The same measures after typos are added to a share of the words, the way real
    listings are misspelt.
 3. A fresh data set. The seed generator run again with other random seeds, in memory, and the
@@ -26,6 +27,8 @@ import argparse
 import datetime as dt
 import random
 import re
+import unicodedata
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -124,6 +127,31 @@ def random_pairs(ids, candidates, k: int = K, seed: int = SEED) -> pd.DataFrame:
         pool = cand[cand != pid]
         for other in rng.choice(pool, size=min(k, len(pool)), replace=False):
             rows.append((pid, other))
+    return pd.DataFrame(rows, columns=["profile_id", "other_id"])
+
+
+def f_norm(term: str) -> str:
+    """The database's public.f_norm in Python: accents removed, lowercase, final ς as σ."""
+    plain = "".join(c for c in unicodedata.normalize("NFD", term) if not unicodedata.combining(c))
+    return plain.lower().replace("ς", "σ")
+
+
+def needs_rule_pairs(info: pd.DataFrame, ids, k: int = K) -> pd.DataFrame:
+    """The hand-made partner rule of db/seeds/003_dev_partners.sql: B ranks by how many of A's needs it
+    offers (skills or services, compared with f_norm), then by its number of offers, then by id."""
+    offered_by: dict[str, set] = defaultdict(set)
+    n_offers = {}
+    for pid, r in info.iterrows():
+        offers = list(r["skills"]) + list(r["services"])
+        n_offers[pid] = len(offers)
+        for term in offers:
+            offered_by[f_norm(term)].add(pid)
+    rows = []
+    for pid in sorted(ids):
+        matched = Counter(b for need in set(info.at[pid, "needs"]) for b in offered_by.get(f_norm(need), ())
+                          if b != pid)
+        best = sorted(matched, key=lambda b: (-matched[b], -n_offers[b], b))[:k]
+        rows += [(pid, b) for b in best]
     return pd.DataFrame(rows, columns=["profile_id", "other_id"])
 
 
@@ -249,7 +277,7 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
 
     profiles = profiles.cache()
     info = profiles.select("id", "name", "type", "sector", "region", "needs", "skills", "services") \
-        .toPandas().set_index("id")
+        .toPandas().set_index("id").sort_index()  # by id: random baselines must not follow the row order
     for c in ("needs", "skills", "services"):
         info[c] = info[c].map(list)
     field = truth["archetype"].reindex(info.index)
@@ -264,6 +292,7 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
     sec_sim = same_field_share(same_sector_pairs(info, info.index), field)
     rnd_par = needed_field_share(random_pairs(with_needs, info.index), field, links)
     sec_par = needed_field_share(same_sector_pairs(info, with_needs), field, links)
+    rule_par = needed_field_share(needs_rule_pairs(info, with_needs), field, links)
     k = ours["k"]
     rng = np.random.default_rng(SEED)
     rnd_clu = cluster_scores(pd.Series(rng.integers(0, k, len(info)), index=info.index), field)
@@ -272,16 +301,17 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
     pct = lambda x: f"{x:.1%}"  # noqa: E731
     three = lambda s: f"{s[0]:.3f} / {s[1]:.3f} / {s[2]:.1%}"  # noqa: E731
     base = pd.DataFrame([
-        ("Similar profiles", f"top-{K} from the same field", pct(rnd_sim), pct(sec_sim), pct(ours["similar"])),
-        ("Potential partners", f"top-{K} from a needed field", pct(rnd_par), pct(sec_par), pct(ours["partners"])),
-        ("Clusters", "NMI / ARI / purity", three(rnd_clu), three(sec_clu),
+        ("Similar profiles", f"top-{K} from the same field", pct(rnd_sim), pct(sec_sim), "–", pct(ours["similar"])),
+        ("Potential partners", f"top-{K} from a needed field", pct(rnd_par), pct(sec_par), pct(rule_par),
+         pct(ours["partners"])),
+        ("Clusters", "NMI / ARI / purity", three(rnd_clu), three(sec_clu), "–",
          three((ours["nmi"], ours["ari"], ours["purity"]))),
-    ], columns=["Feature", "Measure", "Random", "Same sector", "Our model"])
+    ], columns=["Feature", "Measure", "Random", "Same sector", "Needs rule (SQL seed)", "Our model"])
 
     noise_rows = [("none", pct(ours["similar"]), pct(ours["partners"]), ours["covered"],
                    f"{ours['k']} / {ours['nmi']:.3f}")]
     for rate in noise_rates:
-        m = measure(run_models(noisy_profiles(profiles, rate), cluster_settings), field, links, len(with_needs))
+        m = measure(run_models(noisy_profiles(profiles, rate), first), field, links, len(with_needs))
         noise_rows.append((f"{rate:.0%} of words", pct(m["similar"]), pct(m["partners"]), m["covered"],
                            f"{m['k']} / {m['nmi']:.3f}"))
     noise = pd.DataFrame(noise_rows, columns=["Typos added", f"Similar: top-{K} same field",
@@ -341,6 +371,8 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
         f"- **Random:** {K} random profiles as neighbours or partners, and random clusters (same k as ours).",
         f"- **Same sector:** {K} random profiles with the same sector code, and one cluster per sector code. "
         "A profile without a sector gets random ones.",
+        "- **Needs rule (SQL seed):** partners only. The hand-made rule of `db/seeds/003_dev_partners.sql`: "
+        "the profiles that offer the most of A's needs, ties to the one with more offers.",
         "",
         _table(base),
         "",
