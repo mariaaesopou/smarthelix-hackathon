@@ -1,7 +1,7 @@
 import type {Analytics, Cluster, Profile, ProfilePage, Recommendation, SearchParams} from "./types";
 
-// Everything the pages may ask the back end for. The mock and the real
-// client both implement this, so the pages never know which one they use.
+// Everything the pages may ask the back end for (implemented by httpClient). Pages use this
+// interface, so a test double can stand in for the API without changing them.
 export interface ApiClient {
     searchProfiles(params: SearchParams): Promise<ProfilePage>;
     getProfile(id: string): Promise<Profile>;

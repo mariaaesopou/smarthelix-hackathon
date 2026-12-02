@@ -35,7 +35,7 @@ export default function SearchPage() {
     const listRef = useRef<HTMLDivElement>(null);
     const {id: openId} = useParams();
     const {go, linkHandler} = useBrowseTransition(listRef, openId, loading ? null : result);
-    const {compact, expand} = useCompactSearch(listRef);
+    const {isCompact, expand} = useCompactSearch(listRef);
     const {clusters, failed: clustersFailed, retry: retryClusters} = useClusters();
     // Set when a profile is opened from "Similar profiles" or "Potential partners".
     const [trail, setTrail] = useState<Trail | null>(null);
@@ -81,7 +81,7 @@ export default function SearchPage() {
 
     return (
         <section
-            className={`browse-page${compact ? " compact" : ""}${filtersOpen ? " filters-open" : ""}${barHidden ? " bar-hidden" : ""}`}
+            className={`browse-page${filtersOpen ? " filters-open" : ""}${barHidden ? " bar-hidden" : ""}`}
         >
             <div className="search-top">
                 {/* Small screens: dims the page behind the filter sheet; a tap closes it. Inside
@@ -142,8 +142,8 @@ export default function SearchPage() {
                     <button
                         type="button"
                         className="btn btn-sm btn-outline filters-toggle"
-                        onClick={() => (compact ? expand() : setFiltersOpen(!filtersOpen))}
-                        aria-expanded={!compact && filtersOpen}
+                        onClick={() => (isCompact() ? expand() : setFiltersOpen(!filtersOpen))}
+                        aria-expanded={filtersOpen}
                     >
                         Filters{activeFilterCount > 0 && <span className="filters-toggle-count">{activeFilterCount}</span>}
                     </button>

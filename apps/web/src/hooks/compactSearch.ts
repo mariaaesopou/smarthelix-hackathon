@@ -4,6 +4,15 @@ import {useCallback, useEffect, useRef, useState, type RefObject} from "react";
 // fold away, the search box, type toggles and active filter chips stay. Back at the top, or
 // with the "Filters" button, it opens again. Only on wide screens, where the list scrolls on
 // its own; on small screens the whole page scrolls and nothing changes.
+//
+// How it moves (FLIP): the bar changes size in one step, then the listings below glide from
+// where they were to where they now are, with a transform only. Nothing is laid out again
+// while it moves, so it stays smooth on slow machines, and React does not re-render: the
+// `compact` class is set on .search-top directly.
+
+const GLIDE_MS = 420;
+// The same long, soft landing as opening a profile (--browse-ease), so the page moves one way.
+const GLIDE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const COMPACT_AFTER = 48; // px scrolled before shrinking
 const EXPAND_BEFORE = 8; // px from the top before opening again
@@ -23,17 +32,46 @@ export const COMPACT_CHANGE_EVENT = "browse-compact-change";
 export const TRANSITION_END_EVENT = "browse-transition-end";
 
 export function useCompactSearch(listRef: RefObject<HTMLElement | null>) {
-    const [compact, setCompact] = useState(false);
     const compactRef = useRef(false);
     // Scroll position when the user opened the bar by hand, or null.
     const manualAnchor = useRef<number | null>(null);
 
-    const apply = useCallback((next: boolean) => {
-        if (compactRef.current === next) return;
-        compactRef.current = next;
-        setCompact(next);
-        document.dispatchEvent(new Event(COMPACT_CHANGE_EVENT));
-    }, []);
+    const apply = useCallback(
+        (next: boolean) => {
+            if (compactRef.current === next) return;
+            compactRef.current = next;
+            const page = listRef.current?.closest(".browse-page");
+            const bar = page?.querySelector<HTMLElement>(".search-top");
+            const below = page?.querySelector<HTMLElement>(".browse");
+            if (!bar) return;
+
+            const before = below?.getBoundingClientRect().top ?? 0;
+            bar.classList.toggle("compact", next);
+            document.dispatchEvent(new Event(COMPACT_CHANGE_EVENT));
+            if (!below || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+            // First / Last / Invert / Play: start the listings where they were, then let them go.
+            const delta = before - below.getBoundingClientRect().top;
+            if (Math.abs(delta) < 1) return;
+            below.getAnimations().forEach((a) => a.cancel());
+            below.animate([{transform: `translateY(${delta}px)`}, {transform: "none"}], {
+                duration: GLIDE_MS,
+                easing: GLIDE_EASE,
+            });
+            // Opening: the title and dropdowns come in as the listings make room for them.
+            if (!next) {
+                bar.querySelectorAll<HTMLElement>(".collapsible-inner").forEach((el) =>
+                    el.animate([{opacity: 0, transform: "translateY(-6px)"}, {opacity: 1, transform: "none"}], {
+                        duration: GLIDE_MS - 80,
+                        delay: 80,
+                        easing: GLIDE_EASE,
+                        fill: "backwards",
+                    }),
+                );
+            }
+        },
+        [listRef],
+    );
 
     useEffect(() => {
         const list = listRef.current;
@@ -71,7 +109,10 @@ export function useCompactSearch(listRef: RefObject<HTMLElement | null>) {
         apply(false);
     }, [listRef, apply]);
 
-    return {compact, expand};
+    // Read at click time (the state lives on the element, not in React).
+    const isCompact = useCallback(() => compactRef.current, []);
+
+    return {isCompact, expand};
 }
 
 // Phones: the sticky search bar slides away while scrolling down the list and comes back on
