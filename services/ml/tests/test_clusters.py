@@ -1,3 +1,5 @@
+import random
+
 import pytest
 from pyspark.sql import functions as F
 
@@ -55,6 +57,22 @@ def test_labels_use_distinctive_words_sector_names_and_accents(spark):
 def test_same_input_gives_the_same_result(spark):
     df = groups(spark)
     assert by_profile(cluster_profiles(df, **FAST)) == by_profile(cluster_profiles(df, **FAST))
+
+
+def test_row_order_and_partitioning_do_not_change_the_result(spark):
+    # A database returns rows in no fixed order. KMeans draws its random start from the
+    # rows partition by partition, so without a fixed layout the same profiles could
+    # cluster differently. Overlapping word mixes, so the start really matters.
+    rng = random.Random(0)
+    pool = BAKERY + WEB + TOURS + ["design", "export", "training"]
+    rows = [profile(f"p{i:02d}", rng.sample(pool, 4), rng.choice(["food", "tourism", None])) for i in range(40)]
+    settings = dict(k_range=(3, 5), n_init=1)
+    results = [cluster_profiles(spark.createDataFrame(order, PROFILE_SCHEMA).repartition(parts), **settings)
+               for order, parts in ((rows, 1), (rows[::-1], 3), (rng.sample(rows, len(rows)), 5))]
+    first = results[0]
+    for other in results[1:]:
+        assert (other.k, other.silhouette, other.labels) == (first.k, first.silhouette, first.labels)
+        assert by_profile(other) == by_profile(first)
 
 
 def test_profile_without_words_gets_no_cluster(spark):
