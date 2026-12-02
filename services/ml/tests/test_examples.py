@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from smarthelix_ml.examples import build, need_links, nmi_ari
+from smarthelix_ml.examples import build, fingerprint, need_links, nmi_ari
 from smarthelix_ml.schema import PROFILE_COLUMNS, PROFILE_SCHEMA
 
 FIELDS = {
@@ -81,3 +81,9 @@ def test_private_output_lives_in_the_git_ignored_data_folder():
     assert PRIVATE_OUT.relative_to(REPO).parts[0] == "data"
     ignore = (REPO / "data" / ".gitignore").read_text().splitlines()
     assert ignore[0].strip() == "*"   # everything written in data/ stays out of git
+
+
+def test_fingerprint_ignores_order_and_changes_with_the_profiles():
+    assert fingerprint(["b", "a", "c"]) == fingerprint(["a", "b", "c"])
+    assert fingerprint(["a", "b"]) != fingerprint(["a", "b", "c"])
+    assert len(fingerprint(["a"])) == 12

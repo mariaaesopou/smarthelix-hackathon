@@ -3,10 +3,13 @@ import random
 import pandas as pd
 import pytest
 
-from smarthelix_ml.evaluate import (RATING_COLUMNS, add_typos, build, cluster_scores, load_ratings,
+from smarthelix_ml.evaluate import (RATING_COLUMNS, add_typos, build, cluster_scores, fresh_data, load_ratings,
                                     needed_field_share, noisy_profiles, random_pairs, same_field_share,
                                     same_sector_pairs, typo)
+from smarthelix_ml.schema import PROFILE_SCHEMA
 from test_examples import FAST, profiles
+
+QUICK = dict(cluster_settings=FAST, start_seeds=(42,), fresh_seeds=())   # skip the slow extra runs
 
 
 def test_typo_swaps_two_neighbouring_inner_letters():
@@ -56,12 +59,27 @@ def test_measures():
     assert (nmi, ari, purity) == pytest.approx((1.0, 1.0, 1.0))
 
 
-def test_document_beats_the_random_baseline_and_writes_a_blind_sample(spark):
+def test_fresh_data_comes_from_the_generator_with_its_own_seed(spark):
+    df, field = fresh_data(spark, seed=1, count=50)
+    assert df.schema == PROFILE_SCHEMA and df.count() == 50
+    assert set(field.index) == {r.id for r in df.select("id").collect()}
+    assert field.nunique() == 10                                      # every field, 5 profiles each
+    again, _ = fresh_data(spark, seed=1, count=50)
+    other, _ = fresh_data(spark, seed=2, count=50)
+    text = lambda d: sorted(r.description for r in d.collect())      # noqa: E731
+    assert text(again) == text(df) and text(other) != text(df)
+
+
+def test_document_has_every_part_and_writes_a_blind_sample(spark):
     df, labels = profiles(spark)
-    doc, sample = build(df, labels, cluster_settings=FAST, noise_rates=(0.3,))
-    for heading in ("## Baselines", "## Noisy text", "## Human-rated sample", "Not rated yet"):
+    doc, sample = build(df, labels, cluster_settings=FAST, noise_rates=(0.3,), start_seeds=(42, 52),
+                        fresh_seeds=(1,), fresh_count=100)
+    for heading in ("## What these numbers can and cannot show", "## Baselines", "## Noisy text",
+                    "## How much the random starts matter", "## A fresh data set, settings unchanged"):
         assert heading in doc
-    assert "| 30% of words |" in doc
+    assert "## Human-rated sample" not in doc                       # shown only once someone rates it
+    assert "| 30% of words |" in doc and "| 42 to 43 |" in doc and "| 52 to 53 |" in doc
+    assert "| fresh seed 1 | 100 |" in doc
     assert list(sample.columns) == RATING_COLUMNS and (sample["rating"] == "").all()
     assert set(sample["kind"]) == {"similar profile", "potential partner", "cluster"}
     assert "archetype" not in sample.to_csv() and "field" not in " ".join(sample.columns)   # raters stay blind
@@ -69,12 +87,12 @@ def test_document_beats_the_random_baseline_and_writes_a_blind_sample(spark):
 
 def test_filled_in_ratings_are_summarised(spark, tmp_path):
     df, labels = profiles(spark)
-    _, sample = build(df, labels, cluster_settings=FAST, noise_rates=())
+    _, sample = build(df, labels, noise_rates=(), **QUICK)
     sample["rating"] = "2"
     sample.to_csv(tmp_path / "sheet.csv", index=False)
     sample.assign(rating="0").to_csv(tmp_path / "sheet-maria.csv", index=False)
     ratings = load_ratings(tmp_path / "sheet.csv")
     assert len(ratings) == 2 * len(sample)                          # both raters' sheets
-    doc, _ = build(df, labels, cluster_settings=FAST, noise_rates=(), ratings=ratings)
-    assert "Not rated yet" not in doc and "| Kind | Ratings |" in doc
+    doc, _ = build(df, labels, noise_rates=(), ratings=ratings, **QUICK)
+    assert "## Human-rated sample" in doc and "| Kind | Ratings |" in doc
     assert "| similar profile | 20 | 50% |" in doc

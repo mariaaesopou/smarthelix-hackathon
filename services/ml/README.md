@@ -94,7 +94,8 @@ partner for that reason), and needs and offers in different languages do not mat
   accents; a sector token shows as the sector name. Names are never used.
 - A profile with no words gets no cluster (the API shows `cluster: null`).
 
-On the 2k seed (labels for inspection only):
+On the 2k seed (the tuning run, on the same labels the weight was chosen by; the evaluation
+below checks it on fresh data):
 
 | Sector weight | k picked | NMI | purity | single-language clusters |
 |---|---|---|---|---|
@@ -132,33 +133,48 @@ field (the generator mixes in other fields' terms, like padded real listings): t
 follow the text, not the business's name. The document prints that text under each bad
 example.
 
-## Evaluation: baselines, noisy text, human ratings (rule 19)
+## Evaluation: baselines, noisy text, fresh data (rule 19)
 
 `python -m smarthelix_ml.evaluate` (from `src/`, same database as the examples) writes
-`docs/report/ml-evaluation.md`, measured the same way as the examples:
+`docs/report/ml-evaluation.md`, measured the same way as the examples. It takes about
+20 minutes.
+
+**What it can show.** The profiles, their true fields and `NEED_LINKS` (which field needs
+which) all come from the seed generator. So every score measures how well a model recovers
+what the generator planted, not match quality on real listings, and the settings were tuned
+on the same seed.
 
 - **Baselines.** Each feature against random picks and against "same sector code" picks
   (10 per profile, or one cluster per code), with a fixed random seed.
 - **Noisy text.** The features run again after typos (two neighbouring letters swapped) are
   added to 10% and 30% of the words in the description, skills, services and needs.
-- **Human-rated sample.** 30 random matches (10 similar, 10 partners, 10 clusters) in
-  `docs/report/ml-rating-sample.csv`, without the true fields, so raters stay blind.
-  Teammates fill in `rating` (2 good, 1 partly, 0 bad). A second rater copies the sheet to
-  `ml-rating-sample-<name>.csv`. The next run summarises all sheets and compares them with
-  the true fields. The sheet is written only when it is missing, so ratings are never
-  overwritten.
+- **Random starts.** The clusters again with 4 other sets of 10 KMeans starts, to show how
+  much the result depends on them.
+- **Fresh data.** The generator run in memory with seeds 1, 2 and 3 (never used for tuning),
+  and the three features scored with every setting unchanged.
+- **Human-rated sample, once rated.** 30 random matches in `docs/report/ml-rating-sample.csv`,
+  without the true fields, so raters stay blind. Raters fill in `rating` (2 good, 1 partly,
+  0 bad), one sheet each as `ml-rating-sample-<name>.csv`. The section appears in the
+  document only once at least one rating is filled in. The sheet is written only when it is
+  missing, so ratings are never overwritten.
 
-Results on the synced seed (2,050 profiles):
+**Reproducible.** The header prints the number of live profiles and a fingerprint of their
+ids. The same profiles give the same document: the clusters no longer depend on the row
+order or the number of CPU cores (see `clusters.py`). A database with another sync state has
+another fingerprint, and its numbers differ.
 
-| | Random | Same sector | Ours |
-|---|---|---|---|
-| Similar: top 10 from the same field | 9.7% | 85.4% | 97.5% |
-| Partners: top 10 from a needed field | 26.3% | 6.1% | 94.5% |
-| Clusters: NMI | 0.008 | 0.774 | 0.999 |
+Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
 
-At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and partners to 92.5% and
-91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489, because a misspelt need
-matches no offer.
+| | Random | Same sector | Ours | Fresh seeds 1–3 |
+|---|---|---|---|---|
+| Similar: top 10 from the same field | 9.7% | 85.4% | 97.5% | 97.0–97.4% |
+| Partners: top 10 from a needed field | 26.3% | 6.1% | 94.5% | 93.0–93.9% |
+| Clusters: NMI | 0.008 | 0.774 | 0.997–0.999 | 0.985–0.997 |
+
+The clusters' NMI is a range over 5 sets of random starts: four give 0.999 (purity 100.0%),
+one gives 0.997 (99.9%). At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
+partners to 92.5% and 91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489,
+because a misspelt need matches no offer.
 
 ## LSH benchmark: ground truth (day 8)
 

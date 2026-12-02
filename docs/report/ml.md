@@ -91,8 +91,9 @@ The boosts cost little accuracy and changed the mix a lot: same-region partners 
   times. The brief asks for clusters by "sector, content and skills". The sector code also
   bridges languages: with text alone, some fields split into a Greek and an English
   cluster.
-- **The sector weight.** Weight ×3 matched the true fields best on the seed (NMI 0.999).
-  Weights ×1, ×2 and ×4 gave 0.93, 0.98 and 0.93.
+- **The sector weight** was chosen on the seed's true fields: ×3 matched them best (NMI
+  0.999), and ×1, ×2 and ×4 gave 0.93, 0.98 and 0.93. Section 3 checks the choice on freshly
+  generated data.
 - **Choosing k.** KMeans with cosine distance runs for k = 4 to 12, with 10 random starts
   each. The best silhouette score picks the start and then k.
 - **Labels.** Each cluster is named after its 3 most distinctive words: those where its
@@ -106,6 +107,16 @@ The numbers below were measured on the database after both syncs (2,050 profiles
 the seed's true fields, which the models never see. `docs/report/ml-examples.md` lists good
 and bad examples, each picked by a fixed rule rather than by hand.
 
+**What these scores can show.** The profiles, their true fields and the rule for which field
+needs which all come from our seed generator. So each score measures how well a model
+recovers what the generator planted, not how good the matches would be on real listings:
+
+- similar profiles and clusters are judged by the generator's fields;
+- partners are judged by the same rule that wrote each profile's needs.
+
+The settings were also tuned on this seed. A fresh data set (below) checks the tuning. Only
+people judging real matches could check the rest.
+
 Each feature is compared with two baselines (`docs/report/ml-evaluation.md`):
 
 - **Random:** 10 random profiles, or random clusters.
@@ -115,7 +126,7 @@ Each feature is compared with two baselines (`docs/report/ml-evaluation.md`):
 |---|---|---|---|---|
 | Similar profiles | top-10 neighbours from the same field | 9.7% | 85.4% | 97.5% |
 | Potential partners | top-10 partners from a field the profile needs | 26.3% | 6.1% | 94.5% |
-| Clusters | NMI against the true fields | 0.008 | 0.774 | 0.999 |
+| Clusters | NMI against the true fields | 0.008 | 0.774 | 0.997–0.999 |
 
 - **Similar profiles.** The sector code alone is a strong baseline. The text adds 12 points,
   because several fields share a code (food and crafts both use "retail") and 9% of
@@ -123,10 +134,14 @@ Each feature is compared with two baselines (`docs/report/ml-evaluation.md`):
 - **Potential partners.** A business rarely needs its own sector, so the sector baseline
   falls below random. That is why partners are matched by needs against offers rather than
   by similarity. 1,832 of the 1,852 profiles with needs get a partner.
-- **Clusters.** Silhouette picks k = 10 (score 0.230). ARI is also 0.999, and only 1 of the
-  2,046 labelled profiles is in a cluster whose main field is not its own. The ten clusters
-  match the ten fields, with labels such as "finance · consulting · funding" and "tourism ·
-  hospitality · τουριστικές".
+- **Clusters.** Silhouette picks k = 10 (score 0.230). KMeans starts from random centres, so
+  we ran it with 5 different sets of 10 starts. Four give NMI 0.999, with 1 of the 2,046
+  labelled profiles in a cluster whose main field is not its own. One gives NMI 0.997
+  (purity 99.9%). The ten clusters match the ten fields, with labels such as "finance ·
+  consulting · funding" and "tourism · hospitality · τουριστικές".
+- **Same profiles, same numbers.** The clusters do not depend on the order in which the
+  database returns rows or on the number of CPU cores. The evaluation prints a fingerprint
+  of the profile ids, so a rerun shows whether it used the same profiles.
 
 Most "bad" matches come from profiles whose own text describes another field. For example, a
 guesthouse that lists "app prototypes" and "farm data platform" as its services gets
@@ -138,17 +153,24 @@ of every description, skill, service and need, and ran the three features again:
 | Typos added | Similar profiles | Potential partners | Profiles with a partner | Clusters: k / NMI |
 |---|---|---|---|---|
 | none | 97.5% | 94.5% | 1,832 | 10 / 0.999 |
-| 10% of words | 96.9% | 92.5% | 1,668 | 10 / 0.996 |
-| 30% of words | 95.2% | 91.9% | 1,489 | 12 / 0.967 |
+| 10% of words | 96.9% | 92.5% | 1,668 | 10 / 0.997 |
+| 30% of words | 95.2% | 91.9% | 1,489 | 11 / 0.964 |
 
 The rankings hardly change, because a misspelt word is too rare to become a feature and the
 other words still match. Coverage is what suffers: a need with a typo matches no offer, so
 at 10% typos 164 more profiles get no partner at all.
 
-**Human-rated sample.** `docs/report/ml-rating-sample.csv` holds 30 random matches: 10 similar
-profiles, 10 partners and 10 cluster assignments. Teammates rate each one (good, partly or
-bad) without seeing the true fields. Running `python -m smarthelix_ml.evaluate` again adds the
-results to `ml-evaluation.md`.
+**Fresh data, settings unchanged.** We ran the seed generator again with three seeds never
+used for tuning (2,000 profiles each) and scored the three features with every setting as it
+was:
+
+| Data set | Similar profiles | Potential partners | Clusters: k / NMI |
+|---|---|---|---|
+| Dev seed (tuned on) | 97.5% | 94.5% | 10 / 0.999 |
+| Fresh seeds 1, 2, 3 | 97.0–97.4% | 93.0–93.9% | 10–11 / 0.985–0.997 |
+
+The scores drop by about one point, so the settings were not fitted to one random draw. On
+one fresh seed, silhouette picks k = 11 and one field splits in two.
 
 **Limits.**
 
@@ -156,8 +178,9 @@ results to `ml-evaluation.md`.
   profiles rarely match. Multilingual embeddings would fix this.
 - **Typos in needs.** A misspelt need such as "soical media management" matches nothing.
   Fuzzy matching of needs would recover them.
-- **Synthetic data.** The seed follows its fields closely, so the near-perfect cluster
-  scores partly reflect the data. Real listings are messier.
+- **Graded by the generator.** All three scores use labels from the generator that made the
+  data, and its fields are far apart. Real listings are messier, so expect lower scores on
+  them.
 
 ### Exact search against LSH on one million vectors
 

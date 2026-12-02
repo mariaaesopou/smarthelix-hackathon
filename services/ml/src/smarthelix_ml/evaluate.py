@@ -1,20 +1,25 @@
-"""Evaluation against baselines, noisy text and human ratings (architecture rule 19).
+"""Evaluation against baselines, noisy text and a fresh data set (architecture rule 19).
 
     python -m smarthelix_ml.evaluate      (from services/ml/src, stack up, seeds loaded and synced)
 
-Writes docs/report/ml-evaluation.md with three parts:
+Writes docs/report/ml-evaluation.md:
 
 1. Baselines. The three features against a random baseline and a same-sector baseline, on the
    same profiles and measured the same way as in ml-examples.md.
 2. Noisy text. The same measures after typos are added to a share of the words, the way real
    listings are misspelt.
-3. Human-rated sample. 30 matches picked at random (10 similar profiles, 10 partners, 10 cluster
-   assignments) in docs/report/ml-rating-sample.csv. Teammates fill in the `rating` column
-   (2 = good, 1 = partly, 0 = bad) without seeing the true fields; the next run summarises them.
-   The sample is written only once, so a new run never overwrites the ratings.
+3. A fresh data set. The seed generator run again with other random seeds, in memory, and the
+   three features scored with every setting left as it was tuned on the dev seed. This checks
+   that the settings were not fitted to one random draw.
+4. Human-rated sample, only once someone has rated it. 30 matches picked at random (10 similar
+   profiles, 10 partners, 10 cluster assignments) in docs/report/ml-rating-sample.csv. Raters fill
+   in the `rating` column (2 = good, 1 = partly, 0 = bad) without seeing the true fields (in Excel,
+   save as "CSV UTF-8"); with several raters, one sheet each as ml-rating-sample-<name>.csv. The next
+   run summarises them. The sheet is written only once, so a new run never overwrites ratings.
 
-The true fields come from the seed generator (benchmarks/ground_truth/seed_profiles.csv) and are
-read here only, never by the models.
+The true fields, and which field needs which (NEED_LINKS), come from the same generator that
+wrote the profiles, so every score here measures how well the models recover what the generator
+planted, not how good the matches are on real listings. The models never read the labels.
 """
 
 import argparse
@@ -26,7 +31,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .examples import DEFAULT_TRUTH, REPO, _table, need_links, nmi_ari
+from .examples import DEFAULT_TRUTH, REPO, _table, fingerprint, generator, need_links, nmi_ari
+from .schema import PROFILE_COLUMNS, PROFILE_SCHEMA
 
 DEFAULT_OUT = REPO / "docs" / "report" / "ml-evaluation.md"
 DEFAULT_SAMPLE = REPO / "docs" / "report" / "ml-rating-sample.csv"
@@ -34,6 +40,9 @@ K = 10                       # top-k judged, as in the report
 NOISE_RATES = (0.1, 0.3)     # share of words given a typo
 SAMPLE_PER_KIND = 10
 SEED = 42
+FRESH_SEEDS = (1, 2, 3)      # generator seeds never used for tuning (the dev seed is 42)
+FRESH_COUNT = 2000
+START_SEEDS = (42, 52, 62, 72, 82)  # KMeans tries seed .. seed + 9, so these never share a start
 RATING_COLUMNS = ["item", "kind", "profile_id", "match_id", "profile", "match", "why", "rating", "note"]
 
 
@@ -65,6 +74,21 @@ def noisy_profiles(profiles, rate: float, seed: int = SEED):
             d[c] = [add_typos(x, rate, rng) for x in (d[c] or [])]
         rows.append(d)
     return profiles.sparkSession.createDataFrame(rows, profiles.schema)
+
+
+# ---------------------------------------------------------------- a fresh data set
+def fresh_data(spark, seed: int, count: int = FRESH_COUNT):
+    """`count` new profiles from the seed generator with random seed `seed`, and their true fields.
+
+    The same calls as the generator's main(), without the planted duplicates, kept in memory so
+    the dev database is never touched.
+    """
+    gen = generator()
+    rng, keys, used = random.Random(seed), list(gen.ARCHETYPES), set()
+    made = [gen.make_profile(rng, i, keys[i % len(keys)], used) for i in range(1, count + 1)]
+    rows = [tuple(str(p["id"]) if c == "id" else p[c] for c in PROFILE_COLUMNS) for p in made]
+    field = pd.Series({str(p["id"]): p["archetype"] for p in made}, name="archetype")
+    return spark.createDataFrame(rows, PROFILE_SCHEMA), field
 
 
 # ---------------------------------------------------------------- measures
@@ -177,13 +201,8 @@ def rating_sample(models: dict, info: pd.DataFrame, field: pd.Series, n: int = S
 
 
 def rating_summary(sample: pd.DataFrame, field: pd.Series, links: dict, models: dict) -> list[str]:
-    """Markdown lines summarising the filled-in ratings, or how to fill them in."""
+    """Markdown lines summarising the filled-in ratings (rows without a rating are skipped)."""
     rated = sample[pd.to_numeric(sample["rating"], errors="coerce").notna()].copy()
-    if rated.empty:
-        return ["Not rated yet. Each teammate fills in the `rating` column of `docs/report/ml-rating-sample.csv` "
-                "(2 = good match, 1 = partly, 0 = bad) without looking at the true fields "
-                "(in Excel, save it as \"CSV UTF-8\"), then this command is run again. With several raters, "
-                "put one sheet per rater next to it as `ml-rating-sample-<name>.csv`.", ""]
     rated["rating"] = pd.to_numeric(rated["rating"])
     clusters = models["assignment"]["cluster_id"]
     main_field = clusters.to_frame().join(field.rename("f"), how="inner").dropna() \
@@ -218,9 +237,16 @@ def load_ratings(sample_path: Path) -> pd.DataFrame | None:
 
 
 # ---------------------------------------------------------------- the document
+def _rated(ratings: pd.DataFrame | None) -> bool:
+    return ratings is not None and pd.to_numeric(ratings["rating"], errors="coerce").notna().any()
+
+
 def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, noise_rates=NOISE_RATES,
-          ratings: pd.DataFrame | None = None) -> tuple[str, pd.DataFrame]:
+          ratings: pd.DataFrame | None = None, start_seeds=START_SEEDS, fresh_seeds=FRESH_SEEDS,
+          fresh_count: int = FRESH_COUNT) -> tuple[str, pd.DataFrame]:
     """The evaluation document as Markdown, and the rating sample drawn from this run."""
+    from .clusters import cluster_profiles
+
     profiles = profiles.cache()
     info = profiles.select("id", "name", "type", "sector", "region", "needs", "skills", "services") \
         .toPandas().set_index("id")
@@ -229,7 +255,9 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
     field = truth["archetype"].reindex(info.index)
     links = need_links()
     with_needs = info[info["needs"].map(len) > 0].index
-    clean = run_models(profiles, cluster_settings)
+    settings = dict(cluster_settings or {})
+    first = {**settings, "seed": start_seeds[0]} if start_seeds else settings
+    clean = run_models(profiles, first)
     ours = measure(clean, field, links, len(with_needs))
 
     rnd_sim = same_field_share(random_pairs(info.index, info.index), field)
@@ -260,15 +288,53 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
                                               f"Partners: top-{K} needed field", "Profiles with a partner",
                                               "Clusters: k / NMI"])
 
+    n_init = settings.get("n_init", 10)
+    starts = []
+    for i, seed in enumerate(start_seeds):
+        r = clean["clusters"] if i == 0 else cluster_profiles(profiles, **{**settings, "seed": seed})
+        nmi, ari, purity = cluster_scores(r.assignments.toPandas().set_index("profile_id")["cluster_id"], field)
+        starts.append((f"{seed} to {seed + n_init - 1}", r.k, f"{r.silhouette:.3f}", f"{nmi:.3f}", f"{ari:.3f}",
+                       pct(purity)))
+    starts = pd.DataFrame(starts, columns=["Random starts (seeds)", "k", "Silhouette", "NMI", "ARI", "Purity"])
+
+    fresh_rows = [("dev seed (42), in the database", f"{len(info):,}", pct(ours["similar"]), pct(ours["partners"]),
+                   f"{ours['k']} / {ours['nmi']:.3f} / {ours['purity']:.1%}")]
+    for seed in fresh_seeds:
+        df, f_field = fresh_data(profiles.sparkSession, seed, fresh_count)
+        f_needs = int(df.where("size(needs) > 0").count())
+        m = measure(run_models(df, first), f_field, links, f_needs)
+        fresh_rows.append((f"fresh seed {seed}", f"{fresh_count:,}", pct(m["similar"]), pct(m["partners"]),
+                           f"{m['k']} / {m['nmi']:.3f} / {m['purity']:.1%}"))
+    fresh = pd.DataFrame(fresh_rows, columns=["Data set", "Profiles", f"Similar: top-{K} same field",
+                                              f"Partners: top-{K} needed field", "Clusters: k / NMI / purity"])
+
     sample = rating_sample(clean, info, field)
     out = [
-        "# ML evaluation: baselines, noisy text and a human-rated sample",
+        "# ML evaluation: baselines, noisy text and fresh data",
         "",
         f"Generated by `python -m smarthelix_ml.evaluate` on {dt.date.today().isoformat()} from {len(info):,} "
-        "live profiles (architecture rule 19). Do not edit by hand; run the command again.",
+        f"live profiles, id fingerprint `{fingerprint(info.index)}` (architecture rule 19). A run on other "
+        "profiles (a different seed or sync state) has another fingerprint and other numbers. Do not edit "
+        "by hand; run the command again.",
         "",
         f"Judged against the seed generator's true fields ({int(field.notna().sum()):,} of {len(info):,} profiles "
-        "labelled), which the models never see. Random draws use a fixed seed, so every run gives the same table.",
+        "labelled), which the models never see. Random draws use fixed seeds, and the clusters do not depend on "
+        "the row order or the number of CPU cores, so the same profiles give the same tables.",
+        "",
+        "## What these numbers can and cannot show",
+        "",
+        "The profiles, their true fields and the list of which field needs which (`NEED_LINKS`) all come from "
+        "the same seed generator. So every score below measures how well a model recovers the structure the "
+        "generator planted, not how good the matches would be on real listings:",
+        "",
+        "- **Similar profiles** are judged by the generator's fields, and its vocabulary keeps the fields "
+        "far apart.",
+        "- **Potential partners** are judged by `NEED_LINKS`, the same rule that wrote each profile's needs.",
+        "- **Clusters** are judged by the fields too, and the sector code they use follows the fields closely.",
+        "",
+        "The settings (a word must be in 4 profiles, sector weight 3, 10 KMeans starts, the partner formula) "
+        "were also chosen on this seed. The fresh data sets below test that part: same generator, new random "
+        "draws, settings unchanged. Real listings would need people to judge the matches.",
         "",
         "## Baselines",
         "",
@@ -285,13 +351,27 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
         "",
         _table(noise),
         "",
-        "## Human-rated sample",
+        "## How much the random starts matter",
         "",
-        f"{len(sample)} matches picked at random from labelled profiles ({SAMPLE_PER_KIND} each of similar "
-        "profiles, partners and clusters), in `docs/report/ml-rating-sample.csv`.",
+        f"KMeans starts from random centres. The clusters above use starts {start_seeds[0]} to "
+        f"{start_seeds[0] + n_init - 1}. With other starts, on the same profiles:" if start_seeds else "",
+        "",
+        _table(starts),
+        "",
+        "## A fresh data set, settings unchanged",
+        "",
+        f"The seed generator run again with seeds it was never tuned on ({fresh_count:,} profiles each, "
+        "without the planted duplicates), and the three features run with every setting as it is.",
+        "",
+        _table(fresh),
         "",
     ]
-    out += rating_summary(sample if ratings is None else ratings, field, links, clean)
+    if _rated(ratings):
+        out += ["## Human-rated sample", "",
+                f"{len(sample)} matches picked at random from labelled profiles ({SAMPLE_PER_KIND} each of similar "
+                "profiles, partners and clusters), in `docs/report/ml-rating-sample.csv`, rated without the true "
+                "fields.", ""]
+        out += rating_summary(ratings, field, links, clean)
     return "\n".join(out), sample
 
 
