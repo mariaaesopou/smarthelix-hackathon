@@ -49,7 +49,8 @@ def test_ids_are_renumbered_by_size_largest_first(spark):
 def test_labels_use_distinctive_words_sector_names_and_accents(spark):
     a = by_profile(cluster_profiles(groups(spark), **FAST))
     bakery, web = a["b0"][1], a["w0"][1]
-    assert "food" in bakery and "ψωμί" in bakery.split(" · ") + [bakery]   # accented spelling kept
+    # The three bakery words tie, so the two after "food" are the first alphabetically, every time.
+    assert bakery == "food · αρτοποιία · ζαχαροπλαστική"                    # accented spelling kept
     assert "it services" in web                                            # sector code shown as a name
     assert not ({"react", "javascript", "frontend"} & set(bakery.split(" · ")))
 

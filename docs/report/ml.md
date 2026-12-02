@@ -78,7 +78,8 @@ on real listings.
   worse than random. The fair opponent is the simple rule our dev seed used (the profiles that
   offer most of A's needs): ours beats it by 3.6 points.
 - **Clusters.** Silhouette picks k = 10 (0.230), matching the ten fields, with labels such as
-  "finance · consulting · funding". Five sets of random starts give NMI 0.997 to 0.999.
+  "finance · consulting · funding". Five sets of random starts give 0.999; one gave 0.997
+  before a tiny numeric fix, so we quote 0.997–0.999.
 
 **Robustness.** The same settings on three freshly generated data sets (seeds never used for
 tuning), and on the seed with typos (two neighbouring letters swapped) in 10% or 30% of words:
@@ -91,12 +92,11 @@ tuning), and on the seed with typos (two neighbouring letters swapped) in 10% or
 | 30% typos | 95.2% | 91.9% | 0.964 |
 
 Fresh data costs about one point, so the settings were not fitted to one draw. Typos hardly
-move the rankings, because a misspelt word is too rare to count, but a misspelt need matches
-no offer: at 10% typos, 164 more profiles get no partner.
+move the rankings, but a misspelt need matches no offer: at 10% typos, 164 more profiles get
+no partner.
 
 **Limits.** TF-IDF matches identical words only, so Greek-only and English-only profiles
-rarely match (multilingual embeddings would fix this). Misspelt needs need fuzzy matching.
-Real listings are messier than the generator's fields, so expect lower scores on them.
+rarely match (multilingual embeddings would fix this), and misspelt needs need fuzzy matching.
 
 ### Exact search against LSH on one million vectors
 

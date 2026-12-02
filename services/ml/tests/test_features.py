@@ -40,6 +40,14 @@ def test_default_min_df_drops_typos_shared_by_up_to_three_profiles(spark):
     assert vocabulary(model) == ["web"]
 
 
+def test_vocabulary_is_alphabetical_whatever_the_row_order(spark):
+    # Spark orders words by count, and equal counts in task order; sorted, it never varies.
+    rows = [(f"p{i}", ["zebra", "apple", "mango"] + (["web"] if i < 2 else [])) for i in range(6)]
+    a = vocabulary(featurize(spark, rows, min_df=1)[1])
+    b = vocabulary(featurize(spark, rows[::-1], min_df=1)[1])
+    assert a == b == ["apple", "mango", "web", "zebra"]
+
+
 def test_min_df_as_fraction(spark):
     rows = [(f"p{i}", ["web"] + (["rare"] if i == 0 else [])) for i in range(10)]
     _, model = featurize(spark, rows, min_df=0.2)  # at least 20% of 10 profiles

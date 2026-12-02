@@ -164,7 +164,7 @@ Top partner Αρτοποιείο Lyra's own text, skills: υγιεινή τρο�
 
 ## Clusters
 
-k = 10, chosen by silhouette from 4 to 12: k=4: 0.099, k=5: 0.121, k=6: 0.143, k=7: 0.169, k=8: 0.187, k=9: 0.211, k=10: 0.230, k=11: 0.207, k=12: 0.226
+k = 10, chosen by silhouette from 4 to 12: k=4: 0.099, k=5: 0.121, k=6: 0.143, k=7: 0.165, k=8: 0.187, k=9: 0.211, k=10: 0.230, k=11: 0.207, k=12: 0.226
 
 | cluster | label | profiles | examples | main field | purity |
 |---|---|---|---|---|---|

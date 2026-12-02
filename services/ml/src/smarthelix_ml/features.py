@@ -20,7 +20,7 @@ Why these choices:
 """
 
 from pyspark.ml import PipelineModel
-from pyspark.ml.feature import IDF, CountVectorizer, Normalizer
+from pyspark.ml.feature import IDF, CountVectorizer, CountVectorizerModel, Normalizer
 from pyspark.sql import DataFrame
 
 DEFAULT_MIN_DF = 4
@@ -42,12 +42,16 @@ def build_features(
     """
     tf, tfidf = f"__{output_col}_tf", f"__{output_col}_tfidf"
     counter = CountVectorizer(inputCol=input_col, outputCol=tf, minDF=min_df, vocabSize=vocab_size)
-    counts = counter.fit(df)
-    if not counts.vocabulary:  # Spark would fail later with only "requirement failed"
+    fitted = counter.fit(df)
+    if not fitted.vocabulary:  # Spark would fail later with only "requirement failed"
         raise ValueError(
             f"no word appears in at least min_df={min_df} profiles, so the vocabulary is "
             "empty; load more profiles (e.g. seeds/002_profiles.sql) or lower min_df"
         )
+    # Spark orders the vocabulary by count, and words with the same count in the order its
+    # tasks finish, which can differ between runs and machines. Sorted, the same profiles
+    # always give the same vector positions (and the same cluster labels).
+    counts = CountVectorizerModel.from_vocabulary(sorted(fitted.vocabulary), inputCol=input_col, outputCol=tf)
     weighted = IDF(inputCol=tf, outputCol=tfidf).fit(counts.transform(df))
     model = PipelineModel(
         stages=[counts, weighted, Normalizer(inputCol=tfidf, outputCol=output_col, p=2.0)]

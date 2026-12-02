@@ -112,7 +112,9 @@ def _label(centroids: np.ndarray, c: int, vocab: list[str], words: int, spelling
     others = np.delete(centroids, c, axis=0)
     distinct = centroids[c] - (others.mean(axis=0) if len(others) else 0)
     picked, seen = [], set()
-    for i in np.argsort(-distinct):
+    # Highest first; equal weights (to 12 decimals, so rounding noise cannot reorder them)
+    # in vocabulary order, which is alphabetical, so a tie always resolves the same way.
+    for i in np.lexsort((np.arange(len(distinct)), -np.round(distinct, 12))):
         if distinct[i] <= 0 or len(picked) == words:
             break
         shown = _display(vocab[i], spelling)

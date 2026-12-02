@@ -163,7 +163,9 @@ on the same seed.
 
 **Reproducible.** The header prints the number of live profiles and a fingerprint of their
 ids. The same profiles give the same document: the clusters no longer depend on the row
-order or the number of CPU cores (see `clusters.py`). A database with another sync state has
+order or the number of CPU cores (see `clusters.py`), and the TF-IDF vocabulary is sorted
+alphabetically, so words with equal counts, and cluster labels that tie, never change places
+between runs (see `features.py`). A database with another sync state has
 another fingerprint, and its numbers differ.
 
 Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
@@ -174,8 +176,8 @@ Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
 | Partners: top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% | 93.0–93.9% |
 | Clusters: NMI | 0.009 | 0.774 | – | 0.997–0.999 | 0.985–0.997 |
 
-The clusters' NMI is a range over 5 sets of random starts: four give 0.999 (purity 100.0%),
-one gives 0.997 (99.9%). At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
+All 5 sets of random starts give NMI 0.999 (purity 100.0%). Before the vocabulary was
+sorted, one set gave 0.997 (99.9%): a tiny numeric change can tip KMeans, so quote 0.997–0.999. At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
 partners to 92.5% and 91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489,
 because a misspelt need matches no offer.
 
