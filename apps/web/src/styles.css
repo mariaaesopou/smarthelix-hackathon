@@ -803,19 +803,19 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 
 /* COMPACT: while the listings are scrolled (hooks/compactSearch.ts). Search box, type toggles,
    result count and active filter chips stay; title and dropdowns fold away. */
-.compact .collapsible { grid-template-rows: 0fr; }
+[data-compact] .collapsible { grid-template-rows: 0fr; }
 /* Hidden parts cannot be tabbed into once folded. */
-.compact .collapsible-inner { visibility: hidden; }
-.compact .search-toolbar { padding-block: 0 8px; row-gap: 8px; }
-.compact .filters-panel { padding-top: 8px; }
-.compact .active-filters { margin-top: 0; }
+[data-compact] .collapsible-inner { visibility: hidden; }
+[data-compact] .search-toolbar { padding-block: 0 8px; row-gap: 8px; }
+[data-compact] .filters-panel { padding-top: 8px; }
+[data-compact] .active-filters { margin-top: 0; }
 /* No chips: the filter row disappears entirely. */
-.compact .search-toolbar:not(:has(.active-filters)) { row-gap: 0; }
-.compact .filters-panel:not(:has(.active-filters)) { padding-top: 0; border-top-color: transparent; }
+[data-compact] .search-toolbar:not(:has(.active-filters)) { row-gap: 0; }
+[data-compact] .filters-panel:not(:has(.active-filters)) { padding-top: 0; border-top-color: transparent; }
 
 /* "Filters" button: only in the compact bar, opens it again. */
 .filters-toggle { display: none; gap: 6px; }
-.compact .filters-toggle { display: inline-flex; animation: vt-fade-in 0.32s ease-out both; }
+[data-compact] .filters-toggle { display: inline-flex; animation: vt-fade-in 0.32s ease-out both; }
 .filters-toggle-count {
     min-width: 18px;
     padding: 0 5px;
@@ -1360,7 +1360,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
         animation: vt-fade-in 0.25s ease both;
     }
     .filters-collapsible,
-    .compact .filters-collapsible {
+    [data-compact] .filters-collapsible {
         position: fixed;
         inset: auto 0 0 0;
         z-index: 150;
@@ -1388,7 +1388,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
         transition: transform 0.38s var(--browse-ease), visibility 0s;
     }
     .filters-collapsible > .collapsible-inner,
-    .compact .filters-collapsible > .collapsible-inner { overflow: visible; visibility: inherit; padding: 6px var(--gap) calc(var(--gap) + env(safe-area-inset-bottom)); }
+    [data-compact] .filters-collapsible > .collapsible-inner { overflow: visible; visibility: inherit; padding: 6px var(--gap) calc(var(--gap) + env(safe-area-inset-bottom)); }
     .filters-collapsible .filters-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .sheet-head {
         display: flex;

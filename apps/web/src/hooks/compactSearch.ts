@@ -8,7 +8,8 @@ import {useCallback, useEffect, useRef, useState, type RefObject} from "react";
 // How it moves (FLIP): the bar changes size in one step, then the listings below glide from
 // where they were to where they now are, with a transform only. Nothing is laid out again
 // while it moves, so it stays smooth on slow machines, and React does not re-render: the
-// `compact` class is set on .search-top directly.
+// `data-compact` attribute is set on .search-top directly. An attribute and not a class:
+// React rewrites className whenever it changes, but never touches attributes it does not set.
 
 const GLIDE_MS = 420;
 // The same long, soft landing as opening a profile (--browse-ease), so the page moves one way.
@@ -45,9 +46,14 @@ export function useCompactSearch(listRef: RefObject<HTMLElement | null>) {
             const below = page?.querySelector<HTMLElement>(".browse");
             if (!bar) return;
 
+            // "Before" is where the listings are on screen now, part-way through an earlier glide
+            // if one is still running. Stop that glide before measuring "after", so the new one
+            // starts exactly from there instead of jumping by what the old one had left.
             const before = below?.getBoundingClientRect().top ?? 0;
-            bar.classList.toggle("compact", next);
-            // The class changes without a render, so the Filters button's state is set here too:
+            below?.getAnimations().forEach((a) => a.cancel());
+            bar.querySelectorAll<HTMLElement>(".collapsible-inner").forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+            bar.toggleAttribute("data-compact", next);
+            // The attribute changes without a render, so the Filters button's state is set here too:
             // never "expanded" while the filters are folded away.
             const toggle = bar.querySelector<HTMLElement>(".filters-toggle");
             toggle?.setAttribute("aria-expanded", String(!next && toggle.dataset.filtersOpen === "true"));
@@ -57,7 +63,6 @@ export function useCompactSearch(listRef: RefObject<HTMLElement | null>) {
             // First / Last / Invert / Play: start the listings where they were, then let them go.
             const delta = before - below.getBoundingClientRect().top;
             if (Math.abs(delta) < 1) return;
-            below.getAnimations().forEach((a) => a.cancel());
             below.animate([{transform: `translateY(${delta}px)`}, {transform: "none"}], {
                 duration: GLIDE_MS,
                 easing: GLIDE_EASE,

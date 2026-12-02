@@ -10,6 +10,7 @@ import {useModalSheet} from "../hooks/modalSheet";
 import SearchFilters from "../components/SearchFilters";
 import {nextTrail, TrailPanel, trailCurrent, type Trail, type TrailProfile, type TrailVia} from "../components/Trail";
 import Pagination from "../components/Pagination";
+import {num} from "../components/numbers";
 
 // Browse view: full-width search bar on top. With no profile open the listings fill a grid;
 // opening one eases the grid into a left column and shows the profile on the right.
@@ -154,7 +155,7 @@ export default function SearchPage() {
                     <p className={`results-count${refreshing ? " is-refreshing" : ""}`} aria-live="polite">
                         {error && !loading ? "No results" : !result ? "Searching…" : (
                             <>
-                                <strong>{result.total}</strong> {result.total === 1 ? "profile" : "profiles"} found
+                                <strong>{num(result.total)}</strong> {result.total === 1 ? "profile" : "profiles"} found
                             </>
                         )}
                     </p>
