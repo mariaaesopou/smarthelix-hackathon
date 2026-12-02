@@ -127,7 +127,7 @@ def build(profiles_spark, truth: pd.DataFrame | None, cluster_settings: dict | N
         par["ok"] = [(field(b) in links.get(field(a), [])) if field(a) and field(b) else np.nan
                      for a, b in zip(par.profile_id, par.partner_id)]
         top10 = lambda d: d[d["rank"] <= 10]["ok"].mean()  # noqa: E731
-        lab = ass.join(info["archetype"], how="inner")
+        lab = ass.join(info["archetype"], how="inner").dropna(subset=["archetype"])  # unlabelled: not judged
         nmi, ari = nmi_ari(lab["archetype"], lab["cluster_id"])
         purity = lab.groupby("cluster_id")["archetype"].agg(lambda x: x.value_counts().iloc[0]).sum() / len(lab)
         rows += [("Similar profiles", "top-10 neighbours from the same field", f"{top10(sim):.1%}"),

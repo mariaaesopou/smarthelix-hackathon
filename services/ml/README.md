@@ -132,6 +132,34 @@ field (the generator mixes in other fields' terms, like padded real listings): t
 follow the text, not the business's name. The document prints that text under each bad
 example.
 
+## Evaluation: baselines, noisy text, human ratings (rule 19)
+
+`python -m smarthelix_ml.evaluate` (from `src/`, same database as the examples) writes
+`docs/report/ml-evaluation.md`, measured the same way as the examples:
+
+- **Baselines.** Each feature against random picks and against "same sector code" picks
+  (10 per profile, or one cluster per code), with a fixed random seed.
+- **Noisy text.** The features run again after typos (two neighbouring letters swapped) are
+  added to 10% and 30% of the words in the description, skills, services and needs.
+- **Human-rated sample.** 30 random matches (10 similar, 10 partners, 10 clusters) in
+  `docs/report/ml-rating-sample.csv`, without the true fields, so raters stay blind.
+  Teammates fill in `rating` (2 good, 1 partly, 0 bad). A second rater copies the sheet to
+  `ml-rating-sample-<name>.csv`. The next run summarises all sheets and compares them with
+  the true fields. The sheet is written only when it is missing, so ratings are never
+  overwritten.
+
+Results on the synced seed (2,050 profiles):
+
+| | Random | Same sector | Ours |
+|---|---|---|---|
+| Similar: top 10 from the same field | 9.7% | 85.4% | 97.5% |
+| Partners: top 10 from a needed field | 26.3% | 6.1% | 94.5% |
+| Clusters: NMI | 0.008 | 0.774 | 0.999 |
+
+At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and partners to 92.5% and
+91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489, because a misspelt need
+matches no offer.
+
 ## LSH benchmark: ground truth (day 8)
 
 ```bash

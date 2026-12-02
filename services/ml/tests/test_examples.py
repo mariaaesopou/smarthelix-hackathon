@@ -54,6 +54,7 @@ def test_document_with_labels_judges_matches_and_skips_unlabelled_profiles(spark
     assert "✓" in doc and "18 of 19 profiles labelled" in doc
     assert "**Demo Web**" not in doc   # never picked as an example: it has no true field
     assert "top-10 neighbours from the same field" in doc
+    assert "| 1.000 / 1.000 / 100.0% |" in doc   # the unlabelled profile does not count as a wrong cluster
 
 
 def test_document_without_labels_falls_back_to_scores(spark):

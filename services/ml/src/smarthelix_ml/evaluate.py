@@ -1,0 +1,324 @@
+"""Evaluation against baselines, noisy text and human ratings (architecture rule 19).
+
+    python -m smarthelix_ml.evaluate      (from services/ml/src, stack up, seeds loaded and synced)
+
+Writes docs/report/ml-evaluation.md with three parts:
+
+1. Baselines. The three features against a random baseline and a same-sector baseline, on the
+   same profiles and measured the same way as in ml-examples.md.
+2. Noisy text. The same measures after typos are added to a share of the words, the way real
+   listings are misspelt.
+3. Human-rated sample. 30 matches picked at random (10 similar profiles, 10 partners, 10 cluster
+   assignments) in docs/report/ml-rating-sample.csv. Teammates fill in the `rating` column
+   (2 = good, 1 = partly, 0 = bad) without seeing the true fields; the next run summarises them.
+   The sample is written only once, so a new run never overwrites the ratings.
+
+The true fields come from the seed generator (benchmarks/ground_truth/seed_profiles.csv) and are
+read here only, never by the models.
+"""
+
+import argparse
+import datetime as dt
+import random
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .examples import DEFAULT_TRUTH, REPO, _table, need_links, nmi_ari
+
+DEFAULT_OUT = REPO / "docs" / "report" / "ml-evaluation.md"
+DEFAULT_SAMPLE = REPO / "docs" / "report" / "ml-rating-sample.csv"
+K = 10                       # top-k judged, as in the report
+NOISE_RATES = (0.1, 0.3)     # share of words given a typo
+SAMPLE_PER_KIND = 10
+SEED = 42
+RATING_COLUMNS = ["item", "kind", "profile_id", "match_id", "profile", "match", "why", "rating", "note"]
+
+
+# ---------------------------------------------------------------- noisy text
+def typo(word: str, rng: random.Random) -> str:
+    """Swap two neighbouring inner letters ("social" -> "soical"). Words under 4 letters stay."""
+    spots = [i for i in range(1, len(word) - 2) if word[i] != word[i + 1]]
+    if len(word) < 4 or not word.isalpha() or not spots:
+        return word
+    i = rng.choice(spots)
+    return word[:i] + word[i + 1] + word[i] + word[i + 2:]
+
+
+def add_typos(text: str | None, rate: float, rng: random.Random) -> str | None:
+    """Give each word a typo with probability `rate`."""
+    if not text or rate <= 0:
+        return text
+    return re.sub(r"\w+", lambda m: typo(m.group(), rng) if rng.random() < rate else m.group(), text)
+
+
+def noisy_profiles(profiles, rate: float, seed: int = SEED):
+    """The same profiles with typos in every text field the models read (name, sector and region stay)."""
+    rng = random.Random(seed)
+    rows = []
+    for r in profiles.orderBy("id").collect():
+        d = r.asDict()
+        d["description"] = add_typos(d["description"], rate, rng)
+        for c in ("skills", "services", "needs"):
+            d[c] = [add_typos(x, rate, rng) for x in (d[c] or [])]
+        rows.append(d)
+    return profiles.sparkSession.createDataFrame(rows, profiles.schema)
+
+
+# ---------------------------------------------------------------- measures
+def same_field_share(pairs: pd.DataFrame, field: pd.Series) -> float:
+    """Share of (profile_id, other_id) pairs where both are labelled and from the same field."""
+    a, b = pairs.profile_id.map(field), pairs.other_id.map(field)
+    known = a.notna() & b.notna()
+    return float((a[known] == b[known]).mean())
+
+
+def needed_field_share(pairs: pd.DataFrame, field: pd.Series, links: dict[str, list[str]]) -> float:
+    """Share of (profile_id, other_id) pairs where the other is from a field the profile needs."""
+    a, b = pairs.profile_id.map(field), pairs.other_id.map(field)
+    known = a.notna() & b.notna()
+    return float(np.mean([fb in links.get(fa, []) for fa, fb in zip(a[known], b[known])]))
+
+
+def cluster_scores(assignment: pd.Series, field: pd.Series) -> tuple[float, float, float]:
+    """NMI, ARI and purity of profile_id -> cluster against the true fields."""
+    lab = pd.DataFrame({"cluster": assignment}).join(field.rename("field"), how="inner").dropna()
+    nmi, ari = nmi_ari(lab["field"], lab["cluster"])
+    purity = lab.groupby("cluster")["field"].agg(lambda x: x.value_counts().iloc[0]).sum() / len(lab)
+    return float(nmi), float(ari), float(purity)
+
+
+# ---------------------------------------------------------------- baselines
+def random_pairs(ids, candidates, k: int = K, seed: int = SEED) -> pd.DataFrame:
+    """k random others for each profile in ids, drawn from candidates."""
+    rng = np.random.default_rng(seed)
+    cand = np.asarray(sorted(candidates))
+    rows = []
+    for pid in sorted(ids):
+        pool = cand[cand != pid]
+        for other in rng.choice(pool, size=min(k, len(pool)), replace=False):
+            rows.append((pid, other))
+    return pd.DataFrame(rows, columns=["profile_id", "other_id"])
+
+
+def same_sector_pairs(info: pd.DataFrame, ids, k: int = K, seed: int = SEED) -> pd.DataFrame:
+    """k random profiles with the same sector code; a profile without a sector gets k random ones."""
+    rng = np.random.default_rng(seed)
+    by_sector = {s: np.asarray(sorted(g.index)) for s, g in info.groupby("sector")}
+    everyone = np.asarray(sorted(info.index))
+    rows = []
+    for pid in sorted(ids):
+        sector = info.at[pid, "sector"]
+        pool = by_sector.get(sector, everyone) if sector else everyone
+        pool = pool[pool != pid]
+        for other in rng.choice(pool, size=min(k, len(pool)), replace=False):
+            rows.append((pid, other))
+    return pd.DataFrame(rows, columns=["profile_id", "other_id"])
+
+
+# ---------------------------------------------------------------- the models
+def run_models(profiles, cluster_settings: dict | None = None) -> dict:
+    """The three features on these profiles, as pandas frames."""
+    from .clusters import cluster_profiles
+    from .partners import compute_partners
+    from .similarity import compute_similar
+
+    sim = compute_similar(profiles).toPandas()
+    par = compute_partners(profiles).toPandas()
+    clu = cluster_profiles(profiles, **(cluster_settings or {}))
+    return {"similar": sim, "partners": par, "clusters": clu,
+            "assignment": clu.assignments.toPandas().set_index("profile_id")}
+
+
+def measure(models: dict, field: pd.Series, links: dict, with_needs: int) -> dict:
+    sim = models["similar"].query("rank <= @K").rename(columns={"similar_id": "other_id"})
+    par = models["partners"].query("rank <= @K").rename(columns={"partner_id": "other_id"})
+    nmi, ari, purity = cluster_scores(models["assignment"]["cluster_id"], field)
+    return {"similar": same_field_share(sim, field), "partners": needed_field_share(par, field, links),
+            "covered": f"{par.profile_id.nunique():,} of {with_needs:,}", "k": models["clusters"].k,
+            "silhouette": models["clusters"].silhouette, "nmi": nmi, "ari": ari, "purity": purity}
+
+
+# ---------------------------------------------------------------- human-rated sample
+def _text(info: pd.DataFrame, pid: str) -> str:
+    r = info.loc[pid]
+    parts = [f"{r['type']}, {r['sector'] or 'no sector'}, {r['region'] or 'no region'}",
+             f"skills: {', '.join(r['skills']) or '-'}", f"services: {', '.join(r['services']) or '-'}"]
+    if len(r["needs"]):
+        parts.append(f"needs: {', '.join(r['needs'])}")
+    return f"{r['name']} ({'; '.join(parts)})"
+
+
+def rating_sample(models: dict, info: pd.DataFrame, field: pd.Series, n: int = SAMPLE_PER_KIND,
+                  seed: int = SEED) -> pd.DataFrame:
+    """n random similar pairs, n random partner pairs and n random cluster assignments, labelled profiles only."""
+    rng = np.random.default_rng(seed)
+    labelled = set(field.dropna().index)
+    rows = []
+    sim = models["similar"].query("rank <= @K")
+    sim = sim[sim.profile_id.isin(labelled) & sim.similar_id.isin(labelled)].sort_values(["profile_id", "rank"])
+    for _, r in sim.iloc[rng.choice(len(sim), size=min(n, len(sim)), replace=False)].iterrows():
+        rows.append(("similar profile", r.profile_id, r.similar_id, _text(info, r.profile_id),
+                     _text(info, r.similar_id), f"rank {r['rank']}, score {float(r.score):.3f}"))
+    par = models["partners"].query("rank <= @K")
+    par = par[par.profile_id.isin(labelled) & par.partner_id.isin(labelled)].sort_values(["profile_id", "rank"])
+    for _, r in par.iloc[rng.choice(len(par), size=min(n, len(par)), replace=False)].iterrows():
+        rows.append(("potential partner", r.profile_id, r.partner_id, _text(info, r.profile_id),
+                     _text(info, r.partner_id), f"rank {r['rank']}, reasons {r.reasons}"))
+    ass = models["assignment"].loc[sorted(labelled & set(models["assignment"].index))]
+    for pid, r in ass.iloc[rng.choice(len(ass), size=min(n, len(ass)), replace=False)].iterrows():
+        rows.append(("cluster", pid, "", _text(info, pid), f"cluster {r.cluster_id}: {r.label}", "the cluster label"))
+    out = pd.DataFrame(rows, columns=["kind", "profile_id", "match_id", "profile", "match", "why"])
+    out.insert(0, "item", range(1, len(out) + 1))
+    out["rating"], out["note"] = "", ""
+    return out[RATING_COLUMNS]
+
+
+def rating_summary(sample: pd.DataFrame, field: pd.Series, links: dict, models: dict) -> list[str]:
+    """Markdown lines summarising the filled-in ratings, or how to fill them in."""
+    rated = sample[pd.to_numeric(sample["rating"], errors="coerce").notna()].copy()
+    if rated.empty:
+        return ["Not rated yet. Each teammate fills in the `rating` column of `docs/report/ml-rating-sample.csv` "
+                "(2 = good match, 1 = partly, 0 = bad) without looking at the true fields "
+                "(in Excel, save it as \"CSV UTF-8\"), then this command is run again. With several raters, "
+                "put one sheet per rater next to it as `ml-rating-sample-<name>.csv`.", ""]
+    rated["rating"] = pd.to_numeric(rated["rating"])
+    clusters = models["assignment"]["cluster_id"]
+    main_field = clusters.to_frame().join(field.rename("f"), how="inner").dropna() \
+        .groupby("cluster_id")["f"].agg(lambda x: x.value_counts().index[0])
+
+    def labelled_ok(r):
+        """What the true fields say about the same match, to compare with the human rating."""
+        a = field.get(r.profile_id)
+        if r.kind == "similar profile":
+            return a == field.get(r.match_id)
+        if r.kind == "potential partner":
+            return field.get(r.match_id) in links.get(a, [])
+        return main_field.get(clusters.get(r.profile_id)) == a
+    rated["labels say good"] = [labelled_ok(r) for r in rated.itertuples()]
+    rows = []
+    for kind, g in rated.groupby("kind", sort=False):
+        good = g["rating"] >= 2
+        rows.append((kind, len(g), f"{good.mean():.0%}", f"{(g['rating'] >= 1).mean():.0%}",
+                     f"{(good == g['labels say good']).mean():.0%}"))
+    table = pd.DataFrame(rows, columns=["Kind", "Ratings", "Good (2)", "At least partly (≥1)",
+                                        "Agree with the true fields"])
+    return [_table(table), ""]
+
+
+def load_ratings(sample_path: Path) -> pd.DataFrame | None:
+    """The main sheet plus any per-rater sheets (ml-rating-sample-<name>.csv) stacked together."""
+    sheets = [p for p in [sample_path, *sorted(sample_path.parent.glob(sample_path.stem + "-*.csv"))] if p.exists()]
+    if not sheets:
+        return None
+    read = lambda p: pd.read_csv(p, dtype=str, keep_default_na=False, encoding="utf-8-sig")  # noqa: E731
+    return pd.concat([read(p) for p in sheets], ignore_index=True)
+
+
+# ---------------------------------------------------------------- the document
+def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, noise_rates=NOISE_RATES,
+          ratings: pd.DataFrame | None = None) -> tuple[str, pd.DataFrame]:
+    """The evaluation document as Markdown, and the rating sample drawn from this run."""
+    profiles = profiles.cache()
+    info = profiles.select("id", "name", "type", "sector", "region", "needs", "skills", "services") \
+        .toPandas().set_index("id")
+    for c in ("needs", "skills", "services"):
+        info[c] = info[c].map(list)
+    field = truth["archetype"].reindex(info.index)
+    links = need_links()
+    with_needs = info[info["needs"].map(len) > 0].index
+    clean = run_models(profiles, cluster_settings)
+    ours = measure(clean, field, links, len(with_needs))
+
+    rnd_sim = same_field_share(random_pairs(info.index, info.index), field)
+    sec_sim = same_field_share(same_sector_pairs(info, info.index), field)
+    rnd_par = needed_field_share(random_pairs(with_needs, info.index), field, links)
+    sec_par = needed_field_share(same_sector_pairs(info, with_needs), field, links)
+    k = ours["k"]
+    rng = np.random.default_rng(SEED)
+    rnd_clu = cluster_scores(pd.Series(rng.integers(0, k, len(info)), index=info.index), field)
+    sec_clu = cluster_scores(info["sector"].fillna("(none)"), field)
+
+    pct = lambda x: f"{x:.1%}"  # noqa: E731
+    three = lambda s: f"{s[0]:.3f} / {s[1]:.3f} / {s[2]:.1%}"  # noqa: E731
+    base = pd.DataFrame([
+        ("Similar profiles", f"top-{K} from the same field", pct(rnd_sim), pct(sec_sim), pct(ours["similar"])),
+        ("Potential partners", f"top-{K} from a needed field", pct(rnd_par), pct(sec_par), pct(ours["partners"])),
+        ("Clusters", "NMI / ARI / purity", three(rnd_clu), three(sec_clu),
+         three((ours["nmi"], ours["ari"], ours["purity"]))),
+    ], columns=["Feature", "Measure", "Random", "Same sector", "Our model"])
+
+    noise_rows = [("none", pct(ours["similar"]), pct(ours["partners"]), ours["covered"],
+                   f"{ours['k']} / {ours['nmi']:.3f}")]
+    for rate in noise_rates:
+        m = measure(run_models(noisy_profiles(profiles, rate), cluster_settings), field, links, len(with_needs))
+        noise_rows.append((f"{rate:.0%} of words", pct(m["similar"]), pct(m["partners"]), m["covered"],
+                           f"{m['k']} / {m['nmi']:.3f}"))
+    noise = pd.DataFrame(noise_rows, columns=["Typos added", f"Similar: top-{K} same field",
+                                              f"Partners: top-{K} needed field", "Profiles with a partner",
+                                              "Clusters: k / NMI"])
+
+    sample = rating_sample(clean, info, field)
+    out = [
+        "# ML evaluation: baselines, noisy text and a human-rated sample",
+        "",
+        f"Generated by `python -m smarthelix_ml.evaluate` on {dt.date.today().isoformat()} from {len(info):,} "
+        "live profiles (architecture rule 19). Do not edit by hand; run the command again.",
+        "",
+        f"Judged against the seed generator's true fields ({int(field.notna().sum()):,} of {len(info):,} profiles "
+        "labelled), which the models never see. Random draws use a fixed seed, so every run gives the same table.",
+        "",
+        "## Baselines",
+        "",
+        f"- **Random:** {K} random profiles as neighbours or partners, and random clusters (same k as ours).",
+        f"- **Same sector:** {K} random profiles with the same sector code, and one cluster per sector code. "
+        "A profile without a sector gets random ones.",
+        "",
+        _table(base),
+        "",
+        "## Noisy text",
+        "",
+        "Typos (two neighbouring letters swapped, as in \"soical\") are added to a share of the words in the "
+        "description, skills, services and needs. Names, sectors and regions stay the same.",
+        "",
+        _table(noise),
+        "",
+        "## Human-rated sample",
+        "",
+        f"{len(sample)} matches picked at random from labelled profiles ({SAMPLE_PER_KIND} each of similar "
+        "profiles, partners and clusters), in `docs/report/ml-rating-sample.csv`.",
+        "",
+    ]
+    out += rating_summary(sample if ratings is None else ratings, field, links, clean)
+    return "\n".join(out), sample
+
+
+def main() -> None:
+    from .db import load_profiles_jdbc
+    from .session import get_spark
+
+    ap = argparse.ArgumentParser(description="Evaluate the ML features against baselines and noisy text.")
+    ap.add_argument("--truth", default=str(DEFAULT_TRUTH), help="labels CSV from the seed generator")
+    ap.add_argument("--out", default=str(DEFAULT_OUT), help="the Markdown report")
+    ap.add_argument("--sample", default=str(DEFAULT_SAMPLE), help="the rating sheet, written only if missing")
+    args = ap.parse_args()
+
+    truth = pd.read_csv(args.truth).set_index("profile_id")
+    spark = get_spark(jdbc=True)
+    spark.sparkContext.setLogLevel("ERROR")
+    sample_path = Path(args.sample)
+    text, sample = build(load_profiles_jdbc(spark), truth, ratings=load_ratings(sample_path))
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(f"wrote {out}")
+    if not sample_path.exists():
+        sample.to_csv(sample_path, index=False, encoding="utf-8-sig")  # with a BOM, so Excel shows the Greek
+        print(f"wrote {sample_path}")
+    spark.stop()
+
+
+if __name__ == "__main__":
+    main()
