@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from pipeline.connectors.base import Mapped, Page
 from pipeline.connectors.http import get_json
-from pipeline.etl import clean
+from pipeline.etl import clean, vocabulary
 from pipeline.generated.freelancer_record import FreelancerRecord
 from pipeline.generated.normalized_record import NormalizedRecord
 
@@ -108,7 +108,9 @@ def to_normalized(picked: dict[str, Any]) -> NormalizedRecord:
         "sector": sector_of(f),
         "region": region_of(f),
         "skills": skills,
-        "services": skills,  # a freelancer offers what they are skilled in: partners match on it
+        # A freelancer offers what they are skilled in, plus the service phrases those skills
+        # amount to ("Shopify" -> "online store"): partner matching compares whole phrases.
+        "services": clean.text_list([*skills, *vocabulary.skill_services(skills)]),
         "needs": [],  # profiles do not say what a freelancer is looking for
         "languages": clean.languages([f.primary_language] if f.primary_language else []),
         "website": None,  # personal sites are not in the directory, and not needed

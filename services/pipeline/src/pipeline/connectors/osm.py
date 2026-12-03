@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from pipeline.connectors.base import Mapped, Page
 from pipeline.connectors.http import SourceUnavailable, get_json
-from pipeline.etl import clean
+from pipeline.etl import clean, vocabulary
 from pipeline.generated.normalized_record import NormalizedRecord
 from pipeline.generated.osm_record import OsmRecord
 
@@ -122,7 +122,9 @@ def to_normalized(picked: dict[str, Any]) -> NormalizedRecord:
         "sector": sector,
         "region": clean.region_from_place(None, r.city, r.latitude, r.longitude),
         "skills": [],
-        "services": clean.text_list(services),
+        # The kind's own word, plus the phrases businesses need that this kind provides
+        # (an accountant: bookkeeping, tax filing...): partner matching compares whole phrases.
+        "services": clean.text_list([*services, *vocabulary.osm_services(kind)]),
         "needs": [],  # OpenStreetMap says what a business is, not what it is looking for
         "languages": [],
         "website": clean.web_url(r.website),

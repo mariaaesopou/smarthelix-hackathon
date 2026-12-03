@@ -51,7 +51,9 @@ def test_maps_and_cleans_a_profile():
     assert r.name == "Eleni P."
     assert r.description == "Graphic designer: logos and branding."
     assert r.skills == ["Logo Design", "WordPress", "Branding"]
-    assert r.services == r.skills and r.needs == []
+    assert r.services[:3] == r.skills and r.needs == []
+    # ...plus the phrases those skills amount to, which partner matching compares
+    assert {"website development", "κατασκευή ιστοσελίδων", "logo and branding", "brand strategy"} <= set(r.services)
     assert (r.sector, r.region) == ("design", "Central Macedonia")
     assert r.languages == ["el"] and r.website is None and r.source_updated_at is None
 

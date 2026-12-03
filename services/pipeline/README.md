@@ -85,8 +85,9 @@ Run it with `pnpm etl:freelancer`, or `POST /sync/freelancer?mode=full`.
   the ones in `freelancer-record.json` before validating, so the hourly rate, last
   name, email and reputation never enter the pipeline. Coordinates only place the
   profile in a region. Employer-only accounts are skipped.
-- **Mapping.** Skills become both `skills` and `services`, so SMEs that need them
-  get these freelancers as partners; the most frequent skill category becomes the
+- **Mapping.** Skills become `skills`; `services` holds them too, plus the phrases
+  they amount to in the words needs use ("Shopify" → "online store", see
+  `etl/vocabulary.py`), so SMEs that need them get these freelancers as partners; the most frequent skill category becomes the
   sector, in the sector names the other sources use. Profiles state no needs.
 - **Full runs only.** The directory has no "changed since" filter and no modified
   date, so every run reads it all and the content hash skips unchanged profiles.
@@ -107,12 +108,14 @@ no key or permission, only credit. Run it with `pnpm etl:osm`, or
 - **Privacy.** Phone numbers, emails and the editor's user name and id are dropped
   before validating (`osm-record.json`); coordinates only place the region.
 - **Mapping.** The kind gives the sector, in the other sources' names, and the
-  services (an accountant offers "accounting"), so SMEs that need them find these
-  businesses as partners. Most businesses have no description and none states needs.
+  services: its own word plus the phrases needs use, in English and Greek (an
+  accountant offers "bookkeeping", "τήρηση βιβλίων", "tax filing"...; see
+  `etl/vocabulary.py`), so SMEs that need them find these businesses as partners. Most businesses have no description and none states needs.
 - **Busy servers.** Overpass servers are public and often overloaded: the connector
   tries each of `OVERPASS_URLS` in turn, and an answer cut short by a server error
   is never imported. Before a demo, import once so the data is already there.
-- **Settings.** `OSM_MAX_PROFILES` caps a run.
+- **Settings.** `OSM_MAX_PROFILES` caps a run (docker-compose passes it, and
+  `FREELANCER_MAX_PROFILES`, to the worker and to `pnpm etl:*`).
 
 ## Add a source
 

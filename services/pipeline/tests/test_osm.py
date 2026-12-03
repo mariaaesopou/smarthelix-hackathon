@@ -33,7 +33,9 @@ def test_maps_and_cleans_an_office():
     assert (r.source, r.source_id, r.type) == ("osm", "node/1000001", "sme")
     assert str(r.original_url) == "https://www.openstreetmap.org/node/1000001"
     assert r.name == "Λογιστικό Γραφείο Παπαδόπουλος"
-    assert (r.sector, r.services, r.region) == ("finance", ["accounting"], "Western Greece")
+    assert (r.sector, r.region) == ("finance", "Western Greece")
+    assert r.services == ["accounting", "bookkeeping", "τήρηση βιβλίων", "tax filing",
+                          "υποβολή φορολογικών δηλώσεων", "company registration", "σύσταση εταιρείας"]
     assert str(r.website) == "https://example.org/" and r.needs == [] and r.description == ""
     assert r.source_updated_at == datetime(2026, 11, 20, 10, tzinfo=timezone.utc)
 
