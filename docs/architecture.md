@@ -88,6 +88,12 @@ Keys are in `packages/shared/constants.json`.
    BullMQ 6.7.10 rejects ids that are integers or contain `:`.
 9. **[MUST D6]** On ETL success set `etl_done` and enqueue resolution. The sweep
    repairs a missing job at either step, removing retained failed jobs first.
+   **Built (day 9):** resolution still runs inside the `etl` job, so the sweep
+   (`apps/worker/src/sweep`, every 30 s) repairs `etl` and `ml` jobs: a `sync_runs` row
+   or `ml_batches` row that is active for over 2 minutes without a BullMQ job is queued
+   again. An import whose job failed without closing its row is retried once (the failed
+   job is removed first), then the row is closed as `failed` (`job_lost`); a batch whose
+   job used up its attempts is closed as `failed`.
 10. **[MUST D6]** Resolution bumps `data_version` in its own transaction, only if
     something changed.
 11. **[MUST D6]** ML debounce: a kind is dirty when its current run's `data_version`
@@ -96,6 +102,14 @@ Keys are in `packages/shared/constants.json`.
     After 10 minutes dirty it stops waiting for quiet or ETL, but still waits for
     resolution and ML. At most 3 attempts per `data_version`. Database state
     survives Redis loss and catches changes made during a run.
+    **Built (day 9):** `apps/worker/src/sweep` (the decision itself is the pure function
+    in `rules.ts`). The batch is created `queued` and the `ml` job gets its id as `jobId`;
+    the job marks it `running` and counts the attempt, closes it on success or on a
+    permanent failure, and puts it back to `queued` on a retryable one, so it stays the one
+    active batch while BullMQ retries. `etl_done` counts as resolution in progress for
+    15 minutes, after which the job that left it is presumed dead. The kinds checked are
+    `mlKinds` in `packages/shared/constants.json`. Demo overrides: `SWEEP_INTERVAL_MS`,
+    `ML_QUIET_MS`, `ML_MAX_WAIT_MS`, `SWEEP_REPAIR_AFTER_MS`.
 12. **[MUST D5]** Launch processes with asynchronous `spawn`. Exit codes: 0 success,
     75 retryable, 65 permanent.
 13. **[MUST D5]** ML queue: one replica, `lockDuration` 120 s, `stalledInterval`

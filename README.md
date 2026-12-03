@@ -9,9 +9,9 @@ similar profiles, potential partners (who offers what a profile needs) and clust
 
 **Status: Day 8.** Both sources sync through the API and the worker (full or partial),
 duplicates across sources are merged, the Spark jobs fill similar profiles, partners and
-clusters, the web app runs on the real API, the API is documented at `/docs`, and CI runs
-every test on every pull request. Still open: soft delete of records that vanish from a
-source, starting the ML jobs automatically after a sync, and the LSH benchmark results.
+clusters and start by themselves after a sync, the web app runs on the real API, the API
+is documented at `/docs`, and CI runs every test on every pull request. Still open: soft
+delete of records that vanish from a source, and the LSH benchmark results.
 
 ## Contents
 
@@ -179,15 +179,20 @@ curl -X POST "http://localhost:3000/sync/source_a?mode=incremental"
 pnpm etl:a --mode full
 pnpm etl:b --mode full
 
-# the Spark jobs (similar profiles, partners, clusters)
+# the Spark jobs (similar profiles, partners, clusters) start by themselves; to run them now:
 docker compose --profile tools run --rm pipeline python -m pipeline ml
 ```
 
 - `mode=full` reads everything; `mode=incremental` (the default) reads only what changed
   since the last successful run. In both, unchanged records cost nothing.
-- **The ML jobs do not start by themselves after a sync yet** (the sweep that would start
-  them is still to be built). Run the `ml` command after importing; it skips kinds whose
-  results are already up to date.
+- **The ML jobs start by themselves after a sync.** Every 30 s the worker's sweep checks
+  whether the profiles changed since the current ML results; once nothing has changed for
+  60 s and no import is running, it queues one ML batch (about 2 minutes), so several syncs
+  make one batch. For a live demo, shorten the waits with `SWEEP_INTERVAL_MS=5000` and
+  `ML_QUIET_MS=5000` on the worker. The `ml` command above still works by hand and skips
+  kinds that are already up to date; it waits while a sweep batch is queued or running.
+- Running the database tests while the worker is up: the sweep may start a batch during
+  them. Stop the worker first (`docker compose stop worker`).
 - Never edit an applied migration; add a new file in `db/migrations`. Never edit files in
   a `generated` folder.
 

@@ -174,3 +174,83 @@ def test_a_held_ml_lock_makes_the_job_retryable(db):
         assert snapshot(db) == before
     finally:
         holder.close()
+
+
+# ---- a batch the worker's sweep queued (--batch-id, rule 11) ----
+
+def queued_batch(db):
+    version = db.execute("SELECT data_version FROM pipeline_state").fetchone()[0]
+    return db.execute("INSERT INTO ml_batches (data_version, status) VALUES (%s, 'queued') RETURNING id",
+                      (version,)).fetchone()[0]
+
+
+def batch(db, batch_id):
+    return db.execute("SELECT status, attempts, finished_at IS NOT NULL FROM ml_batches WHERE id = %s",
+                      (batch_id,)).fetchone()
+
+
+def test_a_sweep_batch_is_claimed_counted_and_closed_on_success(db):
+    bid = queued_batch(db)
+    before = snapshot(db)
+    ml.run(args(batch_id=bid), kinds=fakes())
+    assert batch(db, bid) == ("succeeded", 1, True)
+    assert {r[2] for r in new_runs(db, before)} == {bid}, "every run belongs to the sweep's batch"
+
+
+def test_a_retryable_failure_puts_the_sweep_batch_back_in_the_queue(db):
+    def boom(profiles, params):
+        raise RuntimeError("spark exploded")
+
+    bid = queued_batch(db)
+    with pytest.raises(RetryableError):
+        ml.run(args(batch_id=bid), kinds=fakes(clustering=boom))
+    assert batch(db, bid) == ("queued", 1, False), "still the one active batch while BullMQ retries"
+    ml.run(args(batch_id=bid, force=False), kinds=fakes())  # BullMQ's retry of the same job
+    assert batch(db, bid) == ("succeeded", 2, True)
+
+
+def test_a_permanent_failure_closes_the_sweep_batch(db):
+    def empty_vocab(profiles, params):
+        raise ValueError("empty vocabulary")
+
+    bid = queued_batch(db)
+    with pytest.raises(PermanentError):
+        ml.run(args(batch_id=bid, kinds="clustering"), kinds=fakes(clustering=empty_vocab))
+    assert batch(db, bid) == ("failed", 1, True)
+
+
+def test_a_closed_batch_cannot_be_claimed(db):
+    bid = queued_batch(db)
+    db.execute("UPDATE ml_batches SET status = 'failed', finished_at = now() WHERE id = %s", (bid,))
+    before = snapshot(db)
+    with pytest.raises(PermanentError, match="already closed"):
+        ml.run(args(batch_id=bid), kinds=fakes())
+    assert snapshot(db) == before
+
+
+def test_a_sweep_batch_with_nothing_left_to_do_is_closed_as_succeeded(db):
+    ml.run(args(), kinds=fakes())  # every kind is fresh after this
+    bid = queued_batch(db)
+    before = snapshot(db)
+    ml.run(args(batch_id=bid, force=False), kinds=fakes())
+    assert batch(db, bid) == ("succeeded", 1, True) and snapshot(db) == before
+
+
+def test_profiles_removed_by_an_import_during_the_run_do_not_fail_clustering(db):
+    """ETL may merge or delete profiles while Spark runs; the run is judged on what it loaded."""
+    removed = {}
+
+    def clustering_while_an_import_runs(profiles, params):
+        ids = [r["id"] for r in profiles.select("id").collect()]
+        removed["id"] = ids[0]
+        db.execute("UPDATE profiles SET deleted_at = now() WHERE id = %s", (ids[0],))  # the import, meanwhile
+        rows = [(pid, i % 2, "design · branding" if i % 2 == 0 else "software · it") for i, pid in enumerate(ids)]
+        return profiles.sparkSession.createDataFrame(rows, "profile_id string, cluster_id int, label string"), {"k": 2}
+
+    try:
+        before = snapshot(db)
+        ml.run(args(kinds="clustering"), kinds=fakes(clustering=clustering_while_an_import_runs))
+        assert [(k, s) for k, s, *_ in new_runs(db, before)] == [("clustering", "succeeded")]
+    finally:
+        if "id" in removed:
+            db.execute("UPDATE profiles SET deleted_at = NULL WHERE id = %s", (removed["id"],))

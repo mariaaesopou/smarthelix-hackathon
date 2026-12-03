@@ -12,6 +12,11 @@ fresh and redoes only the failed ones. A job whose failed kinds all failed perma
 
 Every run is stamped with the data_version read in step 2, before the profiles were loaded: if
 the data changes during the job, the runs look stale and the next batch recomputes them.
+
+Who owns the batch: run by hand (no --batch-id), the job opens its own batch and closes it. Started
+by the worker's sweep (--batch-id, rule 11), the batch already exists as 'queued': the job marks it
+'running' and counts the attempt, then closes it on success or on a permanent failure, and puts it
+back to 'queued' on a retryable one, so it stays the one active batch while BullMQ retries.
 """
 
 import argparse
@@ -24,8 +29,8 @@ from ..db import connect, database_url
 from ..errors import PermanentError, RetryableError
 from .jdbc import write_jdbc
 from .kinds import Kind, default_kinds
-from .ml_run import (acquire_run_locks, close_batch, fail_run, finish_run, is_fresh, open_batch,
-                     prune_old_runs, release_run_locks, start_run)
+from .ml_run import (acquire_run_locks, claim_batch, close_batch, fail_run, finish_run, is_fresh, open_batch,
+                     prune_old_runs, release_run_locks, settle_batch, start_run)
 
 
 def add_arguments(p: argparse.ArgumentParser) -> None:
@@ -46,7 +51,7 @@ def _select(registry: list[Kind], wanted: str | None) -> list[Kind]:
     return [k for k in registry if k.name in names]
 
 
-def _run_kind(conn, profiles, kind: Kind, batch_id, data_version: int) -> dict:
+def _run_kind(conn, profiles, kind: Kind, batch_id, data_version: int, loaded: int) -> dict:
     from pyspark.sql import functions as F
 
     current = start_run(conn, kind.name, batch_id, kind.params, data_version=data_version)
@@ -54,7 +59,8 @@ def _run_kind(conn, profiles, kind: Kind, batch_id, data_version: int) -> dict:
     try:
         frame, extra = kind.compute(profiles, kind.params)
         write_jdbc(frame.withColumn("run_id", F.lit(str(current.id))), kind.table)
-        metrics = extra | kind.validate(conn, current, kind.params, extra)
+        # The validators judge the rows against the snapshot this run used, not today's data.
+        metrics = extra | kind.validate(conn, current, kind.params, extra | {"profiles_loaded": loaded})
         metrics["seconds"] = round(time.perf_counter() - started, 1)
         finish_run(conn, current, metrics)
     except ValueError as exc:
@@ -76,14 +82,18 @@ def run(args: argparse.Namespace, kinds: list[Kind] | None = None) -> None:
         reaped = acquire_run_locks(conn, args.batch_id)
         if reaped:
             print(f"closed {reaped} run(s) left running by a dead process", file=sys.stderr, flush=True)
+        owns_batch = args.batch_id is None
+        if not owns_batch:
+            claim_batch(conn, args.batch_id)
         data_version = conn.execute("SELECT data_version FROM pipeline_state").fetchone()[0]
         todo = [k for k in selected if args.force or not is_fresh(conn, k.name, data_version)]
         if not todo:
             print(f"ml up to date at data_version {data_version}: nothing to do", flush=True)
+            if not owns_batch:
+                settle_batch(conn, args.batch_id, "succeeded")
             release_run_locks(conn)
             conn.close()
             return
-        owns_batch = args.batch_id is None
         batch_id = open_batch(conn, data_version) if owns_batch else args.batch_id
     except BaseException:
         conn.close()  # also releases any lock taken
@@ -98,10 +108,10 @@ def run(args: argparse.Namespace, kinds: list[Kind] | None = None) -> None:
 
         spark = get_spark(app_name="ml", driver_memory=os.environ.get("SPARK_DRIVER_MEMORY", "2g"), jdbc=True)
         profiles = load_profiles_jdbc(spark, database_url()).cache()
-        profiles.count()  # materialise now: every kind sees the same snapshot
+        loaded = profiles.count()  # materialise now: every kind sees the same snapshot
         for kind in todo:
             try:
-                metrics = _run_kind(conn, profiles, kind, batch_id, data_version)
+                metrics = _run_kind(conn, profiles, kind, batch_id, data_version, loaded)
                 print(f"{kind.name} ok: {metrics}", flush=True)
             except Exception as exc:  # noqa: BLE001 - recorded, reported at the end
                 failures[kind.name] = exc
@@ -112,6 +122,10 @@ def run(args: argparse.Namespace, kinds: list[Kind] | None = None) -> None:
             spark.stop()
         if owns_batch:
             close_batch(conn, batch_id, ok=finished and not failures)
+        else:
+            permanent = finished and failures and all(isinstance(e, PermanentError) for e in failures.values())
+            settle_batch(conn, batch_id,
+                         "succeeded" if finished and not failures else "failed" if permanent else "queued")
         release_run_locks(conn)
         conn.close()
 

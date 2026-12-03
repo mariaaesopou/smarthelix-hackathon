@@ -184,6 +184,33 @@ def close_batch(conn: psycopg.Connection, batch_id: uuid.UUID, ok: bool) -> None
         pass
 
 
+def claim_batch(conn: psycopg.Connection, batch_id: uuid.UUID) -> int:
+    """A batch the worker's sweep queued (rule 11): mark it running and count this attempt.
+
+    'running' is accepted too: a retry after a crash finds its own batch still running. A batch
+    that is unknown or already closed can never be claimed, so the job fails permanently.
+    Returns the attempt number.
+    """
+    row = conn.execute(
+        "UPDATE ml_batches SET status = 'running', attempts = attempts + 1, finished_at = NULL "
+        "WHERE id = %s AND status IN ('queued', 'running') RETURNING attempts", (batch_id,)).fetchone()
+    if row is None:
+        raise PermanentError(f"ml batch {batch_id} is unknown or already closed")
+    return row[0]
+
+
+def settle_batch(conn: psycopg.Connection, batch_id: uuid.UUID, status: str) -> None:
+    """End one attempt of a sweep batch: 'succeeded' or 'failed' close it; 'queued' keeps it the
+    one active batch while BullMQ retries the job. Best effort, like close_batch."""
+    try:
+        conn.execute(
+            "UPDATE ml_batches SET status = %s, "
+            "finished_at = CASE WHEN %s IN ('succeeded', 'failed') THEN now() END WHERE id = %s",
+            (status, status, batch_id))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def is_fresh(conn: psycopg.Connection, kind: str, data_version: int) -> bool:
     """True when the kind's current run already reflects `data_version` (rule 11)."""
     row = conn.execute(
