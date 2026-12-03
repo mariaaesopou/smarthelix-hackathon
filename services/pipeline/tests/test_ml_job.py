@@ -219,6 +219,13 @@ def test_a_permanent_failure_closes_the_sweep_batch(db):
     assert batch(db, bid) == ("failed", 1, True)
 
 
+def test_a_sweep_batch_that_fails_before_it_is_claimed_is_still_closed(db):
+    bid = queued_batch(db)
+    with pytest.raises(PermanentError, match="unknown kind"):
+        ml.run(args(batch_id=bid, kinds="nonsense"), kinds=fakes())
+    assert batch(db, bid)[0] == "failed", "a queued batch left behind would block every ML run"
+
+
 def test_a_closed_batch_cannot_be_claimed(db):
     bid = queued_batch(db)
     db.execute("UPDATE ml_batches SET status = 'failed', finished_at = now() WHERE id = %s", (bid,))

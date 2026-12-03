@@ -10,9 +10,9 @@ export interface SweepState {
   /** Seconds since the data became dirty (first change not yet in the ML results), or null. */
   dirtyS: number | null;
   liveProfiles: number;
-  /** sync_runs queued or importing. */
+  /** sync_runs queued or importing, plus imports waiting for a BullMQ retry. */
   etlActive: number;
-  /** sync_runs whose import finished and whose resolution is still running (recent etl_done). */
+  /** sync_runs whose import finished and whose resolution has not (etl_done). */
   resolutionActive: number;
   /** ml_batches queued or running. */
   mlActive: number;

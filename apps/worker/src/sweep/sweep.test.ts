@@ -6,7 +6,7 @@ import { Redis } from "ioredis";
 import pg from "pg";
 import { defaultJobOptions, type EtlJobData, type MlJobData } from "../queues/index.js";
 import { decide, type SweepState } from "./rules.js";
-import { REPAIR_JOB, runSweepOnce, sweepConfigFromEnv, type SweepDeps } from "./sweep.js";
+import { ETL_CONNECTION_PREFIX, K_ML, REPAIR_JOB, runSweepOnce, startSweep, sweepConfigFromEnv, type SweepDeps } from "./sweep.js";
 
 // ---------- the debounce rule (no database, no Redis) ----------
 
@@ -55,6 +55,16 @@ test("the defaults are the architecture's numbers; env can shorten them", () => 
   });
   assert.equal(sweepConfigFromEnv({ ML_QUIET_MS: "5000" }).quietMs, 5000);
   assert.throws(() => sweepConfigFromEnv({ SWEEP_INTERVAL_MS: "soon" }));
+});
+
+test("stop() does not wait for a pass stuck on a dead connection", async () => {
+  const hang = new Promise<never>(() => {});
+  const stuck = { query: () => hang } as unknown as SweepDeps["db"];
+  const sweep = startSweep({ db: stuck, etl: {} as SweepDeps["etl"], ml: {} as SweepDeps["ml"],
+    config: { ...sweepConfigFromEnv({}), intervalMs: 60_000 } }, () => {}, 50);
+  const started = Date.now();
+  await sweep.stop();
+  assert.ok(Date.now() - started < 1000, "shutdown must reach cancelAllJobs quickly");
 });
 
 // ---------- real passes: Postgres (one rolled-back transaction) and Redis (throwaway queues) ----------
@@ -157,6 +167,91 @@ integration("lost import jobs are queued again, retried once, then their runs ar
     const runs = await h.client.query("SELECT status, error_code FROM sync_runs WHERE id = ANY($1)", [[lost, crashed]]);
     assert.deepEqual(runs.rows.map((r) => [r.status, r.error_code]), [["failed", "job_lost"], ["failed", "job_lost"]]);
   } finally {
+    await h.close();
+  }
+});
+
+/** A second connection standing in for another process: an import by hand, or an ML job. */
+async function otherProcess(applicationName?: string) {
+  const c = new pg.Client({ connectionString: DATABASE_URL, application_name: applicationName });
+  await c.connect();
+  return c;
+}
+
+integration("an import that is still alive is never queued again, even without a job", async () => {
+  const h = await harness();
+  try {
+    const { rows } = await h.client.query(
+      `INSERT INTO sync_runs (source, mode, status, created_at) VALUES ('source_a', 'full', 'etl_running', now() - interval '10 minutes')
+       RETURNING id::text`);
+    const id = rows[0].id as string;
+    const byHand = await otherProcess(ETL_CONNECTION_PREFIX + id); // `pnpm etl:a`: no BullMQ job
+    try {
+      const report = await runSweepOnce(h.deps);
+      assert.deepEqual(report.repairs, []);
+      assert.equal(await h.etl.getJob(id), undefined);
+    } finally {
+      await byHand.end();
+    }
+    // The harness runs inside one transaction, which freezes pg_stat_activity (the sweep itself
+    // queries outside one): drop the snapshot until the closed connection is gone from it.
+    for (let i = 0; i < 50; i++) {
+      await h.client.query("SELECT pg_stat_clear_snapshot()");
+      const { rows: live } = await h.client.query(
+        "SELECT 1 FROM pg_stat_activity WHERE application_name = $1", [ETL_CONNECTION_PREFIX + id]);
+      if (!live.length) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const after = await runSweepOnce(h.deps); // the process is gone now: that one is lost
+    assert.equal(after.repairs.length, 1);
+    assert.equal((await h.etl.getJob(id))?.name, REPAIR_JOB);
+  } finally {
+    await h.close();
+  }
+});
+
+integration("an import that died while resolving is queued again, and ML waits for it", async () => {
+  const h = await harness();
+  try {
+    const { rows } = await h.client.query(
+      `INSERT INTO sync_runs (source, mode, status, created_at) VALUES ('source_b', 'incremental', 'etl_done', now() - interval '10 minutes')
+       RETURNING id::text`);
+    const id = rows[0].id as string;
+    const report = await runSweepOnce(h.deps);
+    assert.equal((await h.etl.getJob(id))?.name, REPAIR_JOB);
+    assert.deepEqual(report.decision, { action: "wait", reason: "resolution is still running" });
+  } finally {
+    await h.close();
+  }
+});
+
+integration("an import waiting for its retry holds ML back", async () => {
+  const h = await harness();
+  try {
+    await h.etl.add("etl", { syncRunId: randomUUID(), source: "source_a", mode: "full" }, { delay: 60_000 });
+    const report = await runSweepOnce(h.deps);
+    assert.deepEqual(report.decision, { action: "wait", reason: "an import is still running" });
+  } finally {
+    await h.close();
+  }
+});
+
+integration("a by-hand ML run (K_ML held, no job) keeps its batch: no repair job, not closed", async () => {
+  const h = await harness();
+  const mlJob = await otherProcess();
+  try {
+    const { rows } = await h.client.query(
+      `INSERT INTO ml_batches (data_version, status, created_at)
+       SELECT data_version, 'running', now() - interval '10 minutes' FROM pipeline_state RETURNING id::text`);
+    const id = rows[0].id as string;
+    await mlJob.query("SELECT pg_advisory_lock($1)", [K_ML]);
+    const report = await runSweepOnce(h.deps);
+    assert.deepEqual(report.repairs, []);
+    assert.equal(await h.ml.getJob(id), undefined);
+    const batch = await h.client.query("SELECT status FROM ml_batches WHERE id = $1", [id]);
+    assert.equal(batch.rows[0].status, "running");
+  } finally {
+    await mlJob.end();
     await h.close();
   }
 });

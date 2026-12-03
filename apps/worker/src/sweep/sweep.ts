@@ -17,6 +17,10 @@ import { decide, type DebounceConfig, type Decision, type SweepState } from "./r
  *
  * The database is the source of truth (Redis may be empty after a restart), and every step is
  * safe to repeat: a second pass finds the batch it created and waits.
+ *
+ * Work started by hand (`pnpm etl:a`, `python -m pipeline ml`) has no BullMQ job, so "no job" alone
+ * never means "lost": an import names its database connection after its run (pg_stat_activity),
+ * an ML run holds the K_ML advisory lock, and the sweep leaves anything still alive alone.
  */
 
 const constants = JSON.parse(readFileSync(new URL("../../../../packages/shared/constants.json", import.meta.url), "utf8"));
@@ -25,8 +29,9 @@ export const ML_KINDS: string[] = constants.mlKinds;
 
 /** Job name of a job the sweep queued again; a repaired import that fails again is given up. */
 export const REPAIR_JOB = "repair";
-/** An import is ETL plus resolution; etl_done older than this is a job that died while resolving. */
-const RESOLUTION_STALE_S = 15 * 60;
+/** An import's database connection is named this plus its sync_runs id while the process lives. */
+export const ETL_CONNECTION_PREFIX: string = constants.etlConnectionPrefix;
+export const K_ML: number = constants.advisoryLocks.K_ML;
 
 export type Db = Pick<pg.Pool, "query">;
 
@@ -73,8 +78,7 @@ SELECT ps.data_version::bigint AS data_version,
        extract(epoch FROM now() - ps.dirty_since)::float8 AS dirty_s,
        (SELECT count(*) FROM profiles WHERE deleted_at IS NULL AND merged_into IS NULL)::int AS live_profiles,
        (SELECT count(*) FROM sync_runs WHERE status IN ('queued', 'etl_running'))::int AS etl_active,
-       (SELECT count(*) FROM sync_runs WHERE status = 'etl_done'
-          AND coalesce(started_at, created_at) > now() - make_interval(secs => $2))::int AS resolution_active,
+       (SELECT count(*) FROM sync_runs WHERE status = 'etl_done')::int AS resolution_active,
        (SELECT count(*) FROM ml_batches WHERE status IN ('queued', 'running'))::int AS ml_active,
        (SELECT count(*) FROM ml_batches WHERE data_version = ps.data_version)::int AS attempts,
        ARRAY(SELECT k FROM unnest($1::text[]) AS k
@@ -82,8 +86,12 @@ SELECT ps.data_version::bigint AS data_version,
                                WHERE c.kind = k AND r.data_version >= ps.data_version)) AS stale_kinds
 FROM pipeline_state ps`;
 
+/**
+ * Resolution counts as running for as long as any import sits at etl_done: one whose process died
+ * there is queued again by repair() (or closed after a second failure), so it never waits forever.
+ */
 export async function readState(db: Db): Promise<SweepState> {
-  const { rows } = await db.query(STATE_SQL, [ML_KINDS, RESOLUTION_STALE_S]);
+  const { rows } = await db.query(STATE_SQL, [ML_KINDS]);
   const r = rows[0];
   const num = (v: unknown) => (v === null ? null : Number(v));
   return {
@@ -104,16 +112,36 @@ async function jobState(queue: Queue, id: string) {
   return { job, state: job ? await job.getState() : "missing" };
 }
 
+/** sync_runs ids whose import process is connected right now, queued or started by hand. */
+async function liveImports(db: Db): Promise<Set<string>> {
+  const { rows } = await db.query<{ name: string }>(
+    "SELECT application_name AS name FROM pg_stat_activity WHERE starts_with(application_name, $1)",
+    [ETL_CONNECTION_PREFIX]);
+  return new Set(rows.map((r) => r.name.slice(ETL_CONNECTION_PREFIX.length)));
+}
+
+/** True while an ML job runs, queued or by hand: it holds K_ML for its whole life. */
+async function mlRunAlive(db: Db): Promise<boolean> {
+  const { rows } = await db.query<{ held: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted
+                    AND classid = 0 AND objid = $1 AND objsubid = 1) AS held`, [K_ML]);
+  return rows[0].held;
+}
+
 /** Rule 9: queue again the work the database calls active but Redis has lost or failed. */
 async function repair(d: SweepDeps): Promise<string[]> {
   const notes: string[] = [];
   const graceS = d.config.repairAfterMs / 1000;
 
+  // etl_done is included: a process that died while resolving leaves the run there, and the
+  // retry re-imports cheaply (unchanged records are skipped by hash) and resolves to the end.
   const imports = await d.db.query<{ id: string; source: string; mode: EtlJobData["mode"] }>(
     `SELECT id::text, source, mode FROM sync_runs
-     WHERE status IN ('queued', 'etl_running') AND created_at < now() - make_interval(secs => $1)
+     WHERE status IN ('queued', 'etl_running', 'etl_done') AND created_at < now() - make_interval(secs => $1)
      ORDER BY created_at`, [graceS]);
+  const alive = imports.rows.length ? await liveImports(d.db) : new Set<string>();
   for (const run of imports.rows) {
+    if (alive.has(run.id)) continue; // still importing or resolving, with or without a job
     const { job, state } = await jobState(d.etl, run.id);
     const data: EtlJobData = { syncRunId: run.id, source: run.source, mode: run.mode };
     if (state === "missing" || state === "unknown") {
@@ -127,7 +155,7 @@ async function repair(d: SweepDeps): Promise<string[]> {
     } else if (state === "failed") {
       await d.db.query(
         `UPDATE sync_runs SET status = 'failed', error_code = 'job_lost', finished_at = now()
-         WHERE id = $1 AND status IN ('queued', 'etl_running')`, [run.id]);
+         WHERE id = $1 AND status IN ('queued', 'etl_running', 'etl_done')`, [run.id]);
       notes.push(`import ${run.id} (${run.source}) failed again after a repair: closed`);
     }
   }
@@ -135,6 +163,8 @@ async function repair(d: SweepDeps): Promise<string[]> {
   const batches = await d.db.query<{ id: string }>(
     `SELECT id::text FROM ml_batches
      WHERE status IN ('queued', 'running') AND created_at < now() - make_interval(secs => $1)`, [graceS]);
+  // A live ML run (a by-hand one has no job at all) owns the batches; touch none of them.
+  if (batches.rows.length && await mlRunAlive(d.db)) return notes;
   for (const batch of batches.rows) {
     const { state } = await jobState(d.ml, batch.id);
     if (state === "missing" || state === "unknown") {
@@ -156,6 +186,9 @@ async function repair(d: SweepDeps): Promise<string[]> {
 export async function runSweepOnce(d: SweepDeps): Promise<SweepReport> {
   const repairs = await repair(d);
   const state = await readState(d.db);
+  // An import waiting for its BullMQ retry is 'failed' in the database but not finished:
+  // its retry will change the data, so ML started now would be wasted.
+  state.etlActive += (await d.etl.getJobCounts("delayed")).delayed ?? 0;
   const decision = decide(state, d.config);
 
   if (decision.action === "clear_dirty") {
@@ -178,8 +211,13 @@ export async function runSweepOnce(d: SweepDeps): Promise<SweepReport> {
   return { decision, batchId, repairs };
 }
 
-/** Runs the sweep now and then every intervalMs, never two passes at once. */
-export function startSweep(d: SweepDeps, log: (msg: string) => void = console.log): { stop(): Promise<void> } {
+/**
+ * Runs the sweep now and then every intervalMs, never two passes at once. stop() ends the loop
+ * and waits for a pass in flight, but at most stopWaitMs: a pass stuck on a dead Redis or
+ * Postgres must never hold up the worker's shutdown.
+ */
+export function startSweep(d: SweepDeps, log: (msg: string) => void = console.log,
+                           stopWaitMs = 5_000): { stop(): Promise<void> } {
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let lastNote = "";
@@ -207,7 +245,9 @@ export function startSweep(d: SweepDeps, log: (msg: string) => void = console.lo
     async stop() {
       stopped = true;
       clearTimeout(timer);
-      await running;
+      let giveUp: NodeJS.Timeout | undefined;
+      await Promise.race([running, new Promise<void>((r) => { giveUp = setTimeout(r, stopWaitMs); })]);
+      clearTimeout(giveUp);
     },
   };
 }

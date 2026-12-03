@@ -75,6 +75,28 @@ def _run_kind(conn, profiles, kind: Kind, batch_id, data_version: int, loaded: i
 
 
 def run(args: argparse.Namespace, kinds: list[Kind] | None = None) -> None:
+    try:
+        _run(args, kinds)
+    except PermanentError:
+        # A sweep batch must never stay queued after a permanent failure, wherever it happened
+        # (an unknown kind fails before the batch is even claimed): it would block every ML run.
+        if args.batch_id is not None:
+            _close_failed(args.batch_id)
+        raise
+
+
+def _close_failed(batch_id) -> None:
+    try:
+        conn = connect()
+    except Exception:  # noqa: BLE001 - the sweep closes it later
+        return
+    try:
+        settle_batch(conn, batch_id, "failed")
+    finally:
+        conn.close()
+
+
+def _run(args: argparse.Namespace, kinds: list[Kind] | None) -> None:
     registry = kinds if kinds is not None else default_kinds(args.k)
     selected = _select(registry, args.kinds)
     conn = connect()

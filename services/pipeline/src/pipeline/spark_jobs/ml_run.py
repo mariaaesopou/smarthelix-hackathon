@@ -205,7 +205,8 @@ def settle_batch(conn: psycopg.Connection, batch_id: uuid.UUID, status: str) -> 
     try:
         conn.execute(
             "UPDATE ml_batches SET status = %s, "
-            "finished_at = CASE WHEN %s IN ('succeeded', 'failed') THEN now() END WHERE id = %s",
+            "finished_at = CASE WHEN %s IN ('succeeded', 'failed') THEN now() END "
+            "WHERE id = %s AND status IN ('queued', 'running')",  # never reopen a closed batch
             (status, status, batch_id))
     except Exception:  # noqa: BLE001
         pass

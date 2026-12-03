@@ -34,12 +34,13 @@ async function shutdown(): Promise<void> {
   if (stopping) return;
   stopping = true;
   console.log("shutting down: stopping child processes and closing workers");
-  await sweep?.stop(); // no new jobs from here on
-  // Close alone leaves running jobs (and their Python/JVM children) alone, so cancel first:
-  // each processor's abort signal stops its process tree, the job fails as retryable
-  // and is re-queued with backoff, and close() then returns once those have settled.
+  // Close alone leaves running jobs (and their Python/JVM children) alone, so cancel first, before
+  // awaiting anything (rule 14): each processor's abort signal stops its process tree, the job
+  // fails as retryable and is re-queued with backoff, and close() returns once those settled.
   for (const w of workers) w.cancelAllJobs("worker shutting down");
-  await Promise.allSettled([...workers.map((w) => w.close()), etlQueue.close(), mlQueue.close()]);
+  // The sweep adds no new pass from here on; a pass in flight gets a few seconds at most.
+  await Promise.allSettled([sweep?.stop(), ...workers.map((w) => w.close())]);
+  await Promise.allSettled([etlQueue.close(), mlQueue.close()]);
   await pool?.end();
   await connection.quit();
 }
