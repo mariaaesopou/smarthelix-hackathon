@@ -188,8 +188,9 @@ docker compose --profile tools run --rm pipeline python -m pipeline ml
 - **The ML jobs start by themselves after a sync.** Every 30 s the worker's sweep checks
   whether the profiles changed since the current ML results; once nothing has changed for
   60 s and no import is running, it queues one ML batch (about 2 minutes), so several syncs
-  make one batch. For a live demo, shorten the waits with `SWEEP_INTERVAL_MS=5000` and
-  `ML_QUIET_MS=5000` on the worker. The `ml` command above still works by hand and skips
+  make one batch. For a live demo, shorten the waits:
+  `SWEEP_INTERVAL_MS=5000 ML_QUIET_MS=5000 docker compose up -d worker` (compose passes
+  them to the worker; unset or empty means the defaults). The `ml` command above still works by hand and skips
   kinds that are already up to date; it waits while a sweep batch is queued or running.
 - Running the database tests while the worker is up: the sweep may start a batch during
   them. Stop the worker first (`docker compose stop worker`).

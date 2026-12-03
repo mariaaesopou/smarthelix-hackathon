@@ -55,6 +55,20 @@ test("the defaults are the architecture's numbers; env can shorten them", () => 
   });
   assert.equal(sweepConfigFromEnv({ ML_QUIET_MS: "5000" }).quietMs, 5000);
   assert.throws(() => sweepConfigFromEnv({ SWEEP_INTERVAL_MS: "soon" }));
+  // compose passes ${X:-}: set but empty means the default, not 0
+  assert.equal(sweepConfigFromEnv({ SWEEP_INTERVAL_MS: "", ML_QUIET_MS: " " }).intervalMs, 30_000);
+});
+
+test("a pass stuck on a dropped connection times out and the loop goes on", async () => {
+  let calls = 0;
+  const stuck = { query: () => { calls++; return new Promise(() => {}); } } as unknown as SweepDeps["db"];
+  const logs: string[] = [];
+  const sweep = startSweep({ db: stuck, etl: {} as SweepDeps["etl"], ml: {} as SweepDeps["ml"],
+    config: { ...sweepConfigFromEnv({}), intervalMs: 10 } }, (m) => logs.push(m), 50, 40);
+  await new Promise((r) => setTimeout(r, 300));
+  await sweep.stop();
+  assert.ok(calls >= 2, `the next pass ran (${calls} passes)`);
+  assert.ok(logs.some((m) => m.includes("pass timed out")), logs.join(" | "));
 });
 
 test("stop() does not wait for a pass stuck on a dead connection", async () => {
@@ -166,6 +180,69 @@ integration("lost import jobs are queued again, retried once, then their runs ar
     await runSweepOnce(h.deps);
     const runs = await h.client.query("SELECT status, error_code FROM sync_runs WHERE id = ANY($1)", [[lost, crashed]]);
     assert.deepEqual(runs.rows.map((r) => [r.status, r.error_code]), [["failed", "job_lost"], ["failed", "job_lost"]]);
+  } finally {
+    await h.close();
+  }
+});
+
+/** Completes every waiting job of a queue without closing its row, the way a buggy job would. */
+async function completeAll(queue: Queue, connection: Redis, ids: string[]) {
+  const worker = new Worker(queue.name, async () => "done", { connection });
+  for (let i = 0; i < 50; i++) {
+    const states = await Promise.all(ids.map(async (id) => (await queue.getJob(id))?.getState()));
+    if (states.every((s) => s === "completed")) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await worker.close();
+}
+
+integration("a new batch restarts the dirty clock, so the next sync waits for quiet again", async () => {
+  const h = await harness();
+  try {
+    const first = await runSweepOnce(h.deps);
+    assert.equal(first.decision.action, "create_batch");
+    const { rows } = await h.client.query("SELECT dirty_since FROM pipeline_state");
+    assert.equal(rows[0].dirty_since, null);
+  } finally {
+    await h.close();
+  }
+});
+
+integration("a run stuck at etl_done while a newer import of its source is queued is closed, not re-queued", async () => {
+  const h = await harness();
+  try {
+    const { rows } = await h.client.query(
+      `INSERT INTO sync_runs (source, mode, status, created_at) VALUES ('source_a', 'full', 'etl_done', now() - interval '10 minutes')
+       RETURNING id::text`);
+    const stuck = rows[0].id as string;
+    await h.client.query("INSERT INTO sync_runs (source, mode, status) VALUES ('source_a', 'incremental', 'queued')");
+    const report = await runSweepOnce(h.deps);
+    assert.equal(await h.etl.getJob(stuck), undefined, "a retry would only collide with the newer run");
+    const run = await h.client.query("SELECT status, error_code FROM sync_runs WHERE id = $1", [stuck]);
+    assert.deepEqual([run.rows[0].status, run.rows[0].error_code], ["failed", "superseded"]);
+    assert.ok(report.repairs.some((n) => n.includes(stuck)));
+  } finally {
+    await h.close();
+  }
+});
+
+integration("an import whose job completed without closing its run is retried once, as one attempt", async () => {
+  const h = await harness();
+  try {
+    const { rows } = await h.client.query(
+      `INSERT INTO sync_runs (source, mode, status, created_at) VALUES ('source_b', 'full', 'etl_running', now() - interval '10 minutes')
+       RETURNING id::text`);
+    const id = rows[0].id as string;
+    await h.etl.add("etl", { syncRunId: id, source: "source_b", mode: "full" }, { jobId: id });
+    await completeAll(h.etl, h.connection, [id]);
+    await runSweepOnce(h.deps);
+    const repairJob = await h.etl.getJob(id);
+    assert.equal(repairJob?.name, REPAIR_JOB);
+    assert.equal(repairJob?.opts.attempts, 1, "retried once means one attempt, not the queue's three");
+    await completeAll(h.etl, h.connection, [id]); // the repair also ends without closing it
+    await runSweepOnce(h.deps);
+    const run = await h.client.query("SELECT status, error_code FROM sync_runs WHERE id = $1", [id]);
+    assert.deepEqual([run.rows[0].status, run.rows[0].error_code], ["failed", "job_lost"]);
   } finally {
     await h.close();
   }

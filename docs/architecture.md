@@ -92,10 +92,14 @@ Keys are in `packages/shared/constants.json`.
    (`apps/worker/src/sweep`, every 30 s) repairs `etl` and `ml` jobs: a `sync_runs` row
    or `ml_batches` row that is active for over 2 minutes without a BullMQ job is queued
    again. This includes an import left at `etl_done` by a process that died while
-   resolving (the retry skips unchanged records by hash and resolves to the end). An
-   import whose job failed without closing its row is retried once (the failed job is
-   removed first), then the row is closed as `failed` (`job_lost`); a batch whose job used
-   up its attempts is closed as `failed`. Work started by hand has no job, so the sweep
+   resolving (the retry skips unchanged records by hash and resolves to the end), unless
+   a newer import of the same source is queued or running: only one may be active per
+   source, and resolution resolves every pending record, so that run is closed as
+   `failed` (`superseded`) instead. An import whose job ended (failed, or completed
+   without closing its row) is retried once, as one attempt (the ended job is removed
+   first), then the row is closed as `failed` (`job_lost`); a batch whose job used up its
+   attempts is closed as `failed`. A pass that hangs (a dropped connection) times out
+   after 60 s and the loop goes on; Postgres calls time out after 30 s. Work started by hand has no job, so the sweep
    leaves alive work alone: an import names its connection `smarthelix etl <run id>`
    (seen in `pg_stat_activity`), and an ML run holds `K_ML`.
 10. **[MUST D6]** Resolution bumps `data_version` in its own transaction, only if
@@ -110,11 +114,14 @@ Keys are in `packages/shared/constants.json`.
     in `rules.ts`). The batch is created `queued` and the `ml` job gets its id as `jobId`;
     the job marks it `running` and counts the attempt, closes it on success or on a
     permanent failure, and puts it back to `queued` on a retryable one, so it stays the one
-    active batch while BullMQ retries. Any `etl_done` import counts as resolution in
+    active batch while BullMQ retries. Creating a batch restarts the dirty clock
+    (`dirty_since` = NULL in the same statement): a sync that lands during the batch
+    opens a new dirty period, which waits for quiet again. Any `etl_done` import counts as resolution in
     progress (rule 9's repair finishes or closes a dead one), and an import waiting for a
     BullMQ retry counts as an import in progress. The kinds checked are
-    `mlKinds` in `packages/shared/constants.json`. Demo overrides: `SWEEP_INTERVAL_MS`,
-    `ML_QUIET_MS`, `ML_MAX_WAIT_MS`, `SWEEP_REPAIR_AFTER_MS`.
+    `mlKinds` in `packages/shared/constants.json`. Demo overrides, passed to the worker
+    by docker-compose (empty = default): `SWEEP_INTERVAL_MS`, `ML_QUIET_MS`,
+    `ML_MAX_WAIT_MS`, `SWEEP_REPAIR_AFTER_MS`.
 12. **[MUST D5]** Launch processes with asynchronous `spawn`. Exit codes: 0 success,
     75 retryable, 65 permanent.
 13. **[MUST D5]** ML queue: one replica, `lockDuration` 120 s, `stalledInterval`

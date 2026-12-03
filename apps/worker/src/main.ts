@@ -22,7 +22,12 @@ console.log(`worker connected to redis; consuming: ${workers.map((w) => w.name).
 // The sweep (rules 9 and 11) starts ML after syncs and repairs lost jobs. It reads Postgres;
 // without DATABASE_URL (e.g. a Redis-only test setup) the worker runs without it.
 const databaseUrl = process.env.DATABASE_URL;
-const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, max: 2 }) : null;
+// Timeouts: a dropped connection must fail the sweep's pass (which then simply runs again),
+// never hang it.
+const pool = databaseUrl
+  ? new pg.Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 10_000,
+                  query_timeout: 30_000, statement_timeout: 30_000 })
+  : null;
 pool?.on("error", (err: Error) => console.error("postgres error", err.message));
 const etlQueue = makeQueue<EtlJobData>("etl", connection);
 const mlQueue = makeQueue<MlJobData>("ml", connection);

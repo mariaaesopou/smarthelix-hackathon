@@ -44,7 +44,8 @@ export interface SweepConfig extends DebounceConfig {
 /** Defaults are the architecture's numbers; env overrides keep a live demo short. */
 export function sweepConfigFromEnv(env: NodeJS.ProcessEnv = process.env): SweepConfig {
   const ms = (name: string, fallback: number) => {
-    const value = Number(env[name] ?? fallback);
+    const raw = env[name]?.trim();
+    const value = raw ? Number(raw) : fallback; // unset or empty (compose's ${X:-}): the default
     if (!Number.isFinite(value) || value <= 0) throw new Error(`${name} must be a positive number of milliseconds`);
     return value;
   };
@@ -135,24 +136,39 @@ async function repair(d: SweepDeps): Promise<string[]> {
 
   // etl_done is included: a process that died while resolving leaves the run there, and the
   // retry re-imports cheaply (unchanged records are skipped by hash) and resolves to the end.
-  const imports = await d.db.query<{ id: string; source: string; mode: EtlJobData["mode"] }>(
-    `SELECT id::text, source, mode FROM sync_runs
-     WHERE status IN ('queued', 'etl_running', 'etl_done') AND created_at < now() - make_interval(secs => $1)
-     ORDER BY created_at`, [graceS]);
+  // superseded: a newer import of the same source is queued or running. Only one may be active
+  // per source (sync_runs_one_active), so re-queuing an etl_done run would only collide with it;
+  // and resolution resolves every pending record, so the newer run finishes this one's work too.
+  const imports = await d.db.query<{ id: string; source: string; mode: EtlJobData["mode"]; status: string; superseded: boolean }>(
+    `SELECT r.id::text, r.source, r.mode, r.status,
+            EXISTS (SELECT 1 FROM sync_runs n WHERE n.source = r.source AND n.id <> r.id
+                    AND n.status IN ('queued', 'etl_running')) AS superseded
+     FROM sync_runs r
+     WHERE r.status IN ('queued', 'etl_running', 'etl_done') AND r.created_at < now() - make_interval(secs => $1)
+     ORDER BY r.created_at`, [graceS]);
   const alive = imports.rows.length ? await liveImports(d.db) : new Set<string>();
   for (const run of imports.rows) {
     if (alive.has(run.id)) continue; // still importing or resolving, with or without a job
+    if (run.status === "etl_done" && run.superseded) {
+      await d.db.query(
+        `UPDATE sync_runs SET status = 'failed', error_code = 'superseded', finished_at = now()
+         WHERE id = $1 AND status = 'etl_done'`, [run.id]);
+      notes.push(`import ${run.id} (${run.source}) died while resolving; a newer import resolves it: closed`);
+      continue;
+    }
     const { job, state } = await jobState(d.etl, run.id);
     const data: EtlJobData = { syncRunId: run.id, source: run.source, mode: run.mode };
+    // A job that ended (failed, or completed without closing its row) left the row active.
+    const ended = state === "failed" || state === "completed";
     if (state === "missing" || state === "unknown") {
-      await d.etl.add(REPAIR_JOB, data, { jobId: run.id });
+      await d.etl.add(REPAIR_JOB, data, { jobId: run.id, attempts: 1 });
       notes.push(`import ${run.id} (${run.source}) had no job: queued again`);
-    } else if (state === "failed" && job?.name !== REPAIR_JOB) {
-      // The id is taken while the failed job is kept, so remove it before adding the retry.
+    } else if (ended && job?.name !== REPAIR_JOB) {
+      // The id is taken while the ended job is kept, so remove it before adding the retry.
       await job!.remove();
-      await d.etl.add(REPAIR_JOB, data, { jobId: run.id });
-      notes.push(`import ${run.id} (${run.source}) died without closing its run: retried once`);
-    } else if (state === "failed") {
+      await d.etl.add(REPAIR_JOB, data, { jobId: run.id, attempts: 1 }); // retried once: one attempt
+      notes.push(`import ${run.id} (${run.source}) ended its job (${state}) without closing its run: retried once`);
+    } else if (ended) {
       await d.db.query(
         `UPDATE sync_runs SET status = 'failed', error_code = 'job_lost', finished_at = now()
          WHERE id = $1 AND status IN ('queued', 'etl_running', 'etl_done')`, [run.id]);
@@ -200,10 +216,18 @@ export async function runSweepOnce(d: SweepDeps): Promise<SweepReport> {
 
   // The unique index ml_batches_one_active is the backstop against a second batch; the
   // data_version guard skips the insert if the data changed since the state was read.
+  // The batch covers every change so far, so the dirty clock restarts with it: a sync that lands
+  // while it runs opens a new dirty period (resolution sets dirty_since again), which waits for
+  // quiet like any other instead of inheriting the old start and skipping the wait for good.
   const created = await d.db.query<{ id: string }>(
-    `INSERT INTO ml_batches (data_version, status)
-     SELECT data_version, 'queued' FROM pipeline_state WHERE data_version = $1
-     ON CONFLICT DO NOTHING RETURNING id::text`, [state.dataVersion]);
+    `WITH batch AS (
+       INSERT INTO ml_batches (data_version, status)
+       SELECT data_version, 'queued' FROM pipeline_state WHERE data_version = $1
+       ON CONFLICT DO NOTHING RETURNING id),
+     restart AS (
+       UPDATE pipeline_state SET dirty_since = NULL
+       WHERE data_version = $1 AND EXISTS (SELECT 1 FROM batch))
+     SELECT id::text FROM batch`, [state.dataVersion]);
   const batchId = created.rows[0]?.id;
   if (!batchId) return { decision: { action: "wait", reason: "the data or the batches changed meanwhile" }, repairs };
   // If Redis refuses the job, the batch stays queued without one and the repair step adds it.
@@ -211,13 +235,23 @@ export async function runSweepOnce(d: SweepDeps): Promise<SweepReport> {
   return { decision, batchId, repairs };
 }
 
+/** Rejects after ms, so a call stuck on a dropped connection cannot stall the caller. */
+function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out after ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+}
+
 /**
- * Runs the sweep now and then every intervalMs, never two passes at once. stop() ends the loop
- * and waits for a pass in flight, but at most stopWaitMs: a pass stuck on a dead Redis or
- * Postgres must never hold up the worker's shutdown.
+ * Runs the sweep now and then every intervalMs, never two passes at once. A pass that has not
+ * finished after passTimeoutMs (a dropped Redis or Postgres connection) is logged and the loop
+ * goes on, so one hung call never stops ML for good; Postgres calls also time out on their own
+ * (main.ts). stop() ends the loop and waits for a pass in flight, but at most stopWaitMs.
  */
 export function startSweep(d: SweepDeps, log: (msg: string) => void = console.log,
-                           stopWaitMs = 5_000): { stop(): Promise<void> } {
+                           stopWaitMs = 5_000, passTimeoutMs = 60_000): { stop(): Promise<void> } {
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let lastNote = "";
@@ -228,7 +262,7 @@ export function startSweep(d: SweepDeps, log: (msg: string) => void = console.lo
 
   const pass = async (): Promise<void> => {
     try {
-      const report = await runSweepOnce(d);
+      const report = await withTimeout(runSweepOnce(d), passTimeoutMs, "pass");
       for (const note of report.repairs) log(`sweep: ${note}`);
       const dec = report.decision;
       if (dec.action === "create_batch") log(`sweep: queued ML batch ${report.batchId}: ${dec.reason}`);
