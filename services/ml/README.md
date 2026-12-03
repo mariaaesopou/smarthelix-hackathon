@@ -174,10 +174,10 @@ Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
 |---|---|---|---|---|---|
 | Similar: top 10 from the same field | 9.7% | 85.4% | – | 97.5% | 97.0–97.4% |
 | Partners: top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% | 93.0–93.9% |
-| Clusters: NMI | 0.009 | 0.774 | – | 0.997–0.999 | 0.985–0.997 |
+| Clusters: NMI | 0.009 | 0.774 | – | 0.999 | 0.985–0.997 |
 
 All 5 sets of random starts give NMI 0.999 (purity 100.0%). Before the vocabulary was
-sorted, one set gave 0.997 (99.9%): a tiny numeric change can tip KMeans, so quote 0.997–0.999. At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
+sorted, one set gave 0.997 (99.9%), a reminder that KMeans can tip on tiny numeric changes. At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
 partners to 92.5% and 91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489,
 because a misspelt need matches no offer.
 

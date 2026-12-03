@@ -6,12 +6,10 @@ approximate (LSH) search on one million vectors.
 
 ## 1. The ML pipeline
 
-**Preprocessing,** with built-in Spark functions only (no Python UDFs):
-
-1. The description, services and skills are joined into one text and lowercased.
-2. Greek accents are removed (final ς becomes σ), so "Ιστοσελίδες" and "ιστοσελιδες" match.
-3. The text is split into words. Words under 2 letters, pure numbers, the profile's own name
-   and English and Greek stopwords are dropped.
+**Preprocessing,** with built-in Spark functions only (no Python UDFs): the description,
+services and skills are joined and lowercased; Greek accents are removed (final ς becomes σ),
+so "Ιστοσελίδες" and "ιστοσελιδες" match; the text is split into words, and words under 2
+letters, pure numbers, the profile's own name and English and Greek stopwords are dropped.
 
 **Features.** Words → CountVectorizer → IDF → L2 normaliser.
 
@@ -41,17 +39,15 @@ score  = (base + 0.05 · [same region] + 0.05 · [different profile type]) / 1.1
 
 - **Rare needs weigh more,** and dividing by B's offers favours focused providers.
 - **The boosts** prefer a nearby partner and a different kind of business. They reorder close
-  candidates but never outweigh a covered need.
-- **Dividing by 1.10** keeps the score between 0 and 1 without changing the ranking.
+  candidates but never outweigh a covered need; dividing by 1.10 keeps the score in 0–1.
 - **Every match carries `reasons`:** the matched needs in A's own words ("why this partner").
 
 **Clusters.** KMeans with cosine distance on the same words, plus the sector code added as a
-word 3 times. The brief asks for clusters by "sector, content and skills", and the code also
-bridges Greek and English profiles. The weight was tuned on the seed (×3: NMI 0.999; ×1, ×2,
-×4: 0.93, 0.98, 0.93). k runs from 4 to 12 with 10 random starts each; the best silhouette
-picks the start and then k. Each cluster is named after the 3 words where its centre stands
-furthest above the others. Before KMeans, the profiles get a fixed layout (8 partitions by a
-hash of the id, sorted by id), so the result does not depend on row order or CPU cores.
+word 3 times (tuned on the seed): the brief asks for clusters by "sector, content and
+skills", and the code also bridges Greek and English profiles. k runs from 4 to 12 with 10
+random starts each; the best silhouette picks the start and then k. Each cluster is named
+after the 3 words where its centre stands furthest above the others. A fixed row layout and
+an alphabetical vocabulary make the result independent of row order and CPU cores.
 
 ## 3. Results
 
@@ -70,7 +66,7 @@ on real listings.
 |---|---|---|---|---|---|
 | Similar profiles | top 10 from the same field | 9.7% | 85.4% | – | 97.5% |
 | Potential partners | top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% |
-| Clusters | NMI against the true fields | 0.009 | 0.774 | – | 0.997–0.999 |
+| Clusters | NMI against the true fields | 0.009 | 0.774 | – | 0.999 |
 
 - **Similar profiles.** The sector code is a strong baseline; the text adds 12 points because
   some fields share a code and 9% of profiles have none.
@@ -78,8 +74,8 @@ on real listings.
   worse than random. The fair opponent is the simple rule our dev seed used (the profiles that
   offer most of A's needs): ours beats it by 3.6 points.
 - **Clusters.** Silhouette picks k = 10 (0.230), matching the ten fields, with labels such as
-  "finance · consulting · funding". Five sets of random starts give 0.999; one gave 0.997
-  before a tiny numeric fix, so we quote 0.997–0.999.
+  "finance · consulting · funding". All five sets of random starts give 0.999. (Before the
+  vocabulary was sorted, one set gave 0.997: KMeans can tip on tiny numeric changes.)
 
 **Robustness.** The same settings on three freshly generated data sets (seeds never used for
 tuning), and on the seed with typos (two neighbouring letters swapped) in 10% or 30% of words:
@@ -92,31 +88,34 @@ tuning), and on the seed with typos (two neighbouring letters swapped) in 10% or
 | 30% typos | 95.2% | 91.9% | 0.964 |
 
 Fresh data costs about one point, so the settings were not fitted to one draw. Typos hardly
-move the rankings, but a misspelt need matches no offer: at 10% typos, 164 more profiles get
-no partner.
-
-**Limits.** TF-IDF matches identical words only, so Greek-only and English-only profiles
-rarely match (multilingual embeddings would fix this), and misspelt needs need fuzzy matching.
+move the rankings, but a misspelt need matches no offer (164 more profiles get no partner at
+10%). **Limits:** TF-IDF matches identical words only, so Greek-only and English-only
+profiles rarely match (multilingual embeddings would fix this), and misspelt needs need fuzzy
+matching.
 
 ### Exact search against LSH on one million vectors
 
-**Setup.** 1,000,000 clustered vectors (128 dimensions) from Role 1's generator, and 1,000
-held-out queries whose exact top 10 (numpy, brute force) is the ground truth. In Spark we
-compare `BucketedRandomProjectionLSH` with a tuned exact search (a numpy matrix product per
-partition) and a naive one (plain Spark SQL). 200 queries set the LSH threshold and another
-200 are timed (median of 5 cached runs).
+**Setup.** 1,000,000 clustered vectors (128 dimensions) from Role 1's generator and 1,000
+held-out queries. In Spark we compare `BucketedRandomProjectionLSH` with a tuned exact search
+(a numpy matrix product per partition) and a naive one (plain Spark SQL), on one batch of
+200 queries (median of 5 cached runs, 12 cores; all numbers in `benchmarks/results/lsh.json`).
 
 ![Recall@10 against time per query](figures/lsh-recall-vs-time.png)
 
-*Figure 1. Recall@10 against time per query; ×n is the number of hash tables, the dashed
-lines are the two exact searches. 12 cores, local Spark.*
+*Figure 1. Recall@10 against time per query (×n: number of hash tables; dashed: exact searches).*
 
 **LSH beats the naive exact search and loses to the tuned one.** Plain SQL takes 1,761 ms per
 query and every LSH setting is faster (4.9× at recall 0.94, up to 53× at 0.15). The tuned
-search takes 79 ms; only the cheapest LSH setting beats it (33 ms, recall 0.15), and reaching
-recall 0.94 takes 363 ms, 4.6 times as long. Two
-reasons: Spark's LSH combines its hash tables with OR, so every extra table adds candidates
-that cost more to check than numpy's product over everything; and the neighbourhoods are flat
-(median distance 0.639 to the nearest neighbour, 0.670 to the tenth). Searching only the
-KMeans clusters nearest to each query is the natural next step. Every setting's time and
-recall is in `benchmarks/results/lsh.json`.
+search takes 79 ms; only the cheapest LSH setting beats it (33 ms, recall 0.15), and recall
+0.94 takes 4.6 times as long. Spark's LSH ORs its hash tables, so every extra table adds
+candidates that cost more to check than numpy's product over everything, and the
+neighbourhoods are flat (median distance 0.639 to the 1st neighbour, 0.670 to the 10th).
+
+![Recall@10 and time per query against numHashTables](figures/lsh-grid.png)
+
+*Figure 2. Recall@10 and time per query against `numHashTables` (dotted: recall ceiling).*
+
+**Threshold, single calls, build.** The join's distance threshold (0.912, set on 200 other
+queries) alone keeps 99.15% of the true neighbours, so Recall@10 cannot exceed 0.9915. Single
+`approxNearestNeighbors` calls take 149–395 ms at p50 and 197–421 ms at p95, including Spark
+job overhead; building the index takes 4.1–5.0 s.
