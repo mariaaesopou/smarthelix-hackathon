@@ -1,5 +1,6 @@
 """Cleaning rules every connector applies before the common schema is validated."""
 
+import math
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -41,10 +42,14 @@ _REGIONS = {normalise(r): r for r in CANONICAL_REGIONS} | _REGION_ALIASES
 
 
 def text(value: str | None) -> str | None:
-    """Trimmed text with single spaces; empty becomes None."""
+    """Trimmed text with single spaces; empty becomes None.
+
+    NUL characters are removed: PostgreSQL cannot store them in text or jsonb, and real profiles
+    (Freelancer.com) do contain them, so one bad character would fail a whole run.
+    """
     if value is None:
         return None
-    cleaned = " ".join(value.split())
+    cleaned = " ".join(value.replace("\x00", "").split())
     return cleaned or None
 
 
@@ -82,3 +87,56 @@ def web_url(value: object) -> str | None:
         return None
     parts = urlsplit(cleaned)
     return cleaned if parts.scheme in ("http", "https") and parts.netloc else None
+
+
+# ---- region from a place, for live sources that give a city or coordinates (Freelancer, OSM) ----
+
+# Cities that name their region outright, normalised (no accents, lower case, Greek or Latin).
+_CITY_REGIONS = {
+    "Attica": "athens athina athena αθηνα piraeus peiraias πειραιασ marousi μαρουσι glyfada glifada "
+              "γλυφαδα peristeri περιστερι kifisia κηφισια chalandri halandri χαλανδρι",
+    "Central Macedonia": "thessaloniki θεσσαλονικη kalamaria καλαμαρια thermi θερμη serres σερρεσ "
+                         "katerini κατερινη veria veroia βεροια",
+    "Crete": "heraklion iraklio ηρακλειο chania hania χανια rethymno rethymnon rethimno ρεθυμνο",
+    "Western Greece": "patras patra patrai πατρα aigio αιγιο agrinio αγρινιο pyrgos πυργοσ",
+    "Thessaly": "larissa larisa λαρισα volos βολοσ trikala τρικαλα karditsa καρδιτσα",
+    "Epirus": "ioannina ιωαννινα arta αρτα preveza πρεβεζα",
+    "Western Macedonia": "kozani κοζανη kastoria καστορια florina φλωρινα",
+    "Eastern Macedonia and Thrace": "kavala καβαλα xanthi ξανθη komotini κομοτηνη alexandroupoli "
+                                    "alexandroupolis αλεξανδρουπολη drama δραμα",
+    "Central Greece": "lamia λαμια chalkida halkida χαλκιδα livadeia λιβαδεια",
+    "Peloponnese": "kalamata καλαματα tripoli τριπολη sparta σπαρτη corinth korinthos κορινθοσ nafplio ναυπλιο",
+    "Ionian Islands": "corfu kerkyra κερκυρα zakynthos ζακυνθοσ argostoli αργοστολι",
+    "North Aegean": "mytilene mitilini μυτιληνη chios χιοσ samos σαμοσ",
+    "South Aegean": "rhodes rodos ροδοσ hermoupolis ermoupoli ερμουπολη syros συροσ",
+}
+CITY_REGIONS = {city: region for region, cities in _CITY_REGIONS.items() for city in cities.split()}
+
+# Rough centre of each region, for a city the table does not know (a suburb, a village).
+REGION_CENTRES = {
+    "Attica": (38.00, 23.75), "Central Macedonia": (40.70, 23.00), "Crete": (35.25, 24.90),
+    "Western Greece": (38.30, 21.70), "Thessaly": (39.50, 22.20), "Epirus": (39.55, 20.75),
+    "Western Macedonia": (40.40, 21.50), "Eastern Macedonia and Thrace": (41.10, 25.20),
+    "Central Greece": (38.65, 22.70), "Peloponnese": (37.40, 22.30), "Ionian Islands": (38.80, 20.30),
+    "North Aegean": (38.90, 26.20), "South Aegean": (36.80, 25.80),
+}
+GREECE_BOX = (34.5, 42.0, 19.0, 30.0)  # lat min, lat max, lon min, lon max
+
+
+def region_from_place(area: str | None, city: str | None, lat: float | None, lon: float | None) -> str | None:
+    """The region from an administrative area, else a known city, else the nearest region centre.
+
+    Coordinates outside Greece give None. The centres are rough, so a place near a border may
+    land in the neighbouring region; good enough for filters and matching by region.
+    """
+    found = region(area)
+    if found in CANONICAL_REGIONS:
+        return found
+    cleaned = text(city)
+    if cleaned and (found := CITY_REGIONS.get(normalise(cleaned))):
+        return found
+    if lat is None or lon is None or not (GREECE_BOX[0] <= lat <= GREECE_BOX[1] and GREECE_BOX[2] <= lon <= GREECE_BOX[3]):
+        return None
+    scale = math.cos(math.radians(lat))  # a degree of longitude is shorter than one of latitude
+    return min(REGION_CENTRES, key=lambda r: (REGION_CENTRES[r][0] - lat) ** 2
+               + ((REGION_CENTRES[r][1] - lon) * scale) ** 2)

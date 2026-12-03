@@ -77,6 +77,57 @@ export interface EtlJob {
 }
 
 /**
+ * One public Freelancer.com profile, as the freelancer connector keeps it from GET /users/0.1/users/directory. The live API returns about 40 fields; the connector picks only these before validating, so everything else (hourly rate, last name, email, reputation) never enters the pipeline. Maps to NormalizedRecord with type freelancer.
+ */
+export interface FreelancerRecord {
+  /**
+   * Freelancer user id. Maps to source_id.
+   */
+  id: number;
+  /**
+   * Used only to build original_url (https://www.freelancer.com/u/<username>).
+   */
+  username: string;
+  /**
+   * The name Freelancer shows publicly (usually first name and initial). Maps to name; the username is the fallback.
+   */
+  public_name: string | null;
+  /**
+   * freelancer, employer or both (chosen_role, else role). Employer-only accounts are skipped.
+   */
+  role: string | null;
+  /**
+   * Maps to description.
+   */
+  profile_description: string | null;
+  /**
+   * Language code such as el or en. Maps to languages.
+   */
+  primary_language: string | null;
+  /**
+   * Country name; only Greece is imported.
+   */
+  country: string | null;
+  /**
+   * Free text, Greek or Latin script. With the next three fields, maps to region.
+   */
+  city: string | null;
+  administrative_area: string | null;
+  /**
+   * Used only to place the profile in a region, never stored.
+   */
+  latitude: number | null;
+  longitude: number | null;
+  /**
+   * Freelancer 'jobs' (skills) with their category. Names map to skills and services; the most frequent category maps to sector.
+   */
+  skills: {
+    name: string;
+    category: string | null;
+  }[];
+}
+
+/**
  * Payload of a job on the ml queue (apps/worker MlJobData). Without batchId the run creates and closes its own batch.
  */
 export interface MlJob {
@@ -101,6 +152,49 @@ export interface NormalizedRecord {
   needs: string[];
   languages: string[];
   website: string | null;
+}
+
+/**
+ * One named business in Greece (an office or a craft workshop) as the OpenStreetMap connector keeps it from the Overpass API. The connector picks only these fields before validating: phone numbers, emails and the editor's user name and id never enter the pipeline. Maps to NormalizedRecord with type sme. Data © OpenStreetMap contributors, ODbL.
+ */
+export interface OsmRecord {
+  /**
+   * OSM element type and id, such as node/123. Maps to source_id and original_url.
+   */
+  id: string;
+  /**
+   * Maps to name.
+   */
+  name: string;
+  /**
+   * The OSM key the business is tagged with.
+   */
+  category: "office" | "craft";
+  /**
+   * Its value, such as accountant or winery. Maps to sector and services; non-business kinds (government, embassy, school...) are skipped.
+   */
+  kind: string;
+  /**
+   * Maps to description; most businesses have none.
+   */
+  description: string | null;
+  /**
+   * website or contact:website. Maps to website.
+   */
+  website: string | null;
+  /**
+   * addr:city. With the coordinates, maps to region.
+   */
+  city: string | null;
+  /**
+   * The node, or the centre of a way or relation. Used only to place the business in a region.
+   */
+  latitude: number;
+  longitude: number;
+  /**
+   * When the element was last edited. Maps to source_updated_at, so incremental runs ask only for newer edits.
+   */
+  updated_at: string;
 }
 
 export interface PotentialPartner {

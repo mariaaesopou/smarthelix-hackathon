@@ -1,0 +1,18 @@
+{
+  "id": 1000001,
+  "username": "example_designer",
+  "public_name": "Eleni P.",
+  "role": "freelancer",
+  "profile_description": "Graphic designer in Thessaloniki: logos, branding and packaging for small businesses.",
+  "primary_language": "el",
+  "country": "Greece",
+  "city": "Kalamaria",
+  "administrative_area": null,
+  "latitude": 40.58,
+  "longitude": 22.95,
+  "skills": [
+    { "name": "Logo Design", "category": "Design, Media & Architecture" },
+    { "name": "Branding", "category": "Design, Media & Architecture" },
+    { "name": "Packaging Design", "category": "Design, Media & Architecture" }
+  ]
+}

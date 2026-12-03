@@ -23,6 +23,8 @@ export const TYPE_LABELS: Record<ProfileType, string> = {
 export const SOURCE_LABELS: Record<string, string> = {
     source_a: "SME platform",
     source_b: "Freelancer platform",
+    freelancer: "Freelancer.com",
+    osm: "OpenStreetMap",
 };
 
 // Falls back to the raw name, so a newly added source still shows up.

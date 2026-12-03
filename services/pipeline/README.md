@@ -73,6 +73,47 @@ the API created (`--sync-run-id`).
 - Deletions are not detected yet: a record that disappears from a source stays
   (architecture rule 3).
 
+## The live source: Freelancer.com
+
+`connectors/freelancer.py` imports public profiles of freelancers in Greece from
+the Freelancer.com API (`GET /users/0.1/users/directory`, about 4,300 profiles,
+100 per request with a 1 s pause). It is used with Freelancer's written permission:
+their User Agreement (section 33) forbids automated access to the API without it.
+Run it with `pnpm etl:freelancer`, or `POST /sync/freelancer?mode=full`.
+
+- **Privacy.** The API returns about 40 fields per user; the connector keeps only
+  the ones in `freelancer-record.json` before validating, so the hourly rate, last
+  name, email and reputation never enter the pipeline. Coordinates only place the
+  profile in a region. Employer-only accounts are skipped.
+- **Mapping.** Skills become both `skills` and `services`, so SMEs that need them
+  get these freelancers as partners; the most frequent skill category becomes the
+  sector, in the sector names the other sources use. Profiles state no needs.
+- **Full runs only.** The directory has no "changed since" filter and no modified
+  date, so every run reads it all and the content hash skips unchanged profiles.
+- **Settings.** `FREELANCER_MAX_PROFILES` caps a run (handy for a quick demo);
+  `FREELANCER_API_URL` points elsewhere (tests never call the real API).
+
+## The live source: OpenStreetMap
+
+`connectors/osm.py` imports named businesses in Greece (OSM `office=*` and
+`craft=*`: accountants, architects, IT firms, wineries, workshops... about 4,500
+after skipping government offices, embassies, schools and other non-businesses)
+through the Overpass API. The data is open (© OpenStreetMap contributors, ODbL):
+no key or permission, only credit. Run it with `pnpm etl:osm`, or
+`POST /sync/osm`.
+
+- **Really incremental.** Every element has its last edit time, so an incremental
+  run asks Overpass only for businesses edited since the last run.
+- **Privacy.** Phone numbers, emails and the editor's user name and id are dropped
+  before validating (`osm-record.json`); coordinates only place the region.
+- **Mapping.** The kind gives the sector, in the other sources' names, and the
+  services (an accountant offers "accounting"), so SMEs that need them find these
+  businesses as partners. Most businesses have no description and none states needs.
+- **Busy servers.** Overpass servers are public and often overloaded: the connector
+  tries each of `OVERPASS_URLS` in turn, and an answer cut short by a server error
+  is never imported. Before a demo, import once so the data is already there.
+- **Settings.** `OSM_MAX_PROFILES` caps a run.
+
 ## Add a source
 
 Write `connectors/source_x.py` with a `pages(since)` that yields `Page`s and a

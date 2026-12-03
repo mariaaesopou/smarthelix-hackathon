@@ -13,6 +13,8 @@
     "db:test": "docker compose exec -T postgres bash /dbtests/run.sh /dbtests/schema.sql",
     "etl:a": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source source_a",
     "etl:b": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source source_b",
+    "etl:freelancer": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source freelancer --mode full",
+    "etl:osm": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source osm",
     "test:pipeline": "docker compose --profile tools run --rm pipeline python -m pytest -p no:cacheprovider"
   }
 }

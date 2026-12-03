@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "freelancer-record.json",
+  "title": "FreelancerRecord",
+  "description": "One public Freelancer.com profile, as the freelancer connector keeps it from GET /users/0.1/users/directory. The live API returns about 40 fields; the connector picks only these before validating, so everything else (hourly rate, last name, email, reputation) never enters the pipeline. Maps to NormalizedRecord with type freelancer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "username",
+    "public_name",
+    "role",
+    "profile_description",
+    "primary_language",
+    "country",
+    "city",
+    "administrative_area",
+    "latitude",
+    "longitude",
+    "skills"
+  ],
+  "properties": {
+    "id": {
+      "description": "Freelancer user id. Maps to source_id.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "username": {
+      "description": "Used only to build original_url (https://www.freelancer.com/u/<username>).",
+      "type": "string",
+      "minLength": 1
+    },
+    "public_name": {
+      "description": "The name Freelancer shows publicly (usually first name and initial). Maps to name; the username is the fallback.",
+      "type": ["string", "null"]
+    },
+    "role": {
+      "description": "freelancer, employer or both (chosen_role, else role). Employer-only accounts are skipped.",
+      "type": ["string", "null"]
+    },
+    "profile_description": {
+      "description": "Maps to description.",
+      "type": ["string", "null"]
+    },
+    "primary_language": {
+      "description": "Language code such as el or en. Maps to languages.",
+      "type": ["string", "null"]
+    },
+    "country": {
+      "description": "Country name; only Greece is imported.",
+      "type": ["string", "null"]
+    },
+    "city": {
+      "description": "Free text, Greek or Latin script. With the next three fields, maps to region.",
+      "type": ["string", "null"]
+    },
+    "administrative_area": {
+      "type": ["string", "null"]
+    },
+    "latitude": {
+      "description": "Used only to place the profile in a region, never stored.",
+      "type": ["number", "null"]
+    },
+    "longitude": {
+      "type": ["number", "null"]
+    },
+    "skills": {
+      "description": "Freelancer 'jobs' (skills) with their category. Names map to skills and services; the most frequent category maps to sector.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "category"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "category": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

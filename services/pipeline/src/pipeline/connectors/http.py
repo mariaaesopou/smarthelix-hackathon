@@ -10,6 +10,9 @@ import urllib.request
 from typing import Any
 
 RETRYABLE = {429, 500, 502, 503, 504}
+# Public APIs ask clients to say who they are, and some refuse Python's default one outright
+# (OpenStreetMap's Overpass answers 406 to "Python-urllib").
+USER_AGENT = "SmartHelix/0.1 (university hackathon project)"
 
 
 class SourceUnavailable(Exception):
@@ -46,7 +49,8 @@ def get_json(url: str, params: dict[str, Any] | None = None, *, attempts: int = 
     full = f"{url}?{urllib.parse.urlencode(params)}" if params else url
     for attempt in range(1, attempts + 1):
         try:
-            with urllib.request.urlopen(full, timeout=timeout) as res:
+            request = urllib.request.Request(full, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(request, timeout=timeout) as res:
                 return json.loads(res.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
             if err.code not in RETRYABLE or attempt == attempts:
