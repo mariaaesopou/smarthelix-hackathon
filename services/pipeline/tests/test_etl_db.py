@@ -277,6 +277,22 @@ def test_a_retry_after_failure_reuses_the_same_row(conn):
     assert status == "resolved" and error is None  # the earlier failure is cleared
 
 
+def test_an_import_that_died_while_resolving_can_be_finished_by_its_retry(conn):
+    row_id = queued_row(conn)
+    run_etl(conn, FakeConnector([raw(1)]), "full", sync_run_id=row_id)
+    conn.execute("UPDATE sync_runs SET status = 'etl_done', finished_at = NULL WHERE id = %s", (row_id,))
+    result = run_etl(conn, FakeConnector([raw(1)]), "full", sync_run_id=row_id)  # the sweep's repair
+    assert result.counts["unchanged"] == 1 and result.counts.get("inserted", 0) == 0
+    assert conn.execute("SELECT status FROM sync_runs WHERE id = %s", (row_id,)).fetchone()[0] == "resolved"
+
+
+def test_an_import_names_its_connection_after_its_run_so_the_sweep_sees_it_alive(conn):
+    from pipeline.constants import ETL_CONNECTION_PREFIX
+
+    result = run_etl(conn, FakeConnector([raw(1)]), "full")  # by hand: no BullMQ job
+    assert conn.execute("SHOW application_name").fetchone()[0] == ETL_CONNECTION_PREFIX + result.run_id
+
+
 def test_an_unusable_sync_run_id_is_permanent(conn):
     from uuid import uuid4
 

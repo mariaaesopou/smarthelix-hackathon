@@ -9,7 +9,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from pipeline.connectors.base import Connector
-from pipeline.constants import K_ERASURE
+from pipeline.constants import ETL_CONNECTION_PREFIX, K_ERASURE
 from pipeline.errors import PermanentError
 from pipeline.etl.load import upsert
 from pipeline.resolution.one_to_one import resolve
@@ -55,14 +55,16 @@ def claim_run(conn: Connection, source: str, sync_run_id: str) -> str:
     """Continue the sync_runs row that POST /sync created, instead of inserting a second one.
 
     'failed' and 'etl_running' are claimable because a BullMQ retry (or a stalled job picked
-    up again) reuses the same row. An unknown id, another source's id or a finished run is a
-    permanent error: retrying cannot make it valid.
+    up again) reuses the same row. 'etl_done' is claimable because the import may have died
+    while resolving: the worker's sweep queues it again, the hash skips every unchanged
+    record, and resolution runs to the end. An unknown id, another source's id or a
+    finished run ('resolved') is a permanent error: retrying cannot make it valid.
     """
     with conn.transaction():
         row = conn.execute(
             "UPDATE sync_runs SET status = 'etl_running', started_at = now(), error_code = NULL,"
             " finished_at = NULL WHERE id = %s AND source = %s"
-            " AND status IN ('queued', 'failed', 'etl_running') RETURNING id::text",
+            " AND status IN ('queued', 'failed', 'etl_running', 'etl_done') RETURNING id::text",
             (sync_run_id, source)).fetchone()
     if row is None:
         raise PermanentError(f"sync run {sync_run_id} is unknown, belongs to another source, or is already done")
@@ -85,6 +87,9 @@ def run_etl(conn: Connection, connector: Connector, mode: Mode,
     mark = last_watermark(conn, source) if mode == "incremental" else None
     since = mark - OVERLAP if mark else None
     run_id = claim_run(conn, source, sync_run_id) if sync_run_id else start_run(conn, source, mode)
+    # The connection carries the run id for as long as this process lives, so the sweep never
+    # "repairs" an import that is still running, for example one started by hand without a job.
+    conn.execute("SELECT set_config('application_name', %s, false)", (ETL_CONNECTION_PREFIX + run_id,))
     result = RunResult(run_id=run_id)
     newest: datetime | None = None
 

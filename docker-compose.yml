@@ -80,6 +80,12 @@ services:
       # Read by the Spark jobs the worker spawns (services/ml db.py).
       ML_DATABASE_URL: *db-url
       SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
+      # The sweep's timings (apps/worker/src/sweep); empty means the architecture's defaults.
+      # For a live demo: SWEEP_INTERVAL_MS=5000 ML_QUIET_MS=5000 docker compose up -d worker
+      SWEEP_INTERVAL_MS: ${SWEEP_INTERVAL_MS:-}
+      ML_QUIET_MS: ${ML_QUIET_MS:-}
+      ML_MAX_WAIT_MS: ${ML_MAX_WAIT_MS:-}
+      SWEEP_REPAIR_AFTER_MS: ${SWEEP_REPAIR_AFTER_MS:-}
     # Cap the container above the Spark heap (JVM overhead + Python workers).
     mem_limit: ${WORKER_MEM_LIMIT:-4g}
     # Snapshots, models and benchmark data; data/ is git-ignored.

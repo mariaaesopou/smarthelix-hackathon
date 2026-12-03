@@ -30,6 +30,13 @@ def test_every_source_the_api_accepts_has_a_connector_and_the_reverse():
     assert sorted(etl.CONNECTORS) == sorted(CONSTANTS["syncSources"])
 
 
+def test_the_ml_kinds_the_sweep_checks_are_the_ones_the_ml_job_runs():
+    # The worker's sweep decides "dirty" from this list; a kind missing there would never rerun.
+    from pipeline.spark_jobs.kinds import default_kinds
+
+    assert [k.name for k in default_kinds()] == CONSTANTS["mlKinds"]
+
+
 def test_every_queue_job_the_worker_starts_is_a_known_job():
     # The worker launches `python -m pipeline <job>` for these; an unknown name exits 65.
     assert {"etl", "ml"} <= set(JOBS)

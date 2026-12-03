@@ -74,18 +74,23 @@ def _validate_clustering(conn: Connection, run: Run, params: dict, extra: dict) 
     rows, clusters, unlabelled = conn.execute(
         "SELECT count(*), count(DISTINCT cluster_id), count(*) FILTER (WHERE trim(label) = '')"
         " FROM cluster_assignments WHERE run_id = %s", (run.id,)).fetchone()
-    live = conn.execute(
-        "SELECT count(*) FROM profiles WHERE deleted_at IS NULL AND merged_into IS NULL").fetchone()[0]
+    # Compare with the profiles the job loaded, not with the live count now: an import may merge
+    # or delete profiles while Spark runs (ETL never takes K_ML), and those rows are still right
+    # for the snapshot this run used. The live count is only a fallback for callers without one.
+    loaded = extra.get("profiles_loaded")
+    if loaded is None:
+        loaded = conn.execute(
+            "SELECT count(*) FROM profiles WHERE deleted_at IS NULL AND merged_into IS NULL").fetchone()[0]
     if rows == 0:
         raise PermanentError("compute_clusters produced no rows")
-    # Fewer rows than live profiles is normal: a profile with no words has no cosine distance.
-    if rows > live:
-        raise PermanentError(f"{rows} cluster rows for {live} live profiles")
+    # Fewer rows than profiles is normal: a profile with no words has no cosine distance.
+    if rows > loaded:
+        raise PermanentError(f"{rows} cluster rows for {loaded} profiles loaded")
     if clusters != extra["k"]:
         raise PermanentError(f"expected {extra['k']} clusters, found {clusters}")
     if unlabelled:
         raise PermanentError(f"{unlabelled} cluster rows have an empty label")
-    return {"rows": rows, "clusters": clusters, "unclustered": live - rows}
+    return {"rows": rows, "clusters": clusters, "unclustered": loaded - rows}
 
 
 def default_kinds(k: int = 20) -> list[Kind]:
