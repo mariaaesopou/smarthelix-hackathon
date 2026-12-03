@@ -216,6 +216,17 @@ pnpm test:pipeline                      # adapters, ETL, dedup, ML job; needs pn
 docker compose --profile tools run --rm -w /repo/services/ml pipeline python -m pytest -q   # ML
 ```
 
+End-to-end tests (Playwright) drive the site in a browser against the running stack with the
+seed loaded: search, open a profile from the results, and the same on a phone-sized screen.
+
+```bash
+pnpm --filter @smarthelix/web exec playwright install chromium   # once
+pnpm --filter @smarthelix/web test:e2e
+```
+
+They expect the site at `http://127.0.0.1:5173` (`E2E_BASE_URL` changes it); `PW_CHANNEL=chrome`
+uses an installed Chrome instead of the downloaded Chromium. They are not part of CI yet.
+
 Database tests roll back everything they write. When the database is not reachable they
 fail instead of passing silently; `SKIP_DB_TESTS=1` skips them on purpose.
 

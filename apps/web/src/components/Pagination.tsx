@@ -1,3 +1,5 @@
+import {num} from "./numbers";
+
 interface Props {
     page: number;
     // Last page the user can open (the API caps how deep it pages).
@@ -17,7 +19,7 @@ export default function Pagination({page, lastPage, totalPages, total, perPage, 
     return (
         <nav className="pagination" aria-label="Result pages">
             <p className="pagination-summary">
-                Showing <strong>{first}–{last}</strong> of <strong>{total}</strong>
+                Showing <strong>{num(first)}–{num(last)}</strong> of <strong>{num(total)}</strong>
             </p>
 
             {lastPage > 1 && (

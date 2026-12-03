@@ -10,6 +10,7 @@ import {useModalSheet} from "../hooks/modalSheet";
 import SearchFilters from "../components/SearchFilters";
 import {nextTrail, TrailPanel, trailCurrent, type Trail, type TrailProfile, type TrailVia} from "../components/Trail";
 import Pagination from "../components/Pagination";
+import {num} from "../components/numbers";
 
 // Browse view: full-width search bar on top. With no profile open the listings fill a grid;
 // opening one eases the grid into a left column and shows the profile on the right.
@@ -35,7 +36,7 @@ export default function SearchPage() {
     const listRef = useRef<HTMLDivElement>(null);
     const {id: openId} = useParams();
     const {go, linkHandler} = useBrowseTransition(listRef, openId, loading ? null : result);
-    const {compact, expand} = useCompactSearch(listRef);
+    const {isCompact, expand} = useCompactSearch(listRef);
     const {clusters, failed: clustersFailed, retry: retryClusters} = useClusters();
     // Set when a profile is opened from "Similar profiles" or "Potential partners".
     const [trail, setTrail] = useState<Trail | null>(null);
@@ -81,7 +82,7 @@ export default function SearchPage() {
 
     return (
         <section
-            className={`browse-page${compact ? " compact" : ""}${filtersOpen ? " filters-open" : ""}${barHidden ? " bar-hidden" : ""}`}
+            className={`browse-page${filtersOpen ? " filters-open" : ""}${barHidden ? " bar-hidden" : ""}`}
         >
             <div className="search-top">
                 {/* Small screens: dims the page behind the filter sheet; a tap closes it. Inside
@@ -142,8 +143,11 @@ export default function SearchPage() {
                     <button
                         type="button"
                         className="btn btn-sm btn-outline filters-toggle"
-                        onClick={() => (compact ? expand() : setFiltersOpen(!filtersOpen))}
-                        aria-expanded={!compact && filtersOpen}
+                        onClick={() => (isCompact() ? expand() : setFiltersOpen(!filtersOpen))}
+                        // Folded into the compact bar the filters are hidden, even if they were open.
+                        // compactSearch.ts keeps this in step when the bar folds between renders.
+                        aria-expanded={!isCompact() && filtersOpen}
+                        data-filters-open={filtersOpen}
                     >
                         Filters{activeFilterCount > 0 && <span className="filters-toggle-count">{activeFilterCount}</span>}
                     </button>
@@ -151,7 +155,7 @@ export default function SearchPage() {
                     <p className={`results-count${refreshing ? " is-refreshing" : ""}`} aria-live="polite">
                         {error && !loading ? "No results" : !result ? "Searching…" : (
                             <>
-                                <strong>{result.total}</strong> {result.total === 1 ? "profile" : "profiles"} found
+                                <strong>{num(result.total)}</strong> {result.total === 1 ? "profile" : "profiles"} found
                             </>
                         )}
                     </p>

@@ -755,7 +755,8 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
     opacity: 0;
     visibility: hidden;
     transform: translateY(12px) scale(0.9);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Not "all": a new place (left, set from Layout) jumps there rather than sliding. */
+    transition: opacity 0.3s, visibility 0.3s, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, color 0.2s;
     z-index: 99;
 }
 .scroll-to-top.visible { opacity: 1; visibility: visible; transform: translateY(0) scale(1); }
@@ -789,47 +790,32 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 .search-top {
     flex-shrink: 0;
     margin-bottom: var(--gap);
-    /* Shrinking search bar: slow, symmetric ease-in-out so the fold starts and ends gently. */
-    --compact-duration: 0.65s;
-    --compact-ease: cubic-bezier(0.65, 0, 0.35, 1);
+    /* Above the listings, so they glide under it while the bar changes size. */
+    position: relative;
+    z-index: 2;
+    background: var(--page-bg);
 }
 
-/* Folding parts (title, filter dropdowns): grid rows animate between full height and 0. */
-.collapsible {
-    display: grid;
-    grid-template-rows: 1fr;
-    opacity: 1;
-    transition:
-        grid-template-rows var(--compact-duration) var(--compact-ease),
-        opacity calc(var(--compact-duration) * 0.7) var(--compact-ease);
-}
-.collapsible-inner { min-height: 0; overflow: hidden; transition: visibility 0s; }
+/* Folding parts (title, filter dropdowns): they fold in one step; the listings below glide
+   into place with a transform (hooks/compactSearch.ts), so nothing is laid out while it moves. */
+.collapsible { display: grid; grid-template-rows: 1fr; }
+.collapsible-inner { min-height: 0; overflow: hidden; }
 
 /* COMPACT: while the listings are scrolled (hooks/compactSearch.ts). Search box, type toggles,
    result count and active filter chips stay; title and dropdowns fold away. */
-.compact .collapsible { grid-template-rows: 0fr; opacity: 0; }
+[data-compact] .collapsible { grid-template-rows: 0fr; }
 /* Hidden parts cannot be tabbed into once folded. */
-.compact .collapsible-inner { visibility: hidden; transition: visibility 0s var(--compact-duration); }
-
-.search-toolbar,
-.filters-panel,
-.active-filters {
-    transition:
-        padding var(--compact-duration) var(--compact-ease),
-        row-gap var(--compact-duration) var(--compact-ease),
-        margin var(--compact-duration) var(--compact-ease),
-        border-color var(--compact-duration) var(--compact-ease);
-}
-.compact .search-toolbar { padding-block: 0 8px; row-gap: 8px; }
-.compact .filters-panel { padding-top: 8px; }
-.compact .active-filters { margin-top: 0; }
+[data-compact] .collapsible-inner { visibility: hidden; }
+[data-compact] .search-toolbar { padding-block: 0 8px; row-gap: 8px; }
+[data-compact] .filters-panel { padding-top: 8px; }
+[data-compact] .active-filters { margin-top: 0; }
 /* No chips: the filter row disappears entirely. */
-.compact .search-toolbar:not(:has(.active-filters)) { row-gap: 0; }
-.compact .filters-panel:not(:has(.active-filters)) { padding-top: 0; border-top-color: transparent; }
+[data-compact] .search-toolbar:not(:has(.active-filters)) { row-gap: 0; }
+[data-compact] .filters-panel:not(:has(.active-filters)) { padding-top: 0; border-top-color: transparent; }
 
 /* "Filters" button: only in the compact bar, opens it again. */
 .filters-toggle { display: none; gap: 6px; }
-.compact .filters-toggle { display: inline-flex; animation: vt-fade-in var(--compact-duration) var(--compact-ease) both; }
+[data-compact] .filters-toggle { display: inline-flex; animation: vt-fade-in 0.32s ease-out both; }
 .filters-toggle-count {
     min-width: 18px;
     padding: 0 5px;
@@ -897,6 +883,8 @@ h2 { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.3px; }
 }
 .browse-list::-webkit-scrollbar,
 .browse-side::-webkit-scrollbar { display: none; }
+/* Room below the pagination, so the back-to-top button (Layout.tsx) never covers it. */
+.browse-list .pagination { margin-bottom: 56px; }
 
 /* Listings are cut off exactly at the top and bottom edges of the profile card next to them.
    While a listing scrolls under either edge, its own border stays pinned there until the
@@ -1372,7 +1360,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
         animation: vt-fade-in 0.25s ease both;
     }
     .filters-collapsible,
-    .compact .filters-collapsible {
+    [data-compact] .filters-collapsible {
         position: fixed;
         inset: auto 0 0 0;
         z-index: 150;
@@ -1400,7 +1388,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
         transition: transform 0.38s var(--browse-ease), visibility 0s;
     }
     .filters-collapsible > .collapsible-inner,
-    .compact .filters-collapsible > .collapsible-inner { overflow: visible; visibility: inherit; padding: 6px var(--gap) calc(var(--gap) + env(safe-area-inset-bottom)); }
+    [data-compact] .filters-collapsible > .collapsible-inner { overflow: visible; visibility: inherit; padding: 6px var(--gap) calc(var(--gap) + env(safe-area-inset-bottom)); }
     .filters-collapsible .filters-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .sheet-head {
         display: flex;
@@ -1521,6 +1509,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
     .scroll-to-top { bottom: 1.2rem; right: 1.2rem; width: 42px; height: 42px; }
     /* Room at the end of the page, so the back-to-top button never covers the pagination. */
     .browse-list { padding-bottom: 64px; }
+    .browse-list .pagination { margin-bottom: 0; }
 }
 
 /* Denser listings on phones: narrow screens, and short ones (a phone held sideways). */
