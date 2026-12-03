@@ -157,6 +157,10 @@ async function repair(d: SweepDeps): Promise<string[]> {
       continue;
     }
     const { job, state } = await jobState(d.etl, run.id);
+    // The import may have finished between reading its row and checking its job (its job is
+    // then "completed" for a healthy reason): re-read the row, and leave a closed run alone.
+    const now = await d.db.query<{ status: string }>("SELECT status FROM sync_runs WHERE id = $1", [run.id]);
+    if (!["queued", "etl_running", "etl_done"].includes(now.rows[0]?.status ?? "")) continue;
     const data: EtlJobData = { syncRunId: run.id, source: run.source, mode: run.mode };
     // A job that ended (failed, or completed without closing its row) left the row active.
     const ended = state === "failed" || state === "completed";
@@ -236,19 +240,20 @@ export async function runSweepOnce(d: SweepDeps): Promise<SweepReport> {
 }
 
 /** Rejects after ms, so a call stuck on a dropped connection cannot stall the caller. */
-function withTimeout<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} timed out after ${Math.round(ms / 1000)} s`)), ms);
-  });
-  return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+/** Calls onSlow once if work has not settled after ms; work itself is never abandoned. */
+function reportIfSlow<T>(work: Promise<T>, ms: number, onSlow: () => void): Promise<T> {
+  const timer = setTimeout(onSlow, ms);
+  return work.finally(() => clearTimeout(timer));
 }
 
 /**
- * Runs the sweep now and then every intervalMs, never two passes at once. A pass that has not
- * finished after passTimeoutMs (a dropped Redis or Postgres connection) is logged and the loop
- * goes on, so one hung call never stops ML for good; Postgres calls also time out on their own
- * (main.ts). stop() ends the loop and waits for a pass in flight, but at most stopWaitMs.
+ * Runs the sweep now and then every intervalMs, never two passes at once: the next pass is
+ * scheduled only when the current one has really ended. A pass still running after
+ * passTimeoutMs (Redis is down: its connection waits for it to come back) is logged, so a stall
+ * is visible; it is not abandoned, because an abandoned pass would carry on in the background
+ * and passes would pile up during an outage. Postgres calls time out on their own (main.ts),
+ * so only a Redis outage can hold a pass, and the loop resumes when Redis does.
+ * stop() ends the loop and waits for a pass in flight, but at most stopWaitMs.
  */
 export function startSweep(d: SweepDeps, log: (msg: string) => void = console.log,
                            stopWaitMs = 5_000, passTimeoutMs = 60_000): { stop(): Promise<void> } {
@@ -262,7 +267,8 @@ export function startSweep(d: SweepDeps, log: (msg: string) => void = console.lo
 
   const pass = async (): Promise<void> => {
     try {
-      const report = await withTimeout(runSweepOnce(d), passTimeoutMs, "pass");
+      const report = await reportIfSlow(runSweepOnce(d), passTimeoutMs, () =>
+        say(`pass still running after ${Math.round(passTimeoutMs / 1000)} s (waiting for Redis or Postgres)`));
       for (const note of report.repairs) log(`sweep: ${note}`);
       const dec = report.decision;
       if (dec.action === "create_batch") log(`sweep: queued ML batch ${report.batchId}: ${dec.reason}`);

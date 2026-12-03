@@ -59,16 +59,21 @@ test("the defaults are the architecture's numbers; env can shorten them", () => 
   assert.equal(sweepConfigFromEnv({ SWEEP_INTERVAL_MS: "", ML_QUIET_MS: " " }).intervalMs, 30_000);
 });
 
-test("a pass stuck on a dropped connection times out and the loop goes on", async () => {
+test("a stuck pass is reported, and no second pass starts until it really ends", async () => {
   let calls = 0;
-  const stuck = { query: () => { calls++; return new Promise(() => {}); } } as unknown as SweepDeps["db"];
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const db = { query: async () => { calls++; await gate; throw new Error("connection back, data gone"); } };
   const logs: string[] = [];
-  const sweep = startSweep({ db: stuck, etl: {} as SweepDeps["etl"], ml: {} as SweepDeps["ml"],
+  const sweep = startSweep({ db: db as unknown as SweepDeps["db"], etl: {} as SweepDeps["etl"], ml: {} as SweepDeps["ml"],
     config: { ...sweepConfigFromEnv({}), intervalMs: 10 } }, (m) => logs.push(m), 50, 40);
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(calls, 1, "no pass piles up behind the stuck one");
+  assert.ok(logs.some((m) => m.includes("pass still running after")), logs.join(" | "));
+  release(); // the outage ends: the pass finishes, and the loop goes on
+  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(calls >= 2, `the loop resumed (${calls} passes)`);
   await sweep.stop();
-  assert.ok(calls >= 2, `the next pass ran (${calls} passes)`);
-  assert.ok(logs.some((m) => m.includes("pass timed out")), logs.join(" | "));
 });
 
 test("stop() does not wait for a pass stuck on a dead connection", async () => {
@@ -195,6 +200,35 @@ async function completeAll(queue: Queue, connection: Redis, ids: string[]) {
   }
   await worker.close();
 }
+
+integration("an import that finishes while the sweep looks at it is not repaired", async () => {
+  const h = await harness();
+  try {
+    const { rows } = await h.client.query(
+      `INSERT INTO sync_runs (source, mode, status, created_at) VALUES ('source_a', 'full', 'etl_running', now() - interval '10 minutes')
+       RETURNING id::text`);
+    const id = rows[0].id as string;
+    await h.etl.add("etl", { syncRunId: id, source: "source_a", mode: "full" }, { jobId: id });
+    await completeAll(h.etl, h.connection, [id]);
+    // The import closes its row right after the sweep has read the active runs.
+    let closed = false;
+    const racing = {
+      query: async (text: string, params?: unknown[]) => {
+        const result = await h.client.query(text, params);
+        if (!closed && text.includes("FROM sync_runs r")) {
+          closed = true;
+          await h.client.query("UPDATE sync_runs SET status = 'resolved', finished_at = now() WHERE id = $1", [id]);
+        }
+        return result;
+      },
+    } as unknown as SweepDeps["db"];
+    const report = await runSweepOnce({ ...h.deps, db: racing });
+    assert.deepEqual(report.repairs, []);
+    assert.equal((await h.etl.getJob(id))?.name, "etl", "its own completed job, no repair job");
+  } finally {
+    await h.close();
+  }
+});
 
 integration("a new batch restarts the dirty clock, so the next sync waits for quiet again", async () => {
   const h = await harness();

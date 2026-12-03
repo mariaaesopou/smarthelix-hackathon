@@ -98,8 +98,9 @@ Keys are in `packages/shared/constants.json`.
    `failed` (`superseded`) instead. An import whose job ended (failed, or completed
    without closing its row) is retried once, as one attempt (the ended job is removed
    first), then the row is closed as `failed` (`job_lost`); a batch whose job used up its
-   attempts is closed as `failed`. A pass that hangs (a dropped connection) times out
-   after 60 s and the loop goes on; Postgres calls time out after 30 s. Work started by hand has no job, so the sweep
+   attempts is closed as `failed`. Postgres calls time out after
+   30 s; a pass held up by a Redis outage is logged after 60 s and the next pass starts
+   only when it ends, so passes never pile up. Work started by hand has no job, so the sweep
    leaves alive work alone: an import names its connection `smarthelix etl <run id>`
    (seen in `pg_stat_activity`), and an ML run holds `K_ML`.
 10. **[MUST D6]** Resolution bumps `data_version` in its own transaction, only if
