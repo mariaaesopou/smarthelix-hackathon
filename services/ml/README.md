@@ -70,7 +70,9 @@ no partners, so the UI needs an empty state for the panel.
 
 B is a candidate only if it covers at least one of A's needs; `reasons` is the JSON text
 `{"matched_needs": [...]}` with those needs in A's own wording (the runner writes it to the
-jsonb column). Chosen by measurement on the 2k seed, labels used for inspection only: share
+jsonb column). Chosen by measurement on the unsynced seed (2,004 profiles), when the formula
+was tuned, labels used for inspection only. The evaluation below repeats the SQL rule as a
+baseline on the synced 2,050 profiles, so those are the numbers to quote. Share
 of top-10 partners from an archetype A really needs is 95.8% for cosine, 93.9% for the SQL
 rule in `db/seeds/003_dev_partners.sql`, 92.7% for idf-weighted coverage. Cosine favours
 focused providers (5.8 offers on average) over padded lists (8.5). The 0.05 boosts raise
@@ -94,7 +96,8 @@ partner for that reason), and needs and offers in different languages do not mat
   accents; a sector token shows as the sector name. Names are never used.
 - A profile with no words gets no cluster (the API shows `cluster: null`).
 
-On the 2k seed (labels for inspection only):
+On the 2k seed (the tuning run, on the same labels the weight was chosen by; the evaluation
+below checks it on fresh data):
 
 | Sector weight | k picked | NMI | purity | single-language clusters |
 |---|---|---|---|---|
@@ -131,6 +134,52 @@ On the seed, most "bad" matches are profiles whose own skills and services descr
 field (the generator mixes in other fields' terms, like padded real listings): the models
 follow the text, not the business's name. The document prints that text under each bad
 example.
+
+## Evaluation: baselines, noisy text, fresh data (rule 19)
+
+`python -m smarthelix_ml.evaluate` (from `src/`, same database as the examples) writes
+`docs/report/ml-evaluation.md`, measured the same way as the examples. It takes about
+20 minutes.
+
+**What it can show.** The profiles, their true fields and `NEED_LINKS` (which field needs
+which) all come from the seed generator. So every score measures how well a model recovers
+what the generator planted, not match quality on real listings, and the settings were tuned
+on the same seed.
+
+- **Baselines.** Each feature against random picks and against "same sector code" picks
+  (10 per profile, or one cluster per code), with a fixed random seed. Partners also face
+  the hand-made needs rule of `db/seeds/003_dev_partners.sql`, the strongest simple opponent.
+- **Noisy text.** The features run again after typos (two neighbouring letters swapped) are
+  added to 10% and 30% of the words in the description, skills, services and needs.
+- **Random starts.** The clusters again with 4 other sets of 10 KMeans starts, to show how
+  much the result depends on them.
+- **Fresh data.** The generator run in memory with seeds 1, 2 and 3 (never used for tuning),
+  and the three features scored with every setting unchanged.
+- **Human-rated sample, once rated.** 30 random matches in `docs/report/ml-rating-sample.csv`,
+  without the true fields, so raters stay blind. Raters fill in `rating` (2 good, 1 partly,
+  0 bad), one sheet each as `ml-rating-sample-<name>.csv`. The section appears in the
+  document only once at least one rating is filled in. The sheet is written only when it is
+  missing, so ratings are never overwritten.
+
+**Reproducible.** The header prints the number of live profiles and a fingerprint of their
+ids. The same profiles give the same document: the clusters no longer depend on the row
+order or the number of CPU cores (see `clusters.py`), and the TF-IDF vocabulary is sorted
+alphabetically, so words with equal counts, and cluster labels that tie, never change places
+between runs (see `features.py`). A database with another sync state has
+another fingerprint, and its numbers differ.
+
+Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
+
+| | Random | Same sector | Needs rule (SQL) | Ours | Fresh seeds 1–3 |
+|---|---|---|---|---|---|
+| Similar: top 10 from the same field | 9.7% | 85.4% | – | 97.5% | 97.0–97.4% |
+| Partners: top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% | 93.0–93.9% |
+| Clusters: NMI | 0.009 | 0.774 | – | 0.999 | 0.985–0.997 |
+
+All 5 sets of random starts give NMI 0.999 (purity 100.0%). Before the vocabulary was
+sorted, one set gave 0.997 (99.9%), a reminder that KMeans can tip on tiny numeric changes. At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
+partners to 92.5% and 91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489,
+because a misspelt need matches no offer.
 
 ## LSH benchmark: ground truth (day 8)
 

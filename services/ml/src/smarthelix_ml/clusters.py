@@ -14,8 +14,10 @@ seed with the generator's labels for inspection only:
     sector x3: k=10, NMI 0.999, purity 100%,  0     <- chosen
     sector x4: k=12, NMI 0.928, purity 94.5%, 0     (clusters start to follow sector codes)
 
-The near-perfect score is partly the synthetic data, whose sectors follow the
-fields closely; real industry fields are messier.
+The weight was chosen on these same labels, so the table shows the tuning, not a
+test. docs/report/ml-evaluation.md runs the chosen settings on freshly generated
+data sets. The near-perfect score is partly the synthetic data, whose sectors follow
+the fields closely; real industry fields are messier.
 
 Method: KMeans with cosine distance (the measure used everywhere else), k from
 4 to 12, N_INIT random starts per k; the start with the best cosine silhouette
@@ -23,6 +25,13 @@ wins, then the k with the best silhouette. Why 10 starts: with 5, two of three
 seeds missed the best k=10 solution (silhouette 0.204 or 0.208 instead of 0.228),
 so a k=11 that splits one field by language won instead. With 10, all three seeds
 pick k=10 at 0.228 (k=11 scores 0.227: silhouette prefers 10 only narrowly).
+
+Same profiles, same result, on any machine. Spark's KMeans draws its random starting
+centres from the rows partition by partition, so with a fixed seed the result still
+depends on the row order and the number of partitions. The database returns rows in no
+fixed order, and Spark splits a list by the number of CPU cores. So the profiles are
+first spread over a fixed PARTITIONS by a hash of their id and sorted by id inside each
+one. This layout depends only on the ids, and the work still runs in parallel.
 
 Cluster ids are renumbered by size (0 = largest, ties by label) so the same data
 gives the same ids. Labels are the cluster's most distinctive words: its centroid
@@ -54,6 +63,7 @@ N_INIT = 10
 SECTOR_WEIGHT = 3
 LABEL_WORDS = 3
 SECTOR_PREFIX = "sector_"
+PARTITIONS = 8  # fixed, not the core count: the layout KMeans starts from must not depend on the machine
 
 
 @dataclass
@@ -102,7 +112,9 @@ def _label(centroids: np.ndarray, c: int, vocab: list[str], words: int, spelling
     others = np.delete(centroids, c, axis=0)
     distinct = centroids[c] - (others.mean(axis=0) if len(others) else 0)
     picked, seen = [], set()
-    for i in np.argsort(-distinct):
+    # Highest first; equal weights (to 12 decimals, so rounding noise cannot reorder them)
+    # in vocabulary order, which is alphabetical, so a tie always resolves the same way.
+    for i in np.lexsort((np.arange(len(distinct)), -np.round(distinct, 12))):
         if distinct[i] <= 0 or len(picked) == words:
             break
         shown = _display(vocab[i], spelling)
@@ -128,7 +140,7 @@ def cluster_profiles(
     if n_init < 1:
         raise ValueError("n_init must be at least 1")
 
-    frame = to_profile_frame(profiles)
+    frame = to_profile_frame(profiles).repartition(PARTITIONS, "id").sortWithinPartitions("id")
     tokens = add_sector_tokens(preprocess(frame), sector_weight)
     feats, model = build_features(tokens, min_df=min_df)
     arr = vector_to_array("features")

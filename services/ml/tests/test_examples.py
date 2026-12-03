@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from smarthelix_ml.examples import build, need_links, nmi_ari
+from smarthelix_ml.examples import build, fingerprint, need_links, nmi_ari
 from smarthelix_ml.schema import PROFILE_COLUMNS, PROFILE_SCHEMA
 
 FIELDS = {
@@ -54,6 +54,7 @@ def test_document_with_labels_judges_matches_and_skips_unlabelled_profiles(spark
     assert "✓" in doc and "18 of 19 profiles labelled" in doc
     assert "**Demo Web**" not in doc   # never picked as an example: it has no true field
     assert "top-10 neighbours from the same field" in doc
+    assert "| 1.000 / 1.000 / 100.0% |" in doc   # the unlabelled profile does not count as a wrong cluster
 
 
 def test_document_without_labels_falls_back_to_scores(spark):
@@ -80,3 +81,9 @@ def test_private_output_lives_in_the_git_ignored_data_folder():
     assert PRIVATE_OUT.relative_to(REPO).parts[0] == "data"
     ignore = (REPO / "data" / ".gitignore").read_text().splitlines()
     assert ignore[0].strip() == "*"   # everything written in data/ stays out of git
+
+
+def test_fingerprint_ignores_order_and_changes_with_the_profiles():
+    assert fingerprint(["b", "a", "c"]) == fingerprint(["a", "b", "c"])
+    assert fingerprint(["a", "b"]) != fingerprint(["a", "b", "c"])
+    assert len(fingerprint(["a"])) == 12
