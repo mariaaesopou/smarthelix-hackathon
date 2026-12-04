@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "gemi-record.json",
   "title": "GemiRecord",
-  "description": "One active company from the Greek business registry (ΓΕΜΗ open data API, GET /companies), as the gemi connector keeps it. The API returns about 30 fields; the connector picks only these before validating, so the persons (partners, managers), tax number (ΑΦΜ), phone, fax, email, street address, capital and shares never enter the pipeline. Maps to NormalizedRecord with type young_entrepreneur (founded in the last three years) or sme.",
+  "description": "One active company from the Greek business registry (ΓΕΜΗ open data API, GET /companies), as the gemi connector keeps it. The API returns about 30 fields; the connector picks only these before validating, so the persons list (partners, managers), tax number (ΑΦΜ), phone, fax, email, street address, capital and shares never enter the pipeline. Maps to NormalizedRecord with type young_entrepreneur (founded in the last three years) or sme.",
   "type": "object",
   "additionalProperties": false,
   "required": ["ar_gemi", "name", "title", "legal_type", "is_branch", "incorporation_date", "objective", "url", "prefecture_id", "activities"],
@@ -18,11 +18,11 @@
       "minLength": 1
     },
     "title": {
-      "description": "First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name.",
+      "description": "First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name; partnerships without one are skipped.",
       "type": ["string", "null"]
     },
     "legal_type": {
-      "description": "Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name.",
+      "description": "Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name. Partnerships (ΟΕ, ΕΕ...) carry a partner's name by law, so they are imported only under a distinctive title.",
       "type": "string",
       "minLength": 1
     },
