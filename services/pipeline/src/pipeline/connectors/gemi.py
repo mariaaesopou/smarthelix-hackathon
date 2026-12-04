@@ -14,15 +14,22 @@ an older one an sme. The registry holds about a million active companies, so a r
 GEMI_MAX_COMPANIES (default 2000, about 7 minutes; 0 means no ceiling, which takes days).
 
 Privacy (rules 2 and 29): pick() keeps only the fields in gemi-record.json before anything is
-validated. `persons` (partners and managers, private individuals), the tax number, phone, fax,
-email and street address never enter the pipeline. Sole traders (ΑΤΟΜΙΚΗ) are skipped: their
-registered name is the owner's own name. Branches are skipped; the company itself is imported.
+validated. The `persons` list (partners and managers), the tax number, phone, fax, email and
+street address never enter the pipeline. A company's name can still hold a person's name, so:
+- sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is the owner's own name;
+- partnerships (ΟΕ, ΕΕ, ΕΕ κατά μετοχές), civil companies, co-ownerships and unions of persons
+  must by law carry a partner's name in the registered name ("Παπαδόπουλος Ι. & ΣΙΑ ΟΕ"), so
+  they are imported only under their distinctive title, and skipped when they have none;
+- other companies (ΙΚΕ, ΑΕ, ΕΠΕ...) use their title, else their registered name, which may
+  contain a founder's surname as part of the company's public name in the registry.
+Branches are skipped; the company itself is imported.
 
 The API has no "changed since" filter, so every run is a full run, as with Freelancer.com: the
 content hash skips companies that did not change.
 """
 
 import os
+import re
 import time
 import urllib.error
 from collections.abc import Callable, Iterator
@@ -48,6 +55,17 @@ TIMEOUT_S = 120  # the sorted search takes about 40 seconds a page, whatever its
 YOUNG_YEARS = 3
 MAX_ACTIVITY_SERVICES = 8
 SOLE_TRADER = "ατομικη"
+
+
+def legal_form(legal_type: str) -> str:
+    """The legal form, normalised, with dotted abbreviations joined: "Ο.Ε." and "ΟΕ" both give "οε"."""
+    return re.sub(r"\b(\w) (?=\w\b)", r"\1", clean.normalise(legal_type))
+
+
+def names_a_partner(legal_type: str) -> bool:
+    """Legal forms whose registered name must, by law, include a partner's (a person's) name."""
+    form = legal_form(legal_type)
+    return form in ("οε", "εε", "κοινωνια", "ενωση προσωπων") or form.startswith(("εε ", "αστικη εταιρεια"))
 
 # ΓΕΜΗ prefecture (νομός) id -> region. Ids from GET /metadata/prefectures.
 _PREFECTURES = {
@@ -147,10 +165,12 @@ def to_normalized(picked: dict[str, Any], today: date | None = None) -> Normaliz
     """Validate a picked record, map it and clean it. Raises ValidationError or ValueError."""
     today = today or date.today()
     g = GemiRecord.model_validate(picked)
-    if clean.normalise(g.legal_type) == SOLE_TRADER:
+    if legal_form(g.legal_type) == SOLE_TRADER:
         raise ValueError("sole trader: the registered name is a person's name")
     if g.is_branch:
         raise ValueError("branch of a company")
+    if names_a_partner(g.legal_type) and not clean.text(g.title):
+        raise ValueError("partnership without a trade name: the registered name is a partner's name")
     activities = clean.text_list(a.description.lower() for a in g.activities)[:MAX_ACTIVITY_SERVICES]
     return NormalizedRecord.model_validate({
         "source": SOURCE,
@@ -194,8 +214,16 @@ class GemiConnector:
                 "isActive": "true", "resultsSortBy": "-arGemi", "resultsOffset": offset, "resultsSize": size,
             }, headers={"api_key": self.api_key}, timeout=TIMEOUT_S)
         except urllib.error.HTTPError as err:
-            if err.code == 404:  # the API's answer when no company is left
+            # The API answers a search with no results with an empty 404, but a wrong address
+            # (a typo in GEMI_API_URL) also gives a 404, with an HTML page. Only an empty 404 past
+            # the first page means "no company left"; anything else is an error, never a
+            # successful run that found nothing.
+            body = (err.read() or b"").strip() if err.fp else b""
+            if err.code == 404 and offset > 0 and not body.startswith(b"<"):
                 return {"searchResults": []}
+            if err.code == 404:
+                raise PermanentError("ΓΕΜΗ found no company search at GEMI_API_URL"
+                                     f" (404 at offset {offset}): check the address") from None
             if err.code in (401, 403):
                 raise PermanentError("ΓΕΜΗ refused the API key (check GEMI_API_KEY)") from None
             raise

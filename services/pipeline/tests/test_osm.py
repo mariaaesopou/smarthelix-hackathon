@@ -104,7 +104,7 @@ def test_a_busy_server_or_an_answer_cut_short_moves_on_to_the_next_server():
     connector = OsmConnector(urls=["a", "b", "c"], get=fake)
     pages = list(connector.pages(None))
     assert fake.urls == ["a", "b", "c"]
-    assert [r["id"] for r in pages[0].records] == ["node/1000001", "way/77"]
+    assert [r["id"] for r in pages[0].records] == ["way/77", "node/1000001"], "oldest edit first"
 
 
 def test_when_every_server_fails_the_run_is_retried_later():
@@ -119,3 +119,24 @@ def test_pages_resume_from_the_cursor_and_respect_the_ceiling():
     pages = list(connector.pages(None, cursor="2"))
     assert [[r["id"] for r in p.records] for p in pages] == [["node/3", "node/4"], ["node/5"]]
     assert [p.next_cursor for p in pages] == ["4", None]
+
+
+def stamped(i, when):
+    return {**NODE, "id": i, "timestamp": when}
+
+
+def test_a_capped_run_takes_the_oldest_edits_so_the_next_run_brings_the_rest():
+    # Marios's review: by id, a capped run took node/1 (edited in November), its watermark
+    # jumped to November, and node/2 and node/3 (edited earlier) never came in a later run.
+    elements = [stamped(1, "2026-11-20T10:00:00Z"), stamped(2, "2026-01-05T08:00:00Z"),
+                stamped(3, "2026-03-01T08:00:00Z")]
+    capped = OsmConnector(urls=["a"], max_profiles=2, get=FakeOverpass({"elements": elements}))
+    first = [r for p in capped.pages(None) for r in p.records]
+    assert [r["id"] for r in first] == ["node/2", "node/3"]
+    watermark = max(to_normalized(r).source_updated_at for r in first)
+    assert watermark == datetime(2026, 3, 1, 8, tzinfo=timezone.utc), "node/1 is newer: the next run asks for it"
+
+
+def test_a_ceiling_of_zero_means_no_ceiling(monkeypatch):
+    monkeypatch.setenv("OSM_MAX_PROFILES", "0")
+    assert OsmConnector(urls=["a"]).max_profiles is None

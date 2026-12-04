@@ -128,7 +128,7 @@ export interface FreelancerRecord {
 }
 
 /**
- * One active company from the Greek business registry (ΓΕΜΗ open data API, GET /companies), as the gemi connector keeps it. The API returns about 30 fields; the connector picks only these before validating, so the persons (partners, managers), tax number (ΑΦΜ), phone, fax, email, street address, capital and shares never enter the pipeline. Maps to NormalizedRecord with type young_entrepreneur (founded in the last three years) or sme.
+ * One active company from the Greek business registry (ΓΕΜΗ open data API, GET /companies), as the gemi connector keeps it. The API returns about 30 fields; the connector picks only these before validating, so the persons list (partners, managers), tax number (ΑΦΜ), phone, fax, email, street address, capital and shares never enter the pipeline. Maps to NormalizedRecord with type young_entrepreneur (founded in the last three years) or sme.
  */
 export interface GemiRecord {
   /**
@@ -140,11 +140,11 @@ export interface GemiRecord {
    */
   name: string;
   /**
-   * First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name.
+   * First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name; partnerships without one are skipped.
    */
   title: string | null;
   /**
-   * Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name.
+   * Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name. Partnerships (ΟΕ, ΕΕ...) carry a partner's name by law, so they are imported only under a distinctive title.
    */
   legal_type: string;
   /**

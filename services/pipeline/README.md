@@ -91,7 +91,7 @@ Run it with `pnpm etl:freelancer`, or `POST /sync/freelancer?mode=full`.
   sector, in the sector names the other sources use. Profiles state no needs.
 - **Full runs only.** The directory has no "changed since" filter and no modified
   date, so every run reads it all and the content hash skips unchanged profiles.
-- **Settings.** `FREELANCER_MAX_PROFILES` caps a run (handy for a quick demo);
+- **Settings.** `FREELANCER_MAX_PROFILES` caps a run (default 1000 in docker-compose; 0 means no cap);
   `FREELANCER_API_URL` points elsewhere (tests never call the real API).
 
 ## The live source: OpenStreetMap
@@ -115,7 +115,9 @@ no key or permission, only credit. Run it with `pnpm etl:osm`, or
   tries each of `OVERPASS_URLS` in turn, and an answer cut short by a server error
   is never imported. Before a demo, import once so the data is already there.
 - **Settings.** `OSM_MAX_PROFILES` caps a run (docker-compose passes it, and
-  `FREELANCER_MAX_PROFILES`, to the worker and to `pnpm etl:*`).
+  `FREELANCER_MAX_PROFILES`, to the worker and to `pnpm etl:*`; 0 means no cap).
+  A capped run takes the businesses edited longest ago first, so its watermark
+  never passes one it left out: the next incremental run brings the rest.
 
 ## The live source: ΓΕΜΗ (Greek business registry)
 
@@ -132,13 +134,22 @@ company founded in the last three years is a `young_entrepreneur`, an older one 
   between pages and honours Retry-After on a 429. The sorted search takes about
   40 seconds a page whatever its size, so pages hold the maximum of 200.
   `GEMI_MAX_COMPANIES` caps a run (default 2000, about 7 minutes; 0 means no
-  ceiling, which would take days for the ~1 million active companies).
+  ceiling, which would take days for the ~1 million active companies). The worker
+  allows an import 20 minutes; one stopped earlier resumes from its page.
+- **Wrong address.** The search answers "no results" with an empty 404. A 404 on
+  the first page, or one with an HTML page (a typo in `GEMI_API_URL`), fails the
+  run instead of looking like an empty registry.
 - **Full runs only.** The API has no "changed since" filter; the content hash skips
   companies that did not change.
 - **Privacy.** `persons` (partners and managers), the tax number (ΑΦΜ), phone, fax,
   email and street address are dropped before validating (`gemi-record.json`).
-  **Sole traders (ΑΤΟΜΙΚΗ) are skipped**: their registered name is the owner's own
-  name. That is about half of new registrations. Branches are skipped too.
+  A company's name can still hold a person's name, so **sole traders (ΑΤΟΜΙΚΗ) are
+  skipped** (the registered name is the owner's own name; about half of new
+  registrations), and **partnerships** (ΟΕ or Ο.Ε., ΕΕ, civil companies, co-ownerships),
+  whose registered name must by law include a partner's name, are imported only
+  under their distinctive title and skipped without one. Other companies (ΙΚΕ, ΑΕ...)
+  may keep a founder's surname that is part of their public company name.
+  Branches are skipped too.
 - **Mapping.** The distinctive title (else the registered name) is the name; the
   stated objective is the description; the prefecture gives the region; the main
   activity code (ΚΑΔ, a NACE code) gives the sector, in the other sources' names.
@@ -150,6 +161,22 @@ company founded in the last three years is a `young_entrepreneur`, an older one 
 
 A live run of 400 companies (2026-12-04) imported 172 (170 young businesses),
 every one with a region; 226 sole traders and 2 branches were skipped.
+
+## Limits of the live data
+
+- **Young businesses = young companies.** ΓΕΜΗ's `young_entrepreneur` means a
+  company founded in the last three years; the registry does not give the
+  founder's age (and the persons list is never kept). Because a run takes the
+  newest registrations, almost every ΓΕΜΗ profile is young; the established SMEs
+  come mostly from OpenStreetMap.
+- **Profiles never disappear.** Every live import is "insert or update": a
+  Freelancer.com account that is deleted or a ΓΕΜΗ company that closes stays in the
+  database until someone removes it (the erasure job handles requests to forget).
+- **Caps.** By default Freelancer.com is capped at 1000 profiles and ΓΕΜΗ at 2000
+  companies; OpenStreetMap is not capped. With these, an ML batch on all sources
+  took about 4 minutes (7,816 profiles, 2026-12-04); the worker allows 30.
+- **Freelancer.com permission.** Automated access is used with Freelancer's
+  written permission (User Agreement §33); keep a copy where the team can show it.
 
 ## Add a source
 

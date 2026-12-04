@@ -132,6 +132,29 @@ def test_sole_traders_and_branches_are_skipped_with_a_reason_and_no_values():
     assert broken.error == "invalid: name" and "ΠΑΠΑΔΟΠΟΥΛΟΣ" not in broken.error
 
 
+@pytest.mark.parametrize("legal", ["ΟΕ", "ΕΕ", "ΕΕ κατά μετοχές", "ΑΣΤΙΚΗ ΕΤΑΙΡΕΙΑ 784 Α.Κ.", "ΚΟΙΝΩΝΙΑ",
+                                   "ΕΝΩΣΗ ΠΡΟΣΩΠΩΝ", "Ο.Ε.", "Ε.Ε.", "Ε.Ε. κατά μετοχές", "ο.ε"])
+def test_a_partnership_is_imported_only_under_its_trade_name(legal):
+    # By law "Παπαδόπουλος Ι. & ΣΙΑ ΟΕ": the registered name holds a partner's name.
+    raw = company(legalType={"id": 2, "descr": legal}, coNameEl="ΠΑΠΑΔΟΠΟΥΛΟΣ Ι. & ΣΙΑ ΟΕ")
+    assert normalized(raw).name == "ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ"
+    skipped = GemiConnector(api_key="k", get=None).map(pick({**raw, "coTitlesEl": []}, TODAY))
+    assert skipped.record is None
+    assert skipped.error == "skipped: partnership without a trade name: the registered name is a partner's name"
+
+
+@pytest.mark.parametrize("legal", ["ΑΕ", "Α.Ε.", "ΙΚΕ", "Ι.Κ.Ε.", "ΕΠΕ", "Ε.Π.Ε."])
+def test_a_company_keeps_its_registered_name_with_or_without_dots(legal):
+    raw = company(legalType={"id": 3, "descr": legal}, coTitlesEl=[], coNameEl="ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ ΑΕ")
+    assert normalized(raw).name == "ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ ΑΕ"
+
+
+def test_a_dotted_sole_trader_is_still_skipped():
+    raw = company(legalType={"id": 1, "descr": "Α.Τ.Ο.Μ.Ι.Κ.Η."})
+    skipped = GemiConnector(api_key="k", get=None).map(pick(raw, TODAY))
+    assert skipped.error == "skipped: sole trader: the registered name is a person's name"
+
+
 def fake_search(total, calls):
     def get(url, params, headers, timeout):
         calls.append((url, params, headers))
@@ -175,8 +198,8 @@ def test_the_ceiling_defaults_to_2000_and_zero_means_none(monkeypatch):
     assert GemiConnector(api_key="k").max_companies == 300
 
 
-def http_error(code):
-    return urllib.error.HTTPError("http://fake/v1/companies", code, "error", {}, io.BytesIO(b"{}"))
+def http_error(code, body=b""):
+    return urllib.error.HTTPError("http://fake/v1/companies", code, "error", {}, io.BytesIO(body))
 
 
 def test_no_key_or_a_refused_key_is_a_permanent_failure_that_never_shows_the_key(monkeypatch):
@@ -191,11 +214,22 @@ def test_no_key_or_a_refused_key_is_a_permanent_failure_that_never_shows_the_key
     assert "secret-key" not in str(err.value)
 
 
-def test_a_404_means_no_company_is_left():
+def test_an_empty_404_past_the_first_page_means_no_company_is_left():
     def not_found(url, params, headers, **_):
         raise http_error(404)
-    pages = list(GemiConnector(api_key="k", get=not_found).pages(None))
+    pages = list(GemiConnector(api_key="k", get=not_found).pages(None, cursor="400"))
     assert [(p.records, p.next_cursor) for p in pages] == [([], None)]
+
+
+@pytest.mark.parametrize(("cursor", "body"), [
+    (None, b""),                                                      # nothing at all: not a real registry
+    ("400", b"<!DOCTYPE html><pre>Cannot GET /v1/companiez</pre>"),  # a typo in GEMI_API_URL
+])
+def test_a_wrong_address_fails_instead_of_looking_like_an_empty_registry(cursor, body):
+    def not_found(url, params, headers, **_):
+        raise http_error(404, body)
+    with pytest.raises(PermanentError, match="check the address"):
+        list(GemiConnector(api_key="k", get=not_found).pages(None, cursor=cursor))
 
 
 def test_an_error_answer_is_not_taken_for_an_empty_registry():

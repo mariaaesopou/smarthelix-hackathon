@@ -33,11 +33,11 @@ class GemiRecord(BaseModel):
     )
     title: str | None = Field(
         ...,
-        description='First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name.',
+        description='First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name; partnerships without one are skipped.',
     )
     legal_type: constr(min_length=1) = Field(
         ...,
-        description="Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name.",
+        description="Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name. Partnerships (ΟΕ, ΕΕ...) carry a partner's name by law, so they are imported only under a distinctive title.",
     )
     is_branch: bool = Field(
         ...,
