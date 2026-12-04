@@ -117,6 +117,40 @@ no key or permission, only credit. Run it with `pnpm etl:osm`, or
 - **Settings.** `OSM_MAX_PROFILES` caps a run (docker-compose passes it, and
   `FREELANCER_MAX_PROFILES`, to the worker and to `pnpm etl:*`).
 
+## The live source: ΓΕΜΗ (Greek business registry)
+
+`connectors/gemi.py` imports active companies from the ΓΕΜΗ open data API
+(Κεντρική Υπηρεσία ΓΕΜΗ, opendata.businessportal.gr), **newest first**: ΓΕΜΗ
+numbers grow over time, so the most recently registered companies come first. A
+company founded in the last three years is a `young_entrepreneur`, an older one an
+`sme`. Run it with `pnpm etl:gemi`, or `POST /sync/gemi`.
+
+- **Key.** The API needs a personal key: put `GEMI_API_KEY=...` in `.env` (never
+  commit it; `.env.example` has the empty line). A missing or refused key fails
+  the run at once (exit 65) instead of retrying.
+- **Rate limit and speed.** 40 requests a minute: the connector pauses 1.6 s
+  between pages and honours Retry-After on a 429. The sorted search takes about
+  40 seconds a page whatever its size, so pages hold the maximum of 200.
+  `GEMI_MAX_COMPANIES` caps a run (default 2000, about 7 minutes; 0 means no
+  ceiling, which would take days for the ~1 million active companies).
+- **Full runs only.** The API has no "changed since" filter; the content hash skips
+  companies that did not change.
+- **Privacy.** `persons` (partners and managers), the tax number (ΑΦΜ), phone, fax,
+  email and street address are dropped before validating (`gemi-record.json`).
+  **Sole traders (ΑΤΟΜΙΚΗ) are skipped**: their registered name is the owner's own
+  name. That is about half of new registrations. Branches are skipped too.
+- **Mapping.** The distinctive title (else the registered name) is the name; the
+  stated objective is the description; the prefecture gives the region; the main
+  activity code (ΚΑΔ, a NACE code) gives the sector, in the other sources' names.
+  Services are the current activity descriptions plus the phrases needs use
+  (ΚΑΔ 6920, accounting, offers "bookkeeping", "tax filing"...; see
+  `etl/vocabulary.py`). The registry says nothing about needs.
+- **Credit.** Data © Κεντρική Υπηρεσία ΓΕΜΗ, open data; each profile links to its
+  public ΓΕΜΗ page.
+
+A live run of 400 companies (2026-12-04) imported 172 (170 young businesses),
+every one with a region; 226 sole traders and 2 branches were skipped.
+
 ## Add a source
 
 Write `connectors/source_x.py` with a `pages(since)` that yields `Page`s and a

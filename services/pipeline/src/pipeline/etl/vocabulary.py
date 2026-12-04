@@ -62,6 +62,30 @@ OSM_KIND_SERVICES: dict[str, list[tuple[str, str]]] = {
     "transport": [FREIGHT],
 }
 
+# ΓΕΜΗ activity code (ΚΑΔ) prefix -> the services that activity provides; the longest prefix wins.
+KAD_SERVICES: dict[str, list[tuple[str, str]]] = {
+    "6201": [WEBSITE_DEVELOPMENT, CUSTOM_SOFTWARE, API_INTEGRATION],
+    "6202": [CUSTOM_SOFTWARE, API_INTEGRATION],
+    "6311": [WEBSITE_MAINTENANCE],
+    "6312": [WEBSITE_DEVELOPMENT, WEBSITE_MAINTENANCE],
+    "4791": [ONLINE_STORE],
+    "7311": [ADVERTISING, BRAND_STRATEGY, SOCIAL_MEDIA],
+    "7312": [ADVERTISING],
+    "7410": [LOGO, BRAND_STRATEGY, UX_DESIGN],
+    "7420": [EVENT_PHOTOGRAPHY, AERIAL_FILMING],
+    "5911": [PROMOTIONAL_VIDEOS],
+    "5811": [CONTENT_WRITING],
+    "5814": [CONTENT_WRITING],
+    "6910": [LEGAL_SUPPORT, COMPANY_REGISTRATION],
+    "6920": [BOOKKEEPING, TAX_FILING, COMPANY_REGISTRATION],
+    "7022": [FUNDING],
+    "5320": [COURIER, PACKING],
+    "4941": [FREIGHT],
+    "5210": [STORAGE],
+    "5229": [PACKING, FREIGHT],
+}
+
+
 # Freelancer.com skill (whole words, after normalise) -> the services it means.
 _SKILL_RULES: list[tuple[str, list[tuple[str, str]]]] = [
     (r"website design|web design|web development|website development|wordpress|html|php|landing page",
@@ -106,3 +130,14 @@ def skill_services(skills: list[str]) -> list[str]:
     keys = [normalise(s) for s in skills]
     found = [services for rule, services in _COMPILED if any(rule.search(k) for k in keys)]
     return phrases([pair for services in found for pair in services])
+
+
+def kad_services(codes: list[str]) -> list[str]:
+    """The services a company's activity codes amount to, without repeats, in the order given."""
+    found: list[tuple[str, str]] = []
+    for code in codes:
+        prefix = next((code[:n] for n in range(len(code), 1, -1) if code[:n] in KAD_SERVICES), None)
+        for pair in KAD_SERVICES.get(prefix, []) if prefix else []:
+            if pair not in found:
+                found.append(pair)
+    return phrases(found)

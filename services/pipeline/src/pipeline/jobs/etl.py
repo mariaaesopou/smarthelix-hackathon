@@ -1,4 +1,4 @@
-"""`python -m pipeline etl --source source_a|source_b|freelancer|osm --mode full|incremental`: one connector run.
+"""`python -m pipeline etl --source source_a|source_b|freelancer|osm|gemi --mode full|incremental`: one connector run.
 
 Prints the run id and counts as JSON on stdout (internal ids and counts only,
 rule 29). Exit codes come from the CLI: a source that is down or another run of
@@ -13,6 +13,7 @@ import sys
 import uuid
 
 from ..connectors.freelancer import FreelancerConnector
+from ..connectors.gemi import GemiConnector
 from ..connectors.http import SourceUnavailable
 from ..connectors.osm import OsmConnector
 from ..connectors.source_a import SourceAConnector
@@ -23,12 +24,13 @@ from ..etl.run import RunAlreadyActive, run_etl
 
 # Keep in step with syncSources in packages/shared/constants.json (the API's /sync list).
 # Each entry builds the connector from the mock sources' URL; the live sources ignore it and
-# use FREELANCER_API_URL and OVERPASS_URLS (default: the real services).
+# use FREELANCER_API_URL, OVERPASS_URLS and GEMI_API_URL (default: the real services).
 CONNECTORS = {
     "source_a": SourceAConnector,
     "source_b": SourceBConnector,
     "freelancer": lambda _mock_url: FreelancerConnector(),
     "osm": lambda _mock_url: OsmConnector(),
+    "gemi": lambda _mock_url: GemiConnector(),
 }
 
 

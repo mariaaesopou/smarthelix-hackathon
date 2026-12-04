@@ -128,6 +128,62 @@ export interface FreelancerRecord {
 }
 
 /**
+ * One active company from the Greek business registry (ΓΕΜΗ open data API, GET /companies), as the gemi connector keeps it. The API returns about 30 fields; the connector picks only these before validating, so the persons (partners, managers), tax number (ΑΦΜ), phone, fax, email, street address, capital and shares never enter the pipeline. Maps to NormalizedRecord with type young_entrepreneur (founded in the last three years) or sme.
+ */
+export interface GemiRecord {
+  /**
+   * The company's ΓΕΜΗ number (arGemi). Maps to source_id and original_url.
+   */
+  ar_gemi: string;
+  /**
+   * Registered name in Greek (coNameEl). Maps to name when the company has no distinctive title.
+   */
+  name: string;
+  /**
+   * First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name.
+   */
+  title: string | null;
+  /**
+   * Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name.
+   */
+  legal_type: string;
+  /**
+   * Branches of a company are skipped; the company itself is imported.
+   */
+  is_branch: boolean;
+  /**
+   * Date the company was founded. Decides young_entrepreneur or sme.
+   */
+  incorporation_date: string | null;
+  /**
+   * The company's stated objective. Maps to description.
+   */
+  objective: string | null;
+  /**
+   * The company's website. Maps to website.
+   */
+  url: string | null;
+  /**
+   * ΓΕΜΗ prefecture (νομός) id. Maps to region.
+   */
+  prefecture_id: number | null;
+  /**
+   * Current activities (ΚΑΔ), main ones first. Map to sector and services.
+   */
+  activities: {
+    /**
+     * ΚΑΔ code, digits only (the first two are the NACE division).
+     */
+    code: string;
+    description: string;
+    /**
+     * True for the main activity (Κύρια).
+     */
+    main: boolean;
+  }[];
+}
+
+/**
  * Payload of a job on the ml queue (apps/worker MlJobData). Without batchId the run creates and closes its own batch.
  */
 export interface MlJob {

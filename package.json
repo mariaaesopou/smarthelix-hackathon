@@ -15,6 +15,7 @@
     "etl:b": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source source_b",
     "etl:freelancer": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source freelancer --mode full",
     "etl:osm": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source osm",
+    "etl:gemi": "docker compose --profile tools run --rm pipeline python -m pipeline etl --source gemi --mode full",
     "test:pipeline": "docker compose --profile tools run --rm pipeline python -m pytest -p no:cacheprovider"
   }
 }

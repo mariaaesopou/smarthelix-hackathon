@@ -25,6 +25,7 @@ export const SOURCE_LABELS: Record<string, string> = {
     source_b: "Freelancer platform",
     freelancer: "Freelancer.com",
     osm: "OpenStreetMap",
+    gemi: "ΓΕΜΗ (business registry)",
 };
 
 // Falls back to the raw name, so a newly added source still shows up.
