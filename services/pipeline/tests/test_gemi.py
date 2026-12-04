@@ -133,7 +133,7 @@ def test_sole_traders_and_branches_are_skipped_with_a_reason_and_no_values():
 
 
 @pytest.mark.parametrize("legal", ["ΟΕ", "ΕΕ", "ΕΕ κατά μετοχές", "ΑΣΤΙΚΗ ΕΤΑΙΡΕΙΑ 784 Α.Κ.", "ΚΟΙΝΩΝΙΑ",
-                                   "ΕΝΩΣΗ ΠΡΟΣΩΠΩΝ"])
+                                   "ΕΝΩΣΗ ΠΡΟΣΩΠΩΝ", "Ο.Ε.", "Ε.Ε.", "Ε.Ε. κατά μετοχές", "ο.ε"])
 def test_a_partnership_is_imported_only_under_its_trade_name(legal):
     # By law "Παπαδόπουλος Ι. & ΣΙΑ ΟΕ": the registered name holds a partner's name.
     raw = company(legalType={"id": 2, "descr": legal}, coNameEl="ΠΑΠΑΔΟΠΟΥΛΟΣ Ι. & ΣΙΑ ΟΕ")
@@ -141,6 +141,18 @@ def test_a_partnership_is_imported_only_under_its_trade_name(legal):
     skipped = GemiConnector(api_key="k", get=None).map(pick({**raw, "coTitlesEl": []}, TODAY))
     assert skipped.record is None
     assert skipped.error == "skipped: partnership without a trade name: the registered name is a partner's name"
+
+
+@pytest.mark.parametrize("legal", ["ΑΕ", "Α.Ε.", "ΙΚΕ", "Ι.Κ.Ε.", "ΕΠΕ", "Ε.Π.Ε."])
+def test_a_company_keeps_its_registered_name_with_or_without_dots(legal):
+    raw = company(legalType={"id": 3, "descr": legal}, coTitlesEl=[], coNameEl="ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ ΑΕ")
+    assert normalized(raw).name == "ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ ΑΕ"
+
+
+def test_a_dotted_sole_trader_is_still_skipped():
+    raw = company(legalType={"id": 1, "descr": "Α.Τ.Ο.Μ.Ι.Κ.Η."})
+    skipped = GemiConnector(api_key="k", get=None).map(pick(raw, TODAY))
+    assert skipped.error == "skipped: sole trader: the registered name is a person's name"
 
 
 def fake_search(total, calls):

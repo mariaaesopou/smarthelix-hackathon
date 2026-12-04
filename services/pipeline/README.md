@@ -145,7 +145,7 @@ company founded in the last three years is a `young_entrepreneur`, an older one 
   email and street address are dropped before validating (`gemi-record.json`).
   A company's name can still hold a person's name, so **sole traders (ΑΤΟΜΙΚΗ) are
   skipped** (the registered name is the owner's own name; about half of new
-  registrations), and **partnerships** (ΟΕ, ΕΕ, civil companies, co-ownerships),
+  registrations), and **partnerships** (ΟΕ or Ο.Ε., ΕΕ, civil companies, co-ownerships),
   whose registered name must by law include a partner's name, are imported only
   under their distinctive title and skipped without one. Other companies (ΙΚΕ, ΑΕ...)
   may keep a founder's surname that is part of their public company name.

@@ -29,6 +29,7 @@ content hash skips companies that did not change.
 """
 
 import os
+import re
 import time
 import urllib.error
 from collections.abc import Callable, Iterator
@@ -56,9 +57,14 @@ MAX_ACTIVITY_SERVICES = 8
 SOLE_TRADER = "ατομικη"
 
 
+def legal_form(legal_type: str) -> str:
+    """The legal form, normalised, with dotted abbreviations joined: "Ο.Ε." and "ΟΕ" both give "οε"."""
+    return re.sub(r"\b(\w) (?=\w\b)", r"\1", clean.normalise(legal_type))
+
+
 def names_a_partner(legal_type: str) -> bool:
     """Legal forms whose registered name must, by law, include a partner's (a person's) name."""
-    form = clean.normalise(legal_type)
+    form = legal_form(legal_type)
     return form in ("οε", "εε", "κοινωνια", "ενωση προσωπων") or form.startswith(("εε ", "αστικη εταιρεια"))
 
 # ΓΕΜΗ prefecture (νομός) id -> region. Ids from GET /metadata/prefectures.
@@ -159,7 +165,7 @@ def to_normalized(picked: dict[str, Any], today: date | None = None) -> Normaliz
     """Validate a picked record, map it and clean it. Raises ValidationError or ValueError."""
     today = today or date.today()
     g = GemiRecord.model_validate(picked)
-    if clean.normalise(g.legal_type) == SOLE_TRADER:
+    if legal_form(g.legal_type) == SOLE_TRADER:
         raise ValueError("sole trader: the registered name is a person's name")
     if g.is_branch:
         raise ValueError("branch of a company")
