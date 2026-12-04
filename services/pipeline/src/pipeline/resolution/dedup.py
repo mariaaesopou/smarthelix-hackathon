@@ -20,6 +20,9 @@ written back into its records' raw (backfill_raw): they are all the data that pr
 
 Two profiles that share a source are never merged (a source's own records are authoritative, so
 two A records with the same name are two businesses), and neither are profiles without a region.
+A one-word name ("Sotiris", "Nik") is not enough on its own: live sources such as Freelancer.com
+show many people by first name only, so a one-word pair merges only when both have a website on
+the same domain.
 Only merged_into is set, never a delete, so a merge can be undone by hand (the API answers 307).
 """
 
@@ -127,9 +130,10 @@ def merge_duplicates(conn: Connection) -> int:
             groups.setdefault((key, region), []).append((pid, ptype, website, set(sources)))
 
     merges = 0
-    for members in groups.values():
+    for (key, _region), members in groups.items():
         if len(members) < 2:
             continue
+        one_word = len(key.split()) < 2
         members.sort(key=lambda m: (TYPE_RANK.get(m[1], 9), -len(m[3]), str(m[0])))
         survivor = members[0]
         taken = set(survivor[3])
@@ -142,6 +146,8 @@ def merge_duplicates(conn: Connection) -> int:
             if domain is not None and survivor_domain is not None and domain != survivor_domain:
                 continue  # each has its own, different website: two businesses that share a name
             same_site = domain is not None and domain == survivor_domain
+            if one_word and not same_site:
+                continue  # a first name alone is shared by many people: not evidence of one business
             if not backfilled:
                 backfill_raw(conn, survivor[0])
                 backfilled = True

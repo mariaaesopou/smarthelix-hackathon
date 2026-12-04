@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gemi-record.json",
+  "title": "GemiRecord",
+  "description": "One active company from the Greek business registry (ΓΕΜΗ open data API, GET /companies), as the gemi connector keeps it. The API returns about 30 fields; the connector picks only these before validating, so the persons (partners, managers), tax number (ΑΦΜ), phone, fax, email, street address, capital and shares never enter the pipeline. Maps to NormalizedRecord with type young_entrepreneur (founded in the last three years) or sme.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ar_gemi", "name", "title", "legal_type", "is_branch", "incorporation_date", "objective", "url", "prefecture_id", "activities"],
+  "properties": {
+    "ar_gemi": {
+      "description": "The company's ΓΕΜΗ number (arGemi). Maps to source_id and original_url.",
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "name": {
+      "description": "Registered name in Greek (coNameEl). Maps to name when the company has no distinctive title.",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "First distinctive title in Greek (coTitlesEl), the name the business trades under. Maps to name.",
+      "type": ["string", "null"]
+    },
+    "legal_type": {
+      "description": "Legal form (ΑΕ, ΙΚΕ, ΟΕ...). Sole traders (ΑΤΟΜΙΚΗ) are skipped: their registered name is a private person's name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "is_branch": {
+      "description": "Branches of a company are skipped; the company itself is imported.",
+      "type": "boolean"
+    },
+    "incorporation_date": {
+      "description": "Date the company was founded. Decides young_entrepreneur or sme.",
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "objective": {
+      "description": "The company's stated objective. Maps to description.",
+      "type": ["string", "null"]
+    },
+    "url": {
+      "description": "The company's website. Maps to website.",
+      "type": ["string", "null"]
+    },
+    "prefecture_id": {
+      "description": "ΓΕΜΗ prefecture (νομός) id. Maps to region.",
+      "type": ["integer", "null"]
+    },
+    "activities": {
+      "description": "Current activities (ΚΑΔ), main ones first. Map to sector and services.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "description", "main"],
+        "properties": {
+          "code": {
+            "description": "ΚΑΔ code, digits only (the first two are the NACE division).",
+            "type": "string",
+            "pattern": "^[0-9]{2,}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "main": {
+            "description": "True for the main activity (Κύρια).",
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

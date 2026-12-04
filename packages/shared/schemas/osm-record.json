@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "osm-record.json",
+  "title": "OsmRecord",
+  "description": "One named business in Greece (an office or a craft workshop) as the OpenStreetMap connector keeps it from the Overpass API. The connector picks only these fields before validating: phone numbers, emails and the editor's user name and id never enter the pipeline. Maps to NormalizedRecord with type sme. Data © OpenStreetMap contributors, ODbL.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "category", "kind", "description", "website", "city", "latitude", "longitude", "updated_at"],
+  "properties": {
+    "id": {
+      "description": "OSM element type and id, such as node/123. Maps to source_id and original_url.",
+      "type": "string",
+      "pattern": "^(node|way|relation)/[0-9]+$"
+    },
+    "name": {
+      "description": "Maps to name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "description": "The OSM key the business is tagged with.",
+      "type": "string",
+      "enum": ["office", "craft"]
+    },
+    "kind": {
+      "description": "Its value, such as accountant or winery. Maps to sector and services; non-business kinds (government, embassy, school...) are skipped.",
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "description": "Maps to description; most businesses have none.",
+      "type": ["string", "null"]
+    },
+    "website": {
+      "description": "website or contact:website. Maps to website.",
+      "type": ["string", "null"]
+    },
+    "city": {
+      "description": "addr:city. With the coordinates, maps to region.",
+      "type": ["string", "null"]
+    },
+    "latitude": {
+      "description": "The node, or the centre of a way or relation. Used only to place the business in a region.",
+      "type": "number"
+    },
+    "longitude": {
+      "type": "number"
+    },
+    "updated_at": {
+      "description": "When the element was last edited. Maps to source_updated_at, so incremental runs ask only for newer edits.",
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "ar_gemi": "180000001000",
+  "name": "ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ ΙΚΕ",
+  "title": "ΨΗΦΙΑΚΕΣ ΛΥΣΕΙΣ",
+  "legal_type": "ΙΚΕ",
+  "is_branch": false,
+  "incorporation_date": "2025-04-10",
+  "objective": "Ανάπτυξη λογισμικού και ιστοσελίδων για επιχειρήσεις.",
+  "url": "https://example.org/",
+  "prefecture_id": 19,
+  "activities": [
+    { "code": "62010000", "description": "ΔΡΑΣΤΗΡΙΟΤΗΤΕΣ ΠΡΟΓΡΑΜΜΑΤΙΣΜΟΥ ΗΛΕΚΤΡΟΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ", "main": true },
+    { "code": "63120000", "description": "ΔΙΚΤΥΑΚΕΣ ΠΥΛΕΣ", "main": false }
+  ]
+}

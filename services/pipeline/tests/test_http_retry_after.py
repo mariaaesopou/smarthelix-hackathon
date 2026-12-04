@@ -30,3 +30,17 @@ def test_source_unavailable_carries_the_last_hint(monkeypatch):
     with pytest.raises(SourceUnavailable) as exc:
         http.get_json("http://x/y", attempts=2, sleep=lambda s: None)
     assert exc.value.retry_after_s == 7.0
+
+
+def test_every_request_says_who_it_is(monkeypatch):
+    # Overpass answers 406 to Python's default user agent.
+    seen = {}
+
+    def capture(request, timeout):
+        seen["ua"] = request.get_header("User-agent")
+        raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, None)
+
+    monkeypatch.setattr(http.urllib.request, "urlopen", capture)
+    with pytest.raises(urllib.error.HTTPError):
+        http.get_json("http://x/y", attempts=1)
+    assert seen["ua"].startswith("SmartHelix/")

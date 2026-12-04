@@ -379,6 +379,15 @@ def test_greek_accents_case_and_punctuation_do_not_make_two_businesses(conn):
     assert len(visible(conn, "%zzqetl%")) == 2, "accented/unaccented, upper/lower and punctuation all match"
 
 
+def test_a_one_word_name_merges_only_with_the_same_website(conn):
+    # Found with live data: Freelancer.com shows many people by first name only ("Sotiris").
+    sync(conn, [raw(1, company_name="Zzqetlsotiris"), raw(2, company_name="Zzqetlnik", website="https://nik.example.org/")],
+         [rawb(1, company_name="Zzqetlsotiris"), rawb(2, company_name="Zzqetlnik", website="https://www.nik.example.org/about")])
+    names = [p[1] for p in visible(conn)]
+    assert names.count("Zzqetlsotiris") == 2, "one word and no shared website: two different people"
+    assert names.count("Zzqetlnik") == 1, "one word but the same website domain: one business"
+
+
 def test_a_name_that_differs_by_a_real_word_is_not_merged(conn):
     sync(conn, [raw(1, company_name="Zzqetl Bakery North")], [rawb(1, company_name="Zzqetl Bakery South")])
     assert len(visible(conn)) == 2

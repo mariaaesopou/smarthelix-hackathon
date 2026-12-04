@@ -86,6 +86,12 @@ services:
       ML_QUIET_MS: ${ML_QUIET_MS:-}
       ML_MAX_WAIT_MS: ${ML_MAX_WAIT_MS:-}
       SWEEP_REPAIR_AFTER_MS: ${SWEEP_REPAIR_AFTER_MS:-}
+      # Caps on the live sources for a short demo (POST /sync); empty means no cap.
+      FREELANCER_MAX_PROFILES: ${FREELANCER_MAX_PROFILES:-}
+      OSM_MAX_PROFILES: ${OSM_MAX_PROFILES:-}
+      # ΓΕΜΗ open data: personal key from .env (never committed); empty cap means 2000, 0 none.
+      GEMI_API_KEY: ${GEMI_API_KEY:-}
+      GEMI_MAX_COMPANIES: ${GEMI_MAX_COMPANIES:-}
     # Cap the container above the Spark heap (JVM overhead + Python workers).
     mem_limit: ${WORKER_MEM_LIMIT:-4g}
     # Snapshots, models and benchmark data; data/ is git-ignored.
@@ -156,6 +162,12 @@ services:
       ERASURE_HMAC_SECRET: ${ERASURE_HMAC_SECRET:-}
       SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
       PYTHONDONTWRITEBYTECODE: "1"
+      # Caps on the live sources (pnpm etl:freelancer, pnpm etl:osm); empty means no cap.
+      FREELANCER_MAX_PROFILES: ${FREELANCER_MAX_PROFILES:-}
+      OSM_MAX_PROFILES: ${OSM_MAX_PROFILES:-}
+      # ΓΕΜΗ open data: personal key from .env (never committed); empty cap means 2000, 0 none.
+      GEMI_API_KEY: ${GEMI_API_KEY:-}
+      GEMI_MAX_COMPANIES: ${GEMI_MAX_COMPANIES:-}
     mem_limit: ${WORKER_MEM_LIMIT:-4g}
     depends_on:
       migrate: { condition: service_completed_successfully }

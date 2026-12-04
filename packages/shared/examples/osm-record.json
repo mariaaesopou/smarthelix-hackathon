@@ -1,0 +1,12 @@
+{
+  "id": "node/1000001",
+  "name": "Λογιστικό Γραφείο Παπαδόπουλος",
+  "category": "office",
+  "kind": "accountant",
+  "description": null,
+  "website": "https://example.org/",
+  "city": "Πάτρα",
+  "latitude": 38.246,
+  "longitude": 21.735,
+  "updated_at": "2026-11-20T10:00:00Z"
+}

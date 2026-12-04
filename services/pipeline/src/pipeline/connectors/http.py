@@ -10,6 +10,9 @@ import urllib.request
 from typing import Any
 
 RETRYABLE = {429, 500, 502, 503, 504}
+# Public APIs ask clients to say who they are, and some refuse Python's default one outright
+# (OpenStreetMap's Overpass answers 406 to "Python-urllib").
+USER_AGENT = "SmartHelix/0.1 (university hackathon project)"
 
 
 class SourceUnavailable(Exception):
@@ -41,12 +44,16 @@ def parse_retry_after(value: str | None) -> float | None:
 
 
 def get_json(url: str, params: dict[str, Any] | None = None, *, attempts: int = 5,
-             timeout: float = 30, sleep=time.sleep) -> Any:
-    """GET url and parse JSON. Retries 429 and 5xx, honouring Retry-After, with backoff."""
+             timeout: float = 30, sleep=time.sleep, headers: dict[str, str] | None = None) -> Any:
+    """GET url and parse JSON. Retries 429 and 5xx, honouring Retry-After, with backoff.
+
+    `headers` are sent as well, such as an API key; they are never put in an error message.
+    """
     full = f"{url}?{urllib.parse.urlencode(params)}" if params else url
     for attempt in range(1, attempts + 1):
         try:
-            with urllib.request.urlopen(full, timeout=timeout) as res:
+            request = urllib.request.Request(full, headers={"User-Agent": USER_AGENT, **(headers or {})})
+            with urllib.request.urlopen(request, timeout=timeout) as res:
                 return json.loads(res.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
             if err.code not in RETRYABLE or attempt == attempts:

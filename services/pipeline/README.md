@@ -73,6 +73,84 @@ the API created (`--sync-run-id`).
 - Deletions are not detected yet: a record that disappears from a source stays
   (architecture rule 3).
 
+## The live source: Freelancer.com
+
+`connectors/freelancer.py` imports public profiles of freelancers in Greece from
+the Freelancer.com API (`GET /users/0.1/users/directory`, about 4,300 profiles,
+100 per request with a 1 s pause). It is used with Freelancer's written permission:
+their User Agreement (section 33) forbids automated access to the API without it.
+Run it with `pnpm etl:freelancer`, or `POST /sync/freelancer?mode=full`.
+
+- **Privacy.** The API returns about 40 fields per user; the connector keeps only
+  the ones in `freelancer-record.json` before validating, so the hourly rate, last
+  name, email and reputation never enter the pipeline. Coordinates only place the
+  profile in a region. Employer-only accounts are skipped.
+- **Mapping.** Skills become `skills`; `services` holds them too, plus the phrases
+  they amount to in the words needs use ("Shopify" → "online store", see
+  `etl/vocabulary.py`), so SMEs that need them get these freelancers as partners; the most frequent skill category becomes the
+  sector, in the sector names the other sources use. Profiles state no needs.
+- **Full runs only.** The directory has no "changed since" filter and no modified
+  date, so every run reads it all and the content hash skips unchanged profiles.
+- **Settings.** `FREELANCER_MAX_PROFILES` caps a run (handy for a quick demo);
+  `FREELANCER_API_URL` points elsewhere (tests never call the real API).
+
+## The live source: OpenStreetMap
+
+`connectors/osm.py` imports named businesses in Greece (OSM `office=*` and
+`craft=*`: accountants, architects, IT firms, wineries, workshops... about 4,500
+after skipping government offices, embassies, schools and other non-businesses)
+through the Overpass API. The data is open (© OpenStreetMap contributors, ODbL):
+no key or permission, only credit. Run it with `pnpm etl:osm`, or
+`POST /sync/osm`.
+
+- **Really incremental.** Every element has its last edit time, so an incremental
+  run asks Overpass only for businesses edited since the last run.
+- **Privacy.** Phone numbers, emails and the editor's user name and id are dropped
+  before validating (`osm-record.json`); coordinates only place the region.
+- **Mapping.** The kind gives the sector, in the other sources' names, and the
+  services: its own word plus the phrases needs use, in English and Greek (an
+  accountant offers "bookkeeping", "τήρηση βιβλίων", "tax filing"...; see
+  `etl/vocabulary.py`), so SMEs that need them find these businesses as partners. Most businesses have no description and none states needs.
+- **Busy servers.** Overpass servers are public and often overloaded: the connector
+  tries each of `OVERPASS_URLS` in turn, and an answer cut short by a server error
+  is never imported. Before a demo, import once so the data is already there.
+- **Settings.** `OSM_MAX_PROFILES` caps a run (docker-compose passes it, and
+  `FREELANCER_MAX_PROFILES`, to the worker and to `pnpm etl:*`).
+
+## The live source: ΓΕΜΗ (Greek business registry)
+
+`connectors/gemi.py` imports active companies from the ΓΕΜΗ open data API
+(Κεντρική Υπηρεσία ΓΕΜΗ, opendata.businessportal.gr), **newest first**: ΓΕΜΗ
+numbers grow over time, so the most recently registered companies come first. A
+company founded in the last three years is a `young_entrepreneur`, an older one an
+`sme`. Run it with `pnpm etl:gemi`, or `POST /sync/gemi`.
+
+- **Key.** The API needs a personal key: put `GEMI_API_KEY=...` in `.env` (never
+  commit it; `.env.example` has the empty line). A missing or refused key fails
+  the run at once (exit 65) instead of retrying.
+- **Rate limit and speed.** 40 requests a minute: the connector pauses 1.6 s
+  between pages and honours Retry-After on a 429. The sorted search takes about
+  40 seconds a page whatever its size, so pages hold the maximum of 200.
+  `GEMI_MAX_COMPANIES` caps a run (default 2000, about 7 minutes; 0 means no
+  ceiling, which would take days for the ~1 million active companies).
+- **Full runs only.** The API has no "changed since" filter; the content hash skips
+  companies that did not change.
+- **Privacy.** `persons` (partners and managers), the tax number (ΑΦΜ), phone, fax,
+  email and street address are dropped before validating (`gemi-record.json`).
+  **Sole traders (ΑΤΟΜΙΚΗ) are skipped**: their registered name is the owner's own
+  name. That is about half of new registrations. Branches are skipped too.
+- **Mapping.** The distinctive title (else the registered name) is the name; the
+  stated objective is the description; the prefecture gives the region; the main
+  activity code (ΚΑΔ, a NACE code) gives the sector, in the other sources' names.
+  Services are the current activity descriptions plus the phrases needs use
+  (ΚΑΔ 6920, accounting, offers "bookkeeping", "tax filing"...; see
+  `etl/vocabulary.py`). The registry says nothing about needs.
+- **Credit.** Data © Κεντρική Υπηρεσία ΓΕΜΗ, open data; each profile links to its
+  public ΓΕΜΗ page.
+
+A live run of 400 companies (2026-12-04) imported 172 (170 young businesses),
+every one with a region; 226 sole traders and 2 branches were skipped.
+
 ## Add a source
 
 Write `connectors/source_x.py` with a `pages(since)` that yields `Page`s and a
