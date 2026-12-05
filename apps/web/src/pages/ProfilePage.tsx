@@ -1,6 +1,7 @@
-import {useEffect, useRef, useState, type MouseEvent, type ReactNode} from "react";
+import {useEffect, useId, useRef, useState, type MouseEvent, type ReactNode} from "react";
 import {Link, useLocation, useNavigate, useOutletContext, useParams} from "react-router";
-import {sourceLabel, type Recommendation} from "../api";
+import {sourceLabel, type Profile, type Recommendation} from "../api";
+import {partnerReasons, similarReasons} from "../components/scoreReasons";
 import {
     formatDate,
     initials,
@@ -148,6 +149,7 @@ export default function ProfilePage() {
             <RecommendationsPanel
                 id={profile.id}
                 kind="similar"
+                open={profile}
                 title="Similar profiles"
                 empty="No similar profiles yet."
                 search={search}
@@ -156,6 +158,7 @@ export default function ProfilePage() {
             <RecommendationsPanel
                 id={profile.id}
                 kind="partners"
+                open={profile}
                 title="Potential partners"
                 empty={profile.needs.length > 0 ? "No partners found yet." : "No needs listed, so no partners to suggest."}
                 search={search}
@@ -182,6 +185,7 @@ type Kind = "similar" | "partners";
 function RecommendationsPanel({
     id,
     kind,
+    open,
     title,
     empty,
     search,
@@ -189,6 +193,8 @@ function RecommendationsPanel({
 }: {
     id: string;
     kind: Kind;
+    // The profile these are recommended for, to explain each score.
+    open: Profile;
     title: string;
     empty: string;
     search: string;
@@ -238,7 +244,7 @@ function RecommendationsPanel({
             <>
                 <ul className={`similar-list${kind === "partners" ? " partner-list" : ""}`}>
                     {shown.map((r) => (
-                        <RecommendationItem key={r.profile.id} item={r} kind={kind} search={search} onOpen={onOpen} />
+                        <RecommendationItem key={r.profile.id} item={r} kind={kind} open={open} search={search} onOpen={onOpen} />
                     ))}
                 </ul>
                 {items.length > SHOWN && (
@@ -263,21 +269,19 @@ function RecommendationsPanel({
 function RecommendationItem({
     item,
     kind,
+    open,
     search,
     onOpen,
 }: {
     item: Recommendation;
     kind: Kind;
+    open: Profile;
     search: string;
     onOpen: (target: Recommendation["profile"]) => void;
 }) {
     const p = item.profile;
-    const scoreTitle =
-        kind === "partners"
-            ? "How well this partner covers what the profile is looking for, from the ML matching job"
-            : "How similar this profile is, from the ML similarity job";
     return (
-        <li>
+        <li className="similar-row">
             <Link
                 to={{pathname: `/profiles/${p.id}`, search}}
                 className="similar-item"
@@ -302,12 +306,152 @@ function RecommendationItem({
                         </span>
                     )}
                 </span>
-                {/* The ML job's score, 0 to 1. */}
-                <span className="similar-score" title={scoreTitle}>
-                    {Math.round(item.score * 100)}%
-                </span>
             </Link>
+            {/* Outside the link (a button inside a link is not allowed): the score, which opens why. */}
+            <ScoreWhy item={item} kind={kind} open={open} />
         </li>
+    );
+}
+
+const POPOVER_W = 300; // px, as in .score-why
+const SHOWN_WORDS = 10;
+
+// The ML job's score (0 to 1) as a button; it opens a small window next to it that explains
+// the number from the two profiles. A native popover: it closes on Escape or a click outside.
+function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: Profile}) {
+    const popId = useId();
+    const button = useRef<HTMLButtonElement>(null);
+    const pct = Math.round(item.score * 100);
+
+    // Next to the button: below it, right edges lined up, kept on screen; above it if there is
+    // no room below. It is fixed on screen, so it closes when anything scrolls underneath.
+    useEffect(() => {
+        const pop = document.getElementById(popId);
+        const btn = button.current;
+        if (!pop || !btn) return;
+        const close = () => pop.hidePopover();
+        function onBeforeToggle(e: Event) {
+            if ((e as ToggleEvent).newState !== "open" || !btn || !pop) return;
+            const r = btn.getBoundingClientRect();
+            const width = Math.min(POPOVER_W, window.innerWidth - 16);
+            pop.style.left = `${Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8))}px`;
+            pop.style.top = `${r.bottom + 6}px`;
+        }
+        function onToggle(e: Event) {
+            if ((e as ToggleEvent).newState !== "open") {
+                document.removeEventListener("scroll", close, true);
+                window.removeEventListener("resize", close);
+                return;
+            }
+            const r = btn!.getBoundingClientRect();
+            const h = pop!.offsetHeight;
+            if (r.bottom + 6 + h > window.innerHeight - 8 && r.top - 6 - h > 8) pop!.style.top = `${r.top - 6 - h}px`;
+            document.addEventListener("scroll", close, {capture: true, passive: true});
+            window.addEventListener("resize", close);
+        }
+        pop.addEventListener("beforetoggle", onBeforeToggle);
+        pop.addEventListener("toggle", onToggle);
+        return () => {
+            pop.removeEventListener("beforetoggle", onBeforeToggle);
+            pop.removeEventListener("toggle", onToggle);
+            document.removeEventListener("scroll", close, true);
+            window.removeEventListener("resize", close);
+        };
+    }, [popId]);
+
+    return (
+        <>
+            <button
+                ref={button}
+                type="button"
+                className="similar-score"
+                popoverTarget={popId}
+                aria-label={`${pct}%: why this score`}
+            >
+                {pct}%
+            </button>
+            <div id={popId} popover="auto" className="score-why" role="dialog" aria-label={`Why ${pct}%`}>
+                <p className="score-why-title">
+                    Why <strong>{pct}%</strong>
+                </p>
+                {kind === "similar" ? <SimilarWhy open={open} item={item} /> : <PartnerWhy open={open} item={item} />}
+            </div>
+        </>
+    );
+}
+
+function SimilarWhy({open, item}: {open: Profile; item: Recommendation}) {
+    const {skills, words} = similarReasons(open, item.profile);
+    return (
+        <>
+            <p className="score-why-text">
+                How much the two profiles use the same words in their description, services and skills.
+                Rare words count for more than common ones.
+            </p>
+            {skills.length > 0 && (
+                <div className="score-why-group">
+                    <span className="score-why-label">Skills in common</span>
+                    <PillList items={skills} />
+                </div>
+            )}
+            {words.length > 0 && (
+                <div className="score-why-group">
+                    <span className="score-why-label">Words in common</span>
+                    <span className="score-why-words">
+                        {words.slice(0, SHOWN_WORDS).join(", ")}
+                        {words.length > SHOWN_WORDS && ` and ${words.length - SHOWN_WORDS} more`}
+                    </span>
+                </div>
+            )}
+            {skills.length === 0 && words.length === 0 && (
+                <p className="score-why-text">They share few exact words; the match comes from how they are written.</p>
+            )}
+            <p className="score-why-note">100% would mean the same words, used in the same proportions.</p>
+        </>
+    );
+}
+
+function PartnerWhy({open, item}: {open: Profile; item: Recommendation}) {
+    const {covered, notCovered, sameRegion, otherType} = partnerReasons(open, item);
+    return (
+        <>
+            <p className="score-why-text">
+                Mostly how much of what {open.name} is looking for this profile offers. Rarer needs count for more.
+            </p>
+            {covered.length > 0 && (
+                <div className="score-why-group">
+                    <span className="score-why-label">Offers</span>
+                    <ul className="score-why-list">
+                        {covered.map((n) => (
+                            <li key={n} className="is-yes">
+                                <Icon path="M20 6 9 17l-5-5" size={12} /> {n}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {notCovered.length > 0 && (
+                <div className="score-why-group">
+                    <span className="score-why-label">Does not offer</span>
+                    <ul className="score-why-list">
+                        {notCovered.map((n) => (
+                            <li key={n} className="is-no">
+                                <Icon path="M18 6 6 18M6 6l12 12" size={12} /> {n}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {(sameRegion || otherType) && (
+                <div className="score-why-group">
+                    <span className="score-why-label">Small extras</span>
+                    <ul className="score-why-list">
+                        {sameRegion && <li className="is-plus">+ Same region ({sameRegion})</li>}
+                        {otherType && <li className="is-plus">+ A different kind of business ({otherType})</li>}
+                    </ul>
+                </div>
+            )}
+        </>
     );
 }
 

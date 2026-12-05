@@ -1,0 +1,82 @@
+import {TYPE_LABELS, type Profile, type Recommendation} from "../api";
+
+// Why a recommendation got its score, worked out in the browser from the two profiles the
+// page already has. Nothing is recomputed: the score stays the ML job's. This only shows the
+// inputs the job used, so the number can be read (docs/report/ml.md, "Scoring logic").
+
+// The same clean-up as the ML job: lowercase, no Greek accents, final ς as σ.
+function fold(text: string): string {
+    return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/ς/g, "σ");
+}
+
+// Words that say nothing about what a profile does: stopwords, and the stock phrases every
+// description is written with ("we offer", "οι υπηρεσίες μας"). The job weighs these near
+// zero (they are in almost every profile), so listing them would explain nothing.
+const FILLER = new Set(
+    fold(
+        "and the of in for to with on at by from or an as is are we our us you your it its this that " +
+            "be have has more over than also all any into about around built based offer offers provide " +
+            "provides specialises specialise specializes specialize experienced experience services service " +
+            "years year five ten many new work working company companies business help clients " +
+            "και του της των το τα τη την τον σε στο στη στην στον στα στους με για από απο ως οι η ο " +
+            "μας σας που πάνω πανω χρόνια χρονια πέντε εμπειρία εμπειρια υπηρεσίες υπηρεσιες " +
+            "προσφέρουμε προσφερουμε εξειδικευόμαστε εξειδικευομαστε γύρω γυρω ειδικευόμαστε",
+    ).split(" "),
+);
+
+// Words of a text, folded for comparing, each with the first way it was written in this text.
+function words(text: string, skip: Set<string>): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const raw of text.match(/[\p{L}\p{N}][\p{L}\p{N}.+#-]*/gu) ?? []) {
+        const original = raw.replace(/[.-]+$/, "");
+        const key = fold(original);
+        if (key.length < 2 || /^\d+$/.test(key) || FILLER.has(key) || skip.has(key)) continue;
+        if (!out.has(key)) out.set(key, original.toLowerCase());
+    }
+    return out;
+}
+
+const nameWords = (name: string) => new Set(fold(name).split(/[^\p{L}\p{N}]+/u));
+
+export interface SimilarReasons {
+    // Skills both list, as the open profile writes them.
+    skills: string[];
+    // Other words both use in their description, services or skills.
+    words: string[];
+}
+
+// Similar profiles: the job scores how much two profiles use the same words (cosine of TF-IDF
+// vectors over description, services and skills; rarer words count more).
+export function similarReasons(open: Profile, other: Recommendation["profile"]): SimilarReasons {
+    const otherSkills = new Set(other.skills.map(fold));
+    const skills = open.skills.filter((s) => otherSkills.has(fold(s)));
+
+    // A profile's own name is not a feature in the job either.
+    const skip = new Set([...nameWords(open.name), ...nameWords(other.name)]);
+    const inSkills = new Set(skills.flatMap((s) => [...words(s, skip).keys()]));
+    const mine = words([open.description, ...open.services, ...open.skills].join(" "), skip);
+    const theirs = words([other.description, ...other.skills].join(" "), skip);
+    const shared = [...mine].filter(([key]) => theirs.has(key) && !inSkills.has(key)).map(([, shown]) => shown);
+    return {skills, words: shared};
+}
+
+export interface PartnerReasons {
+    covered: string[];
+    // Needs of the open profile this partner does not offer.
+    notCovered: string[];
+    sameRegion: string | null;
+    // The partner's type when it differs from the open profile's.
+    otherType: string | null;
+}
+
+// Potential partners: mostly how many of the open profile's needs the partner offers (rarer
+// needs count more), plus two small boosts: same region, and a different kind of business.
+export function partnerReasons(open: Profile, item: Recommendation): PartnerReasons {
+    const covered = new Set(item.matched_needs.map(fold));
+    return {
+        covered: item.matched_needs,
+        notCovered: open.needs.filter((n) => !covered.has(fold(n))),
+        sameRegion: open.region && open.region === item.profile.region ? open.region : null,
+        otherType: open.type !== item.profile.type ? TYPE_LABELS[item.profile.type] : null,
+    };
+}

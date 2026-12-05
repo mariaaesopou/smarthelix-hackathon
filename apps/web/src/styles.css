@@ -1116,15 +1116,84 @@ a.similar-item:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
 }
 .similar-name-row .type-pill { flex-shrink: 0; }
 .similar-main .meta-row { font-size: 0.74rem; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+/* The score sits on top of the row's link, as its own button (it opens why). The link keeps
+   room for it on the right. */
+.similar-row { position: relative; }
+.similar-row .similar-item { padding-right: 58px; }
 .similar-score {
-    flex-shrink: 0;
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
     padding: 2px 6px;
+    border: var(--border-w) solid transparent;
     border-radius: var(--radius-xs);
     background: var(--primary-soft);
     color: var(--primary-color);
+    font-family: inherit;
     font-size: 0.74rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    cursor: help;
+    transition: var(--transition);
+}
+/* Hover, focus and while open: it lifts off the row a little, so it reads as something to press. */
+.similar-score:hover,
+.similar-score:focus-visible,
+.similar-score:has(+ .score-why:popover-open) {
+    outline: none;
+    border-color: var(--primary-ring);
+    background: var(--surface);
+}
+.similar-score:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
+
+/* The window with why: a native popover, placed next to the score from the code. */
+.score-why {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(300px, calc(100vw - 16px));
+    max-height: min(420px, calc(100vh - 16px));
+    overflow: auto;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: var(--border-w) solid var(--surface-border);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+    color: var(--text-body);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.16s ease, transform 0.16s ease, overlay 0.16s allow-discrete, display 0.16s allow-discrete;
+}
+.score-why:popover-open { opacity: 1; transform: none; }
+@starting-style {
+    .score-why:popover-open { opacity: 0; transform: translateY(-4px); }
+}
+.score-why-title { margin-bottom: 4px; font-size: 0.86rem; color: var(--text-main); }
+.score-why-title strong { color: var(--primary-color); }
+.score-why-text { margin-bottom: 8px; color: var(--text-muted); }
+.score-why-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.score-why-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.score-why-words { color: var(--text-main); }
+.score-why-group .pill-list { gap: 4px; }
+.score-why-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.score-why-list li { display: flex; align-items: flex-start; gap: 5px; }
+.score-why-list svg { flex-shrink: 0; margin-top: 3px; }
+.score-why-list .is-yes { color: var(--text-main); }
+.score-why-list .is-yes svg { color: var(--type-sme); }
+.score-why-list .is-no { color: var(--text-muted); }
+.score-why-list .is-plus { color: var(--text-main); }
+.score-why-note { padding-top: 8px; border-top: var(--border-w) solid var(--divider); font-size: 0.74rem; color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) {
+    .score-why { transition: none; }
 }
 .similar-skeleton { background: transparent; }
 /* Phone-only pieces (sheet bar, sheet header and apply button, trail inside the sheet). */
@@ -1236,7 +1305,7 @@ a.trail-item:hover { border-color: var(--primary-color); }
    instead of widening the page on phones. */
 .partner-list { grid-template-columns: minmax(0, 1fr); }
 .partner-list .similar-item { align-items: flex-start; }
-.partner-list .similar-score { margin-top: 2px; }
+.partner-list .similar-score { top: 10px; transform: none; }
 
 .similar-more {
     margin-top: 0.5rem;
