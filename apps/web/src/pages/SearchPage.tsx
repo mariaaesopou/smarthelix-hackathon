@@ -40,8 +40,9 @@ export default function SearchPage() {
     const {clusters, failed: clustersFailed, retry: retryClusters} = useClusters();
     // Set when a profile is opened from "Similar profiles" or "Potential partners".
     const [trail, setTrail] = useState<Trail | null>(null);
-    // Only while its profile is the open one (e.g. not after the Back button moved elsewhere).
-    const activeTrail = trail && openId === trailCurrent(trail).id ? trail : null;
+    // Only while its profile is the open one (e.g. not after the Back button moved elsewhere),
+    // and only with somewhere to go back to: walking back to the first stop leaves a single one.
+    const activeTrail = trail && trail.steps.length > 1 && openId === trailCurrent(trail).id ? trail : null;
     const clearTrail = () => setTrail(null);
     // Small screens: the filter dropdowns stay folded until "Filters" is pressed.
     const [filtersOpen, setFiltersOpen] = useState(false);

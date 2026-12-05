@@ -6,6 +6,7 @@
     "start": "vite --host 0.0.0.0",
     "build": "tsc && vite build",
     "typecheck": "tsc && tsc -p e2e",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@types/node": "22.20.5",
     "@types/react": "~19.2.0",
     "@types/react-dom": "~19.2.0",
+    "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
 }

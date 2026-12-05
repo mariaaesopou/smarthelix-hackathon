@@ -60,6 +60,9 @@ jobs:
       - name: Web build
         run: pnpm --filter @smarthelix/web build
 
+      - name: Web unit tests
+        run: pnpm --filter @smarthelix/web test
+
   database:
     name: Database, pipeline, ML and worker
     runs-on: ubuntu-24.04
