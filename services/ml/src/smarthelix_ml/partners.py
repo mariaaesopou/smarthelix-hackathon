@@ -57,12 +57,14 @@ looks for). On the synced seed, with the phrase map and stemming, stated needs o
 
 Inferred needs (phrases.py): a profile that states no needs, as every profile from the
 live sources, gets the needs a few rules infer from its type, sector and missing
-website, minus anything it offers itself. A match through them names the rule in its
-reason, e.g. "bookkeeping (inferred: new business (young entrepreneur))": the shared
-contract allows only matched_needs in reasons, so the explanation goes in the text.
+website, minus anything it offers itself. A match through them names every rule behind
+it in reasons.inferred_from (potential-partner.json), e.g. {"matched_needs":
+["bookkeeping"], "inferred_from": ["new business (young entrepreneur)"]}, and the app shows
+it as a suggestion. For stated needs inferred_from is left out.
 
 Output matches potential_partners without run_id: (profile_id, partner_id, rank,
-score, reasons) where reasons is the JSON text {"matched_needs": [...]}. The
+score, reasons) where reasons is the JSON text {"matched_needs": [...]}, plus
+"inferred_from": [...] when the needs were guessed. The
 runner's JDBC writer sends it with stringtype=unspecified, so Postgres casts it to
 jsonb. k defaults to 20 (store 20, API shows 10).
 """
@@ -95,11 +97,12 @@ def canonical(df: DataFrame, key: str = "key") -> DataFrame:
 
 
 def inferred_needs(p: DataFrame) -> DataFrame:
-    """(profile_id, key, pos, need, weight) guessed for profiles with no stated needs (see phrases.py).
+    """(profile_id, key, pos, need, weight, rule) guessed for profiles with no stated needs (see phrases.py).
 
-    `need` is the wording shown in reasons: the profile's language (Greek when it lists
-    only Greek), followed by "(inferred: <the rule>)". Needs the profile offers itself
-    are dropped: a web studio without a website listed does not need one built.
+    `need` is the wording shown in reasons, in the profile's language (Greek when it lists
+    only Greek); `rule` is the condition in words, for reasons.inferred_from. Needs the
+    profile offers itself are dropped: a web studio without a website listed does not need
+    one built.
     """
     kind = F.lower(F.coalesce(F.col("type"), F.lit("")))
     sector = F.lower(F.trim(F.coalesce(F.col("sector"), F.lit(""))))
@@ -118,17 +121,18 @@ def inferred_needs(p: DataFrame) -> DataFrame:
                 F.col("id").alias("profile_id"),
                 phrase_key(F.lit(en)).alias("key"),
                 F.lit(pos).alias("pos"),
-                F.concat(F.when(greek_only, F.lit(el)).otherwise(F.lit(en)), F.lit(f" (inferred: {reason})")).alias("need"),
+                F.when(greek_only, F.lit(el)).otherwise(F.lit(en)).alias("need"),
                 F.lit(float(weight)).alias("weight"),
+                F.lit(reason).alias("rule"),
             )
             rows = part if rows is None else rows.unionByName(part)
             pos += 1
     own = canonical(p.select(F.col("id").alias("profile_id"), F.explode(F.concat("skills", "services")).alias("o"))
                     .select("profile_id", phrase_key("o").alias("key")))
     rows = canonical(rows).join(own.distinct(), ["profile_id", "key"], "left_anti")
-    return rows.groupBy("profile_id", "key").agg(F.min(F.struct("pos", "need", "weight")).alias("first")) \
+    return rows.groupBy("profile_id", "key").agg(F.min(F.struct("pos", "need", "weight", "rule")).alias("first")) \
         .select("profile_id", "key", F.col("first.pos").alias("pos"), F.col("first.need").alias("need"),
-                F.col("first.weight").alias("weight"))
+                F.col("first.weight").alias("weight"), F.col("first.rule").alias("rule"))
 
 
 def compute_partners(
@@ -162,6 +166,7 @@ def compute_partners(
         .agg(F.min(F.struct("pos", "need")).alias("first"))
         .select("profile_id", "key", F.col("first.pos").alias("pos"), F.col("first.need").alias("need"))
         .withColumn("weight", F.lit(1.0))
+        .withColumn("rule", F.lit(None).cast("string"))  # stated, not guessed
     )
     if infer_needs:
         needs = needs.unionByName(inferred_needs(p))
@@ -200,6 +205,8 @@ def compute_partners(
             F.sum(F.col("wa") * F.col("wb")).alias("base"),
             F.max("weight").alias("weight"),  # 1 for stated needs; else the strongest matched guess
             F.array_sort(F.collect_list(F.struct("pos", "need"))).alias("matched"),
+            # the rules behind guessed needs, in rule order; collect_list skips the nulls of stated needs
+            F.array_sort(F.collect_list(F.when(F.col("rule").isNotNull(), F.struct("pos", "rule")))).alias("rules"),
         )
     )
 
@@ -231,6 +238,11 @@ def compute_partners(
             "partner_id",
             F.col("rank").cast("int"),
             F.col("score").cast("float"),
-            F.to_json(F.struct(F.transform("matched", lambda m: m["need"]).alias("matched_needs"))).alias("reasons"),
+            # to_json leaves out null fields, so stated needs carry no inferred_from (as the contract says)
+            F.to_json(F.struct(
+                F.transform("matched", lambda m: m["need"]).alias("matched_needs"),
+                F.when(F.size("rules") > 0, F.array_distinct(F.transform("rules", lambda r: r["rule"])))
+                .alias("inferred_from"),
+            )).alias("reasons"),
         )
     )

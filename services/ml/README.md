@@ -107,8 +107,10 @@ Changes for the live sources (2026-12-05):
   bookkeeping, tax filing and legal support (not company registration: the ΓΕΜΗ ones are
   registered companies); a business with no website needs a website; a retail, food or
   crafts business needs an online store; a tourism business needs social media management.
-  A need it offers itself is skipped. The reason travels in the text ("website development
-  (inferred: no website listed)") because the shared contract allows only `matched_needs`.
+  A need it offers itself is skipped. The rules behind a match go in
+  `reasons.inferred_from` (`{"matched_needs": ["website development"], "inferred_from":
+  ["no website listed"]}`), left out for stated needs; the app shows such a match as
+  "Suggested" with the rule.
   Guessed matches score ×0.8, or ×0.5 for "no website" (OSM and ΓΕΜΗ often leave the field
   empty, so it fired for 4,124 businesses), and any stated need replaces all guesses.
 - **No crowding.** With one guess shared by thousands of profiles, the same few providers
