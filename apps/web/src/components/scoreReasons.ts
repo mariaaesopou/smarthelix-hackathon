@@ -1,8 +1,12 @@
-import {TYPE_LABELS, type Profile, type Recommendation} from "../api";
+// From ../api/types and not ../api, so the unit tests load it without the HTTP client.
+import {TYPE_LABELS, type Profile, type Recommendation} from "../api/types";
 
-// Why a recommendation got its score, worked out in the browser from the two profiles the
-// page already has. Nothing is recomputed: the score stays the ML job's. This only shows the
-// inputs the job used, so the number can be read (docs/report/ml.md, "Scoring logic").
+// Why a recommendation got its score, worked out in the browser from the two profiles.
+// Nothing is recomputed: the score stays the ML job's. For partners this is exact (the needs
+// covered and the two boosts are what the formula adds up). For similar profiles it is an
+// approximation: the job also weighs every word by how rare it is and joins forms of a Greek
+// word (stemming), so the shared words listed here are a guide, not the sum behind the number
+// (docs/report/ml.md, "Scoring logic").
 
 // The same clean-up as the ML job: lowercase, no Greek accents, final ς as σ.
 function fold(text: string): string {
@@ -45,17 +49,22 @@ export interface SimilarReasons {
     words: string[];
 }
 
+// The parts of a profile the similarity job reads. A full Profile has services; a card from a
+// list does not, so a card compares on less until the full profile is loaded.
+type Compared = Pick<Profile, "name" | "description" | "skills"> & {services?: string[]};
+
 // Similar profiles: the job scores how much two profiles use the same words (cosine of TF-IDF
 // vectors over description, services and skills; rarer words count more).
-export function similarReasons(open: Profile, other: Recommendation["profile"]): SimilarReasons {
+export function similarReasons(open: Compared, other: Compared): SimilarReasons {
     const otherSkills = new Set(other.skills.map(fold));
     const skills = open.skills.filter((s) => otherSkills.has(fold(s)));
 
     // A profile's own name is not a feature in the job either.
     const skip = new Set([...nameWords(open.name), ...nameWords(other.name)]);
     const inSkills = new Set(skills.flatMap((s) => [...words(s, skip).keys()]));
-    const mine = words([open.description, ...open.services, ...open.skills].join(" "), skip);
-    const theirs = words([other.description, ...other.skills].join(" "), skip);
+    const text = (p: Compared) => [p.description, ...(p.services ?? []), ...p.skills].join(" ");
+    const mine = words(text(open), skip);
+    const theirs = words(text(other), skip);
     const shared = [...mine].filter(([key]) => theirs.has(key) && !inSkills.has(key)).map(([, shown]) => shown);
     return {skills, words: shared};
 }
@@ -81,8 +90,3 @@ export function partnerReasons(open: Profile, item: Recommendation): PartnerReas
     };
 }
 
-// The rules that guessed a partner's matched needs, when the open profile states none
-// (inferred_from). Empty when the needs are the profile's own.
-export function suggestedFrom(item: Recommendation): string[] {
-    return item.inferred_from;
-}

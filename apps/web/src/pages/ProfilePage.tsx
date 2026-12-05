@@ -1,8 +1,8 @@
 import {useEffect, useId, useRef, useState, type MouseEvent, type ReactNode} from "react";
 import {Link, useLocation, useNavigate, useOutletContext, useParams} from "react-router";
 import {sourceLabel, type Profile, type Recommendation} from "../api";
-import {partnerReasons, similarReasons, suggestedFrom} from "../components/scoreReasons";
-import {closeness} from "../components/numbers";
+import {partnerReasons, similarReasons} from "../components/scoreReasons";
+import {CLOSENESS, closeness} from "../components/numbers";
 import {
     formatDate,
     initials,
@@ -284,7 +284,7 @@ function RecommendationItem({
     onOpen: (target: Recommendation["profile"]) => void;
 }) {
     const p = item.profile;
-    const guessedBy = suggestedFrom(item);
+    const guessedBy = item.inferred_from;
     return (
         <li className="similar-row">
             <Link
@@ -348,6 +348,8 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
     // A percentage for partners; a label for similar profiles, since thin or generated texts tie
     // at 100%, which would read as "identical business". The exact value is inside the window.
     const shown = kind === "partners" ? `${pct}%` : closeness(item.score);
+    // Opened at least once: only then is the other profile loaded in full (see SimilarWhy).
+    const [opened, setOpened] = useState(false);
 
     // Next to the button: below it, right edges lined up, kept on screen; above it if there is
     // no room below. It is fixed on screen, so it closes when anything scrolls underneath.
@@ -369,6 +371,7 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
                 window.removeEventListener("resize", close);
                 return;
             }
+            setOpened(true);
             const r = btn!.getBoundingClientRect();
             const h = pop!.offsetHeight;
             if (r.bottom + 6 + h > window.innerHeight - 8 && r.top - 6 - h > 8) pop!.style.top = `${r.top - 6 - h}px`;
@@ -401,14 +404,28 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
                     Why <strong>{shown}</strong>
                     {kind === "similar" && <span className="score-why-exact"> · {pct}% text similarity</span>}
                 </p>
-                {kind === "similar" ? <SimilarWhy open={open} item={item} /> : <PartnerWhy open={open} item={item} />}
+                {kind === "similar" ? <SimilarWhy open={open} item={item} opened={opened} /> : <PartnerWhy open={open} item={item} />}
             </div>
         </>
     );
 }
 
-function SimilarWhy({open, item}: {open: Profile; item: Recommendation}) {
-    const {skills, words} = similarReasons(open, item.profile);
+// A list row carries only a card, without services, but the job compares services too. So once
+// the window is opened, the other profile is loaded in full (and cached: opening it later is
+// instant); until it arrives, or if it fails, the card is compared.
+function SimilarWhy({open, item, opened}: {open: Profile; item: Recommendation; opened: boolean}) {
+    return opened ? <SimilarWhyFull open={open} item={item} /> : <SimilarWhyBody open={open} item={item} other={item.profile} />;
+}
+
+function SimilarWhyFull({open, item}: {open: Profile; item: Recommendation}) {
+    const {profile} = useProfile(item.profile.id);
+    return <SimilarWhyBody open={open} item={item} other={profile ?? item.profile} />;
+}
+
+const asPct = (n: number) => `${Math.round(n * 100)}%`;
+
+function SimilarWhyBody({open, item, other}: {open: Profile; item: Recommendation; other: Recommendation["profile"] | Profile}) {
+    const {skills, words} = similarReasons(open, other);
     return (
         <>
             <p className="score-why-text">
@@ -431,12 +448,14 @@ function SimilarWhy({open, item}: {open: Profile; item: Recommendation}) {
                 </div>
             )}
             {skills.length === 0 && words.length === 0 && (
-                <p className="score-why-text">They share few exact words; the match comes from how they are written.</p>
+                <p className="score-why-text">No exact words in common; forms of the same word still count.</p>
             )}
             <p className="score-why-note">
+                A guide, not the exact sum: the score also weighs each word by how rare it is and joins forms of the
+                same word. {" "}
                 {item.score >= 0.995
-                    ? "100% means the same words in the same proportions. Short or generated texts can match fully, so it does not mean the same business."
-                    : "Very close from 90%, close from 60%, related below that. 100% would mean the same words, used in the same proportions."}
+                    ? "100% means the same words in the same proportions; short or generated texts can match fully, so it does not mean the same business."
+                    : `Very close from ${asPct(CLOSENESS.veryClose)}, close from ${asPct(CLOSENESS.close)}, related below that.`}
             </p>
         </>
     );
@@ -444,7 +463,7 @@ function SimilarWhy({open, item}: {open: Profile; item: Recommendation}) {
 
 function PartnerWhy({open, item}: {open: Profile; item: Recommendation}) {
     const {covered, notCovered, sameRegion, otherType} = partnerReasons(open, item);
-    const guessedBy = suggestedFrom(item);
+    const guessedBy = item.inferred_from;
     return (
         <>
             <p className="score-why-text">
@@ -453,7 +472,8 @@ function PartnerWhy({open, item}: {open: Profile; item: Recommendation}) {
             {guessedBy.length > 0 && (
                 <p className="score-why-suggested">
                     <span className="suggested-badge">Suggested</span> {open.name} lists no needs, so these were guessed
-                    from: {guessedBy.join(", ")}.
+                    from: {guessedBy.join(", ")}. A guessed need counts for less than a stated one (half or four fifths,
+                    depending on the rule), so this score is lower than the same match on stated needs.
                 </p>
             )}
             {covered.length > 0 && (

@@ -45,3 +45,38 @@ test("opening a profile address directly shows that profile", async ({page, requ
     await page.goto(`/profiles/${items[0].id}`);
     await expect(page.locator(".browse-side").getByRole("heading", {level: 1})).toHaveText(items[0].name);
 });
+
+// The score of a similar profile opens a window that explains it, and loads the other profile
+// in full on the way (the list row has no services, which the comparison needs).
+test("a similarity score opens a window that explains it", async ({page, request}) => {
+    // The first of a few consulting profiles that has similar ones (thin live profiles may have none).
+    const list = await request.get("/api/profiles?q=consulting&per_page=20");
+    let open: {id: string} | undefined;
+    let similar: {profile: {id: string}}[] = [];
+    for (const item of ((await list.json()) as {items: {id: string}[]}).items) {
+        similar = (await (await request.get(`/api/profiles/${item.id}/similar`)).json()) as typeof similar;
+        if (similar.length > 0) {
+            open = item;
+            break;
+        }
+    }
+    if (!open) throw new Error("no consulting profile among the first 20 has similar profiles");
+
+    await page.goto(`/profiles/${open.id}`);
+    const panel = page.locator(".similar").filter({has: page.getByRole("heading", {name: "Similar profiles"})});
+    const score = panel.locator(".similar-score").first();
+    await expect(score).toHaveText(/^(Very close|Close|Related)$/);
+
+    const full = page.waitForRequest((r) => r.url().endsWith(`/api/profiles/${similar[0].profile.id}`));
+    await score.click();
+    const why = page.getByRole("dialog", {name: /^Why /});
+    await expect(why).toBeVisible();
+    await expect(why).toContainText(/\d+% text similarity/);
+    await expect(why).toContainText("A guide, not the exact sum");
+    await full;
+    // Pressing the score does not open the profile behind it.
+    await expect(page).toHaveURL(new RegExp(`/profiles/${open.id}$`));
+
+    await page.keyboard.press("Escape");
+    await expect(why).toBeHidden();
+});
