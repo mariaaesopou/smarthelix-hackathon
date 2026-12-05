@@ -41,7 +41,7 @@ from .schema import PROFILE_COLUMNS, PROFILE_SCHEMA
 DEFAULT_OUT = REPO / "docs" / "report" / "ml-evaluation.md"
 DEFAULT_SAMPLE = REPO / "docs" / "report" / "ml-rating-sample.csv"
 K = 10                       # top-k judged, as in the report
-INFERRED_MARK = "(inferred:"  # how partners.py marks a match through an inferred need
+INFERRED_MARK = '"inferred_from"'  # in reasons only when the needs were inferred
 NOISE_RATES = (0.1, 0.3)     # share of words given a typo
 SAMPLE_PER_KIND = 10
 SEED = 42

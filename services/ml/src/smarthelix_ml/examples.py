@@ -91,6 +91,7 @@ def build(profiles_spark, truth: pd.DataFrame | None, cluster_settings: dict | N
     sim = compute_similar(profiles_spark).toPandas()
     par = compute_partners(profiles_spark).toPandas()
     par["matched_needs"] = par["reasons"].map(lambda r: json.loads(r)["matched_needs"])
+    par["inferred_from"] = par["reasons"].map(lambda r: json.loads(r).get("inferred_from", []))
     clu = cluster_profiles(profiles_spark, **(cluster_settings or {}))
     ass = clu.assignments.toPandas().set_index("profile_id")
 
@@ -212,7 +213,8 @@ def build(profiles_spark, truth: pd.DataFrame | None, cluster_settings: dict | N
                           "partner": [name(b) for b in t.partner_id],
                           "type": [info.at[b, "type"] for b in t.partner_id],
                           "region": [info.at[b, "region"] for b in t.partner_id],
-                          "matched needs": [", ".join(m) for m in t.matched_needs]})
+                          "matched needs": [", ".join(m) + (f" (inferred: {'; '.join(r)})" if r else "")
+                                            for m, r in zip(t.matched_needs, t.inferred_from)]})
         if labelled:
             d["field"] = [field(b) or "unknown" for b in t.partner_id]
             d["ok"] = [_mark(x) for x in t["ok"]]
