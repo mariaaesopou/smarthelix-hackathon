@@ -6,7 +6,7 @@ import pytest
 from smarthelix_ml.evaluate import (RATING_COLUMNS, add_typos, build, cluster_scores, f_norm, fresh_data,
                                     load_ratings, needed_field_share, needs_rule_pairs, noisy_profiles,
                                     random_pairs, same_field_share, same_sector_pairs, typo)
-from smarthelix_ml.schema import PROFILE_SCHEMA
+from smarthelix_ml.schema import PROFILE_COLUMNS, PROFILE_SCHEMA
 from test_examples import FAST, profiles
 
 QUICK = dict(cluster_settings=FAST, start_seeds=(42,), fresh_seeds=())   # skip the slow extra runs
@@ -73,7 +73,8 @@ def test_measures():
 
 def test_fresh_data_comes_from_the_generator_with_its_own_seed(spark):
     df, field = fresh_data(spark, seed=1, count=50)
-    assert df.schema == PROFILE_SCHEMA and df.count() == 50
+    assert df.schema.fields[:-1] == PROFILE_SCHEMA.fields and df.columns[-1] == "website"  # as in the database
+    assert df.count() == 50 and len(PROFILE_SCHEMA.fields) == len(PROFILE_COLUMNS)       # the shared schema untouched
     assert set(field.index) == {r.id for r in df.select("id").collect()}
     assert field.nunique() == 10                                      # every field, 5 profiles each
     again, _ = fresh_data(spark, seed=1, count=50)

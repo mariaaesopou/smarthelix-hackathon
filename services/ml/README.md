@@ -21,8 +21,14 @@ loads `profiles`, calls them and writes the ML tables.
 
 description + services + skills -> lowercase -> Greek accents stripped (ς -> σ) ->
 split on non-letters -> tokens under 2 characters and digit-only tokens dropped ->
-the profile's own name tokens dropped -> English (Spark) and Greek stopwords removed.
-Built-in Spark functions only, no Python UDFs.
+the profile's own name tokens dropped -> English (Spark) and Greek stopwords removed ->
+Greek words stemmed. Built-in Spark functions only, no Python UDFs.
+
+The stemmer cuts the longest inflectional ending (`GREEK_ENDINGS`) off Greek words of 5
+letters or more, keeping at least 3: "ιστοσελίδα", "ιστοσελίδας", "ιστοσελίδων" all become
+"ιστοσελιδ". Before it, TF-IDF saw them as different words. Endings only, no derivational
+suffixes, so different words are not merged. Cluster labels still show real words: each stem
+is shown in its most common spelling in the profiles.
 
 ## Features
 
@@ -42,6 +48,14 @@ product of the unit vectors, computed as a sparse join on shared words (exact, b
 Spark only; pairs with no shared word are never generated). Ties are broken by
 `similar_id`. The plan's top 10 is what the API shows; 20 are stored so the API can drop
 merged or deleted profiles (docs/architecture.md, items 15 and 21).
+
+Equal scores are ordered by same sector, then same region, then same type, then a fixed
+hash of the pair (they only order ties, they are not features: a nearby but different
+business never outranks a closer text). On the live sources many OpenStreetMap businesses
+have a one-word text ("plumber") and matched each other at 100% in id order; now a
+plumber sees plumbers nearby first, and equal ones are spread over the lists instead of
+always the lowest ids. Short texts keep their list (`MIN_WORDS` = 1): at 3 words, 2,679 of
+7,501 live profiles lost theirs, and other plumbers are the right answer for a plumber.
 
 Hand check on the 2k seed (`python -m smarthelix_ml`): 5 profiles from 5 sectors all get
 neighbours from their own field; about 4 s for all 2,004 profiles. Known limit: TF-IDF
@@ -77,8 +91,41 @@ of top-10 partners from an archetype A really needs is 95.8% for cosine, 93.9% f
 rule in `db/seeds/003_dev_partners.sql`, 92.7% for idf-weighted coverage. Cosine favours
 focused providers (5.8 offers on average) over padded lists (8.5). The 0.05 boosts raise
 same-region partners in the top 10 from 14% to 34% and different-type from 62% to 84%,
-at 94.4%. Known limits: a need with a typo never matches (19 of 1,806 profiles get no
-partner for that reason), and needs and offers in different languages do not match.
+at 94.4%. Known limit: a need with a typo never matches (19 of 1,806 profiles get no
+partner for that reason).
+
+Changes for the live sources (2026-12-05):
+
+- **Both languages.** A Greek wording is replaced by its English pair (`phrases.PAIRS`, the
+  26 service phrases the ETL also translates), so "τήρηση βιβλίων" meets "bookkeeping".
+  Greek words in phrases are stemmed like the tokens, so "κατασκευή ιστοσελίδας" meets
+  "κατασκευή ιστοσελίδων". On the seed this lifts the needed-field share from 94.5% to 96.2%
+  (at the old region boost); part of that is circular, since the pairs are also the seed
+  generator's own pairs.
+- **Inferred needs.** The live sources state no needs, so their profiles had no partners.
+  A profile without stated needs now gets a few guessed ones: a young entrepreneur needs
+  bookkeeping, tax filing and legal support (not company registration: the ΓΕΜΗ ones are
+  registered companies); a business with no website needs a website; a retail, food or
+  crafts business needs an online store; a tourism business needs social media management.
+  A need it offers itself is skipped. The reason travels in the text ("website development
+  (inferred: no website listed)") because the shared contract allows only `matched_needs`.
+  Guessed matches score ×0.8, or ×0.5 for "no website" (OSM and ΓΕΜΗ often leave the field
+  empty, so it fired for 4,124 businesses), and any stated need replaces all guesses.
+- **No crowding.** With one guess shared by thousands of profiles, the same few providers
+  filled every list (on the live data: one partner in 2,629 lists, the top 10 partners in
+  31% of all slots). Now a partner fills at most 100 guessed lists, and equal scores are
+  ordered by a fixed hash of the pair instead of the lowest id.
+- **Region boost 0.10** (was 0.05): same-region partners in the top 10 go from 41% to 59%
+  for 0.3 points of needed-field share (table in `partners.py`).
+
+## Rating real matches
+
+The seed labels exist only for synthetic data. For the live sources, people have to judge:
+`python -m smarthelix_ml.rate_live sample` writes 20 similar profiles, 20 partners (half
+through inferred needs) and 20 cluster labels from what the app shows now to
+`data/report/ml-rating-live.csv` (git-ignored: real names). Fill in `rating` (2 good,
+1 partly, 0 bad), then `python -m smarthelix_ml.rate_live summary` gives the share rated good
+per kind. Rate again after a change, on a new sheet, to see whether it helped.
 
 ## Clusters
 
@@ -89,8 +136,13 @@ partner for that reason), and needs and offers in different languages do not mat
 - Features: the TF-IDF tokens plus the sector as a token repeated 3 times (the brief asks for
   "sector, content and skills"). With text alone, TF-IDF splits some fields into a Greek and
   an English cluster; the sector is an English code in both, so it bridges them.
-- KMeans with cosine distance, k from 4 to 12, 10 random starts per k; the best cosine
+- KMeans with cosine distance, k from 4 to 20, 10 random starts per k; the best cosine
   silhouette picks the start and then k. With 5 starts, the result depended on the seed.
+  The range was 4 to 12 until the live sources arrived: their silhouette was still rising
+  at 12, and the cap squeezed Freelancer developers, writers and marketers into one
+  "software · development · writing" cluster. Up to 20 they get a cluster each; beyond
+  that, the extra clusters mostly split one field into a Greek and an English half. The
+  seed is unaffected: no k above 12 scores higher, so it keeps k=10.
 - Cluster ids are renumbered by size (0 = largest). Labels are the 3 most distinctive words
   of each cluster (centroid minus the other centroids), in their usual spelling with
   accents; a sector token shows as the sector name. Names are never used.
