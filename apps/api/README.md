@@ -33,7 +33,10 @@ Errors use `error.json`: `{ "statusCode", "error", "message" }`.
 | `page` | From 1, default 1 |
 | `per_page` | 1–100, default 20 |
 
-With `q`, results are ranked by relevance; without it, by name. At most 1,000
+With `q`, results are ranked by relevance. Without it, the most complete profiles
+come first, then by name: one point each for a description of at least 8 words,
+skills, services, a website, a sector and a region (0–6). Thin profiles sort lower
+but are never hidden. At most 1,000
 results can be skipped (`page` × `per_page`); deeper pages return 400. Merged and
 deleted profiles are never listed.
 

@@ -29,13 +29,14 @@ describe("profiles API on fixtures", () => {
     for (const profile of data.profiles) assertMatches("profile.json", profile);
   });
 
-  test("lists profiles by name with defaults", async () => {
+  test("lists the most complete profiles first, then by name, with defaults", async () => {
     const body = await page("/profiles");
     assert.equal(body.page, 1);
     assert.equal(body.per_page, 20);
     assert.equal(body.total, 4);
+    // Demo Web Studio is the only one with a website (5 of 6); the other three tie at 4.
     assert.deepEqual(body.items.map((p) => p.name),
-      ["AgroSense Demo", "Demo UX Designer", "Demo Web Studio", "Αρτοποιείο Παράδειγμα"]);
+      ["Demo Web Studio", "AgroSense Demo", "Demo UX Designer", "Αρτοποιείο Παράδειγμα"]);
   });
 
   test("search ignores case and Greek accents", async () => {

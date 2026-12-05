@@ -44,6 +44,13 @@ function toCard(p: Profile): ProfileCard {
   };
 }
 
+/** 0 to 6, as COMPLETENESS_SQL in dbProfiles.ts: browsing shows the fuller profiles first. */
+export function completeness(p: Profile): number {
+  const words = p.description.trim().split(/\s+/).filter(Boolean).length;
+  return [words >= 8, p.skills.length > 0, p.services.length > 0, p.website != null, p.sector != null,
+    p.region != null].filter(Boolean).length;
+}
+
 function matches(p: Profile, f: SearchFilters): boolean {
   if (f.type && p.type !== f.type) return false;
   // Lists match any of their values, like the database.
@@ -64,7 +71,8 @@ export function createFixtureProfileRepository(
   file: FixtureFile = data as unknown as FixtureFile,
 ): ProfileRepository {
   const byId = new Map(file.profiles.map((p) => [p.id, p]));
-  const live = [...file.profiles].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const live = [...file.profiles].sort((a, b) =>
+    completeness(b) - completeness(a) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
   return {
     async search(f: SearchFilters): Promise<SearchResult> {
