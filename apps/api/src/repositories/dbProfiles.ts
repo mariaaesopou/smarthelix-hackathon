@@ -118,23 +118,24 @@ const PROFILE_SQL = `
  * dropped, and ranks are renumbered from 1. Only the run in ml_current is read,
  * so a half-written run is never visible (rule 17).
  */
-function recommendationSql(table: string, targetColumn: string, matchedNeeds: string): string {
+function recommendationSql(table: string, targetColumn: string, matchedNeeds: string, inferredFrom: string): string {
   return `
   WITH rows AS (
-    SELECT coalesce(t.merged_into, t.id) AS target_id, m.rank, m.score, ${matchedNeeds} AS matched_needs
+    SELECT coalesce(t.merged_into, t.id) AS target_id, m.rank, m.score, ${matchedNeeds} AS matched_needs,
+           ${inferredFrom} AS inferred_from
     FROM ml_current mc
     JOIN ${table} m ON m.run_id = mc.run_id
     JOIN profiles t ON t.id = m.${targetColumn}
     WHERE mc.kind = $3 AND m.profile_id = $1
   ),
   best AS (
-    SELECT DISTINCT ON (target_id) target_id, rank, score, matched_needs
+    SELECT DISTINCT ON (target_id) target_id, rank, score, matched_needs, inferred_from
     FROM rows
     ORDER BY target_id, rank
   )
   SELECT json_build_object(${CARD_JSON}) AS profile,
          row_number() OVER (ORDER BY b.rank, p.id)::int AS rank,
-         b.score, b.matched_needs
+         b.score, b.matched_needs, b.inferred_from
   FROM best b
   JOIN profiles p ON p.id = b.target_id
   WHERE p.deleted_at IS NULL AND p.merged_into IS NULL AND p.id <> $1
@@ -154,13 +155,15 @@ const CARD_JSON = `
 
 const RECOMMENDATION_SQL: Record<RecommendationKind, { sql: string; mlKind: string }> = {
   similar: {
-    sql: recommendationSql("similar_profiles", "similar_id", "ARRAY[]::text[]"),
+    sql: recommendationSql("similar_profiles", "similar_id", "ARRAY[]::text[]", "NULL::text"),
     mlKind: "similarity",
   },
   partners: {
-    // reasons holds {"matched_needs": [...]} (potential-partner.json); missing means none.
+    // reasons holds {"matched_needs": [...], "inferred_from": "..."} (potential-partner.json);
+    // a missing matched_needs means none, a missing inferred_from means the needs are stated.
     sql: recommendationSql("potential_partners", "partner_id",
-      "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'matched_needs', '[]')))"),
+      "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'matched_needs', '[]')))",
+      "m.reasons ->> 'inferred_from'"),
     mlKind: "matching",
   },
 };

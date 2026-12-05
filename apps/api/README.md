@@ -51,10 +51,12 @@ Recommendations the Spark jobs wrote, read from the run in `ml_current`
 (`similarity` → `similar_profiles`, `matching` → `potential_partners`). The API
 never computes them, and a half-written run is never visible.
 
-- **200:** a list of `{ profile: ProfileCard, rank, score, matched_needs }`, best
-  first. `matched_needs` lists the needs of the requested profile that a partner
-  offers; it is empty for similar profiles. No current run, or no rows, gives `[]`;
-  the two cases are not told apart yet.
+- **200:** a list of `{ profile: ProfileCard, rank, score, matched_needs, inferred_from }`,
+  best first. `matched_needs` lists the needs of the requested profile that a partner
+  offers; it is empty for similar profiles. `inferred_from` is `null` unless the requested
+  profile states no needs and the ML job guessed them by a rule: then it names the rule
+  ("no website listed"), and the web shows the match as a suggestion. No current run, or
+  no rows, gives `[]`; the two cases are not told apart yet.
 - `score` is the job's value at full precision (cosine similarity for similar
   profiles, 0–1 for partners); round it where it is displayed.
 - `limit`: 1–20, default 10 (the jobs store 20 per profile).

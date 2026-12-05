@@ -29,6 +29,10 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "inferred_from": {
+      "description": "Set when matched_needs were guessed by a rule because the requested profile states no needs: the rule in words, for example \"no website listed\". Null when the needs are the profile's own, and always null for similar profiles.",
+      "type": ["string", "null"]
     }
   }
 }

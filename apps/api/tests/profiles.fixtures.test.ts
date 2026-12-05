@@ -147,13 +147,20 @@ describe("profiles API on fixtures", () => {
     const items = await recommendations(`/profiles/${BAKERY}/similar`);
     assert.deepEqual(items.map((r) => [r.rank, r.profile.id, r.score]),
       [[1, WEB_STUDIO, 0.42], [2, "b0000000-0000-4000-8000-000000000002", 0.12]]);
-    assert.ok(items.every((r) => r.matched_needs.length === 0));
+    assert.ok(items.every((r) => r.matched_needs.length === 0 && r.inferred_from === null));
   });
 
   test("partners explain which needs they cover", async () => {
     const [first] = await recommendations(`/profiles/${BAKERY}/partners`);
     assert.equal(first.profile.id, WEB_STUDIO);
     assert.deepEqual(first.matched_needs, ["web development"]);
+    assert.equal(first.inferred_from, null);     // the bakery states this need itself
+  });
+
+  test("partners found through a guessed need say which rule guessed it", async () => {
+    const [first] = await recommendations("/profiles/b0000000-0000-4000-8000-000000000002/partners");
+    assert.deepEqual(first.matched_needs, ["UX design"]);
+    assert.equal(first.inferred_from, "no website listed");
   });
 
   test("limit caps the list; no rows gives an empty list", async () => {

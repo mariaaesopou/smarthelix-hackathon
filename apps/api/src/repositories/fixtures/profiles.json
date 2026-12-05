@@ -96,7 +96,7 @@
       { "id": "b0000000-0000-4000-8000-000000000003", "score": 1, "matched_needs": ["web development"] }
     ],
     "b0000000-0000-4000-8000-000000000002": [
-      { "id": "b0000000-0000-4000-8000-000000000004", "score": 1, "matched_needs": ["UX design"] }
+      { "id": "b0000000-0000-4000-8000-000000000004", "score": 0.5, "matched_needs": ["UX design"], "inferred_from": "no website listed" }
     ],
     "b0000000-0000-4000-8000-000000000004": [
       { "id": "b0000000-0000-4000-8000-0000000000ff", "score": 1, "matched_needs": ["web development"] }

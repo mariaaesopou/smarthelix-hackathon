@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, conint, constr
+from pydantic import BaseModel, ConfigDict, Field, conint, constr
 
 
 class Reasons(BaseModel):
@@ -13,6 +13,10 @@ class Reasons(BaseModel):
         extra='forbid',
     )
     matched_needs: list[constr(min_length=1)]
+    inferred_from: constr(min_length=1) | None = Field(
+        None,
+        description='Set only when the profile states no needs and matched_needs were guessed by a rule: the rule in words, for example "new business (young entrepreneur)". Absent when the needs are the profile\'s own.',
+    )
 
 
 class PotentialPartner(BaseModel):

@@ -40,6 +40,11 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "inferred_from": {
+          "description": "Set only when the profile states no needs and matched_needs were guessed by a rule: the rule in words, for example \"new business (young entrepreneur)\". Absent when the needs are the profile's own.",
+          "type": "string",
+          "minLength": 1
         }
       }
     }

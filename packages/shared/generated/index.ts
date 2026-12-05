@@ -260,6 +260,10 @@ export interface PotentialPartner {
   score: number;
   reasons: {
     matched_needs: string[];
+    /**
+     * Set only when the profile states no needs and matched_needs were guessed by a rule: the rule in words, for example "new business (young entrepreneur)". Absent when the needs are the profile's own.
+     */
+    inferred_from?: string;
   };
 }
 
@@ -343,6 +347,10 @@ export interface Recommendation {
    * Needs of the requested profile that this one offers. Empty for similar profiles.
    */
   matched_needs: string[];
+  /**
+   * Set when matched_needs were guessed by a rule because the requested profile states no needs: the rule in words, for example "no website listed". Null when the needs are the profile's own, and always null for similar profiles.
+   */
+  inferred_from?: string | null;
 }
 
 /**
