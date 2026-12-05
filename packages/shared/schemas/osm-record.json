@@ -35,6 +35,14 @@
       "description": "website or contact:website. Maps to website.",
       "type": ["string", "null"]
     },
+    "brand": {
+      "description": "The brand tag: the chain a branch belongs to (a branch of ΔΕΗ, l'artigiano...). All branches of a chain become one profile, named by the brand. Absent or null for an independent business.",
+      "type": ["string", "null"]
+    },
+    "brand_wikidata": {
+      "description": "The brand:wikidata tag (Q followed by digits). It names a chain whatever the spelling of its brand; without it the brand text does.",
+      "type": ["string", "null"]
+    },
     "city": {
       "description": "addr:city. With the coordinates, maps to region.",
       "type": ["string", "null"]

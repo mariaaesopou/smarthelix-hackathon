@@ -111,6 +111,41 @@ no key or permission, only credit. Run it with `pnpm etl:osm`, or
   services: its own word plus the phrases needs use, in English and Greek (an
   accountant offers "bookkeeping", "τήρηση βιβλίων", "tax filing"...; see
   `etl/vocabulary.py`), so SMEs that need them find these businesses as partners. Most businesses have no description and none states needs.
+- **Chains: one profile each.** Branches tagged with the same brand (`brand:wikidata`, else
+  the `brand` text, folded) become ONE profile named by the brand, under the source id
+  `chain/<key>`. Dedup rightly never merges two records of one source (rule 5), so the
+  connector does it; it keeps no state, because an incremental run sees only the branches
+  edited since the last one. A chain record holds only the brand: no region, description,
+  website, sector or services (branches differ in kind and in whether they list a site), and
+  no timestamp. Otherwise the branch seen last would change the record, and every such change
+  starts a new ML batch. A branch with no `brand` tag is not a chain; with a wikidata id the
+  brand text may still be spelled differently by branches, so the name can differ between runs.
+- **Generic names are skipped.** A name that only says what the business is ("Λογιστικό
+  γραφείο", "Τεχνικό Γραφείο") tells one business from another no better than its kind does.
+  Every word must be a generic one (`GENERIC_WORDS`: a stem of 5+ letters covers its endings),
+  a word of the business's own kind, a stopword or a legal form (ΟΕ, ΑΕ, ΕΠΕ, ΙΚΕ, also dotted);
+  a surname, a distinctive word or a number ("2 architects") keeps the profile. The run counts
+  them as skipped with the reason "generic name".
+- **After changing the connector, re-import.** There is no soft delete yet (rule 3), so records
+  the new rules would skip or collapse stay next to the new ones until they are cleared. Clear
+  and re-import (the ML batch then starts by itself):
+
+  ```sql
+  BEGIN;
+  CREATE TEMP TABLE osm_only ON COMMIT DROP AS
+    SELECT p.id FROM profiles p
+    WHERE EXISTS (SELECT 1 FROM profile_sources ps JOIN source_records sr ON sr.id = ps.source_record_id
+                  WHERE ps.profile_id = p.id AND sr.source = 'osm')
+      AND NOT EXISTS (SELECT 1 FROM profile_sources ps JOIN source_records sr ON sr.id = ps.source_record_id
+                      WHERE ps.profile_id = p.id AND sr.source <> 'osm');
+  DELETE FROM source_records WHERE source = 'osm';
+  DELETE FROM profiles WHERE id IN (SELECT id FROM osm_only);
+  COMMIT;
+  ```
+
+  then `docker compose --profile tools run --rm pipeline python -m pipeline etl --source osm --mode full`
+  (full: an incremental run would ask only for edits since the last run). Profiles that also
+  come from another source are kept.
 - **Busy servers.** Overpass servers are public and often overloaded: the connector
   tries each of `OVERPASS_URLS` in turn, and an answer cut short by a server error
   is never imported. Before a demo, import once so the data is already there.

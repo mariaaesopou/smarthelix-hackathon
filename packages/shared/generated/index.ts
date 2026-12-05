@@ -239,6 +239,14 @@ export interface OsmRecord {
    */
   website: string | null;
   /**
+   * The brand tag: the chain a branch belongs to (a branch of ΔΕΗ, l'artigiano...). All branches of a chain become one profile, named by the brand. Absent or null for an independent business.
+   */
+  brand?: string | null;
+  /**
+   * The brand:wikidata tag (Q followed by digits). It names a chain whatever the spelling of its brand; without it the brand text does.
+   */
+  brand_wikidata?: string | null;
+  /**
    * addr:city. With the coordinates, maps to region.
    */
   city: string | null;
