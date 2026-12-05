@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 import pytest
 
 from pipeline.connectors.http import SourceUnavailable
-from pipeline.connectors.osm import OsmConnector, pick, query, to_normalized
+from pipeline.connectors.osm import OsmConnector, is_generic_name, pick, query, to_normalized
+from pipeline.etl.load import record_hash
 
 # One element roughly as Overpass returns it with `out center meta`, private tags included.
 NODE = {
@@ -140,3 +141,98 @@ def test_a_capped_run_takes_the_oldest_edits_so_the_next_run_brings_the_rest():
 def test_a_ceiling_of_zero_means_no_ceiling(monkeypatch):
     monkeypatch.setenv("OSM_MAX_PROFILES", "0")
     assert OsmConnector(urls=["a"]).max_profiles is None
+
+
+# ---------------------------------------------------------------- chains: one profile each
+
+def branch(osm_id, **tags):
+    """One branch of a chain, as Overpass returns it: its own id, edit time, city and page."""
+    return {**NODE, "id": osm_id, "tags": {"office": "company", **tags}}
+
+
+DEI_ATHENS = branch(1, name="ΔΕΗ Αθήνα", brand="ΔΕΗ", **{"brand:wikidata": "Q1", "addr:city": "Αθήνα",
+                                                       "website": "https://www.dei.gr/el/branch/athens"},
+                    )
+DEI_PATRAS = {**branch(2, name="ΔΕΗ Κέντρο Πάτρας", brand="ΔΕΗ", **{"brand:wikidata": "Q1", "addr:city": "Πάτρα",
+                                                                 "website": "https://www.dei.gr/el/branch/patra"}),
+              "timestamp": "2026-12-01T09:00:00Z"}
+
+
+def test_every_branch_of_a_chain_is_one_record_named_by_the_brand():
+    a, b = to_normalized(pick(DEI_ATHENS)), to_normalized(pick(DEI_PATRAS))
+    assert a.model_dump(mode="json") == b.model_dump(mode="json")      # the branch seen last changes nothing
+    assert (a.source, a.source_id, a.name, a.type) == ("osm", "chain/Q1", "ΔΕΗ", "sme")
+    assert str(a.original_url) == "https://www.openstreetmap.org/search?query=%CE%94%CE%95%CE%97"
+    # only what every branch shares: no region, no description, no timestamp, the site without its page
+    assert (a.region, a.description, a.source_updated_at) == (None, "", None)
+    assert str(a.website) == "https://www.dei.gr/"
+
+
+def test_a_chain_record_keeps_the_same_hash_whichever_branch_came_last():
+    assert (record_hash(to_normalized(pick(DEI_ATHENS)).model_dump(mode="json"))
+            == record_hash(to_normalized(pick(DEI_PATRAS)).model_dump(mode="json")))
+
+
+def test_a_wikidata_id_joins_spellings_of_one_brand_and_splits_two_brands():
+    dei = to_normalized(pick(branch(3, name="x", brand="DEI", **{"brand:wikidata": "q1"})))
+    other = to_normalized(pick(branch(4, name="x", brand="ΟΤΕ", **{"brand:wikidata": "Q2"})))
+    assert dei.source_id == "chain/Q1" and other.source_id == "chain/Q2"
+
+
+@pytest.mark.parametrize("brand", ["l'artigiano", "L’Artigiano", "  L ARTIGIANO "])
+def test_without_wikidata_the_folded_brand_text_names_the_chain(brand):
+    r = to_normalized(pick(branch(5, name="L'Artigiano Κηφισιά", brand=brand, **{"brand:wikidata": "not-an-id"})))
+    assert r.source_id == "chain/l-artigiano"
+
+
+def test_a_business_without_a_brand_stays_one_record_of_its_own():
+    for tags in ({}, {"brand": "  "}, {"brand:wikidata": "Q1"}):  # a wikidata id alone names no chain
+        r = to_normalized(pick(branch(6, name="Alpha Photo", **tags)))
+        assert (r.source_id, r.name) == ("node/6", "Alpha Photo")
+        assert r.source_updated_at is not None
+
+
+def test_a_chain_branch_of_a_skipped_kind_is_still_skipped():
+    mapped = OsmConnector(get=None).map(pick({**DEI_ATHENS, "tags": {**DEI_ATHENS["tags"], "office": "government"}}))
+    assert mapped.error == "skipped: not a business (office=government)"
+
+
+def test_only_the_brand_tags_are_kept_not_the_operator():
+    picked = pick(branch(7, name="x", brand="ΟΤΕ", operator="Some Franchisee SA", **{"operator:wikidata": "Q9"}))
+    assert (picked["brand"], picked["brand_wikidata"]) == ("ΟΤΕ", None)
+    assert "Franchisee" not in json.dumps(picked) and "Q9" not in json.dumps(picked)
+
+
+# ---------------------------------------------------------------- generic names
+
+@pytest.mark.parametrize("name", [
+    "Λογιστικό-φοροτεχνικό γραφείο", "Λογιστικό γραφείο", "ΛΟΓΙΣΤΙΚΟ ΓΡΑΦΕΙΟ", "Λογιστής",
+    "Γραφείο Μηχανικών και Αρχιτεκτόνων", "Accounting office", "Law Office", "Accountant",
+])
+def test_a_name_that_only_says_what_the_business_is_is_skipped(name):
+    mapped = OsmConnector(get=None).map(pick(branch(8, name=name, office="accountant")))
+    assert mapped.error == "skipped: generic name: it only says what the business is" and mapped.record is None
+
+
+@pytest.mark.parametrize("name", [
+    "Λογιστικό γραφείο Παπαδόπουλος",   # a surname tells it apart
+    "Άλφα Λογιστική", "Alpha Accounting", "Τεχνική Εταιρεία Κρήτης", "Taxi Express",
+    "2 architects", "Λογιστικό γραφείο 2",   # a number tells it apart
+])
+def test_a_name_with_something_distinctive_is_kept(name):
+    assert OsmConnector(get=None).map(pick(branch(9, name=name, office="accountant"))).record.name == name
+
+
+def test_the_word_of_the_businesss_own_kind_is_generic_for_that_kind_only():
+    assert is_generic_name("Winery", "winery") and not is_generic_name("Winery", "accountant")
+    assert is_generic_name("Οινοποιείο", "winery")      # by its stem, whatever its ending
+    assert not is_generic_name("Winery Alpha", "winery")
+
+
+def test_no_word_at_all_is_not_generic():
+    assert not is_generic_name("") and not is_generic_name("και του")
+
+
+def test_a_chain_whose_brand_is_generic_is_skipped_too():
+    mapped = OsmConnector(get=None).map(pick(branch(10, name="x", brand="Λογιστικό γραφείο")))
+    assert mapped.error and mapped.error.startswith("skipped: generic name")

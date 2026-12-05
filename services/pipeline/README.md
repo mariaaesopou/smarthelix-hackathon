@@ -111,6 +111,20 @@ no key or permission, only credit. Run it with `pnpm etl:osm`, or
   services: its own word plus the phrases needs use, in English and Greek (an
   accountant offers "bookkeeping", "τήρηση βιβλίων", "tax filing"...; see
   `etl/vocabulary.py`), so SMEs that need them find these businesses as partners. Most businesses have no description and none states needs.
+- **Chains: one profile each.** Branches tagged with the same brand (`brand:wikidata`, else
+  the `brand` text, folded) become ONE profile named by the brand, under the source id
+  `chain/<key>`. Dedup rightly never merges two records of one source (rule 5), so the
+  connector does it; it keeps no state, because an incremental run sees only the branches
+  edited since the last one. A chain record holds only what every branch shares: no region,
+  no description, the site's address without its page, and no timestamp (otherwise the branch
+  seen last would change the record, and every run would look like a change). A branch with no
+  `brand` tag is not a chain.
+- **Generic names are skipped.** A name that only says what the business is ("Λογιστικό
+  γραφείο", "Τεχνικό Γραφείο") tells one business from another no better than its kind does.
+  Every word must be a generic one (`GENERIC_WORDS`: a stem of 5+ letters covers its endings),
+  a word of the business's own kind or a stopword; a surname, a distinctive word or a number
+  ("2 architects") keeps the profile. The run counts them as skipped with the reason
+  "generic name".
 - **Busy servers.** Overpass servers are public and often overloaded: the connector
   tries each of `OVERPASS_URLS` in turn, and an answer cut short by a server error
   is never imported. Before a demo, import once so the data is already there.
