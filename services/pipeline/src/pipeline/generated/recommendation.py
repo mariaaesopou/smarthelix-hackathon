@@ -19,3 +19,7 @@ class Recommendation(BaseModel):
         ...,
         description='Needs of the requested profile that this one offers. Empty for similar profiles.',
     )
+    inferred_from: list[constr(min_length=1)] = Field(
+        ...,
+        description='The rules that guessed matched_needs, in words, for example ["no website listed"], when the requested profile states no needs. Empty when the needs are the profile\'s own, and always empty for similar profiles.',
+    )

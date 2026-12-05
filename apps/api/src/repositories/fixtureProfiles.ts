@@ -12,6 +12,8 @@ interface FixtureRow {
   id: string;
   score: number;
   matched_needs?: string[];
+  /** The rules behind a guess, when the needs are not the profile's own. */
+  inferred_from?: string[];
 }
 
 interface FixtureFile {
@@ -124,6 +126,7 @@ export function createFixtureProfileRepository(
           rank: items.length + 1,
           score: row.score,
           matched_needs: row.matched_needs ?? [],
+          inferred_from: row.inferred_from ?? [],
         });
       }
       return { kind: "found", items: items.slice(0, limit) };

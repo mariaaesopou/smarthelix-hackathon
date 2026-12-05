@@ -8,6 +8,7 @@ import {
     useProfile,
     useSimilarProfiles,
 } from "../hooks/profiles";
+import {closeness} from "../components/numbers";
 import {Icon, Meta, PillList, TypePill} from "../components/ui";
 import type {TrailProfile, TrailVia} from "../components/Trail";
 
@@ -272,10 +273,11 @@ function RecommendationItem({
     onOpen: (target: Recommendation["profile"]) => void;
 }) {
     const p = item.profile;
+    const exact = `${Math.round(item.score * 100)}%`;
     const scoreTitle =
         kind === "partners"
-            ? "How well this partner covers what the profile is looking for, from the ML matching job"
-            : "How similar this profile is, from the ML similarity job";
+            ? `${exact}: how well this partner covers what the profile is looking for, from the ML matching job`
+            : `${exact} text similarity, from the ML similarity job`;
     return (
         <li>
             <Link
@@ -292,19 +294,40 @@ function RecommendationItem({
                         <TypePill type={p.type} />
                     </span>
                     <Meta sector={p.sector} region={p.region} />
-                    {/* Why this partner: the needs of the open profile that it offers. */}
+                    {/* Why this partner: the needs of the open profile that it offers. A need the
+                        profile does not state but a rule guessed is marked as a suggestion. */}
                     {kind === "partners" && item.matched_needs.length > 0 && (
                         <span className="match-reason">
-                            <Icon path="M20 6 9 17l-5-5" size={12} />
-                            <span>
-                                Covers: <strong>{item.matched_needs.join(", ")}</strong>
-                            </span>
+                            {item.inferred_from.length > 0 ? (
+                                <>
+                                    <span
+                                        className="suggested-badge"
+                                        title={`Not stated by this profile: guessed from ${item.inferred_from
+                                            .map((rule) => `"${rule}"`)
+                                            .join(" and ")}`}
+                                    >
+                                        Suggested
+                                    </span>
+                                    <span>
+                                        <strong>{item.matched_needs.join(", ")}</strong>
+                                        <span className="match-because"> · {item.inferred_from.join(" · ")}</span>
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <Icon path="M20 6 9 17l-5-5" size={12} />
+                                    <span>
+                                        Covers: <strong>{item.matched_needs.join(", ")}</strong>
+                                    </span>
+                                </>
+                            )}
                         </span>
                     )}
                 </span>
-                {/* The ML job's score, 0 to 1. */}
+                {/* The ML job's score, 0 to 1: a percentage for partners, a label for similar profiles
+                    (many tie at 100%, which would read as "identical"); the exact value is the tooltip. */}
                 <span className="similar-score" title={scoreTitle}>
-                    {Math.round(item.score * 100)}%
+                    {kind === "partners" ? exact : closeness(item.score)}
                 </span>
             </Link>
         </li>

@@ -1232,6 +1232,18 @@ a.trail-item:hover { border-color: var(--primary-color); }
 }
 .match-reason svg { flex-shrink: 0; margin-top: 2px; color: var(--type-sme); }
 .match-reason strong { color: var(--text-main); font-weight: 600; }
+.match-because { color: var(--text-muted); }
+/* A need the profile does not state: a rule guessed it. */
+.suggested-badge {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border: 1px dashed var(--text-muted);
+    border-radius: var(--radius-xs);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
 /* One column, so the reason reads on one line. minmax(0, ...) lets long rows shrink
    instead of widening the page on phones. */
 .partner-list { grid-template-columns: minmax(0, 1fr); }
