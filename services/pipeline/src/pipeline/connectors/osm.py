@@ -16,9 +16,10 @@ so dedup rightly merges neither):
 - Chains. Every branch tagged with the same brand (brand:wikidata, else the brand text) becomes ONE
   profile, named by the brand, under the source id chain/<key>. Stateless on purpose: an incremental
   run sees only the branches edited since the last one, so a "keep the first branch" rule would
-  import a second profile for the chain. A chain record holds only what all branches share: no
-  region, no description, the site's address without its path, and no timestamp (the branch seen last
-  must not change the record, or every run would look like a change).
+  import a second profile for the chain. A chain record holds only what ALL branches share, which is
+  the brand: no region, description, website, sector or services (branches differ in kind and in
+  whether they list a site), and no timestamp. The branch seen last must change nothing, or an
+  incremental run would flip the record and every flip would start a new ML batch.
 - Generic names. A name that only says what the business is ("Λογιστικό γραφείο") is skipped:
   it tells one business from another no better than its kind does.
 
@@ -31,7 +32,7 @@ import re
 from collections.abc import Iterator
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from pydantic import ValidationError
 
@@ -97,12 +98,16 @@ GENERIC_WORDS = frozenset(
     ("λογιστ φοροτεχν φορολογ γραφει δικηγορ νομικ συμβουλ αρχιτεκτ μηχανικ τεχνικ ασφαλιστ ασφαλει μεσιτ "
      "φωτογραφ ταξιδιωτ ηλεκτρολογ υδραυλικ ξυλουργ σιδηρουργ αρτοποι ζαχαροπλαστ οινοποι μελισσοκομ ελαιουργ "
      "εργαστηρ συνεργει μελετ κατασκευ εταιρει υπηρεσι επιχειρ σχεδιασ γραφικ διαφημιστ εκδοτικ μεταφορ "
-     "μεταφραστ μεταφρασ "
+     "μεταφραστ μεταφρασ κτηματομεσιτ συμβολαιογραφ φουρν ταχυμεταφορ "
      "accountant accounting accounts tax taxes advisor adviser consult office law legal lawyer attorney "
      "architect engineer insurance agency estate real travel courier photograph design studio service "
      "company workshop shop").split())
 GENERIC_PREFIXES = tuple(w for w in GENERIC_WORDS if len(w) >= 5)
 GENERIC_STOPWORDS = frozenset("και του της των το τα η ο οι στο στη στην για με απο σε and the of for".split())
+# Legal forms say nothing about the business ("Λογιστικό γραφείο ΟΕ"). Dotted ones ("Ο.Ε.") fold to
+# single letters first, which the pattern below joins back into "οε".
+LEGAL_FORMS = frozenset("οε αε επε ικε εε μεπε μονοπροσωπη ltd sa gmbh inc llc".split())
+_SPLIT_LETTERS = re.compile(r"\b(\w) (?=\w\b)")
 
 
 def is_generic_word(word: str) -> bool:
@@ -112,7 +117,8 @@ def is_generic_word(word: str) -> bool:
 def is_generic_name(name: str, kind_label: str = "") -> bool:
     """True when the name only says what the business is: every word is generic, of its kind
     or a stopword, and at least one is a word."""
-    words = [w for w in clean.normalise(name).split() if w not in GENERIC_STOPWORDS]
+    folded = _SPLIT_LETTERS.sub(r"\1", clean.normalise(name))
+    words = [w for w in folded.split() if w not in GENERIC_STOPWORDS and w not in LEGAL_FORMS]
     kind_words = set(clean.normalise(kind_label).split())
     return bool(words) and all(w in kind_words or is_generic_word(w) for w in words)
 
@@ -132,15 +138,6 @@ def chain_of(r: OsmRecord) -> tuple[str, str] | None:
         return wikidata, brand
     key = "-".join(clean.normalise(brand).split())
     return (key, brand) if key else None
-
-
-def site_origin(url: object) -> str | None:
-    """A site's address without its path: branches of one chain share it, their pages do not."""
-    cleaned = clean.web_url(url)
-    if not cleaned:
-        return None
-    parts = urlsplit(cleaned)
-    return f"{parts.scheme}://{parts.netloc}"
 
 
 def query(since: datetime | None) -> str:
@@ -185,11 +182,12 @@ def to_normalized(picked: dict[str, Any]) -> NormalizedRecord:
     name = chain[1] if chain else clean.text(r.name)
     if name and is_generic_name(name, label):
         raise ValueError("generic name: it only says what the business is")
-    sector, services = KINDS.get(kind, ("crafts" if r.category.value == "craft" else None, [label]))
-    if chain:  # one profile for every branch: only what they share, so the branch seen last changes nothing
+    if chain:  # one profile for every branch: only the brand, so the branch seen last changes nothing
         source_id, original_url = f"chain/{chain[0]}", f"{ELEMENT_URL}search?query={quote(name, safe='')}"
-        updated_at, region, description, website = None, None, "", site_origin(r.website)
+        updated_at, region, description, website, sector, services = None, None, "", None, None, []
     else:
+        sector, services = KINDS.get(kind, ("crafts" if r.category.value == "craft" else None, [label]))
+        services = clean.text_list([*services, *vocabulary.osm_services(kind)])
         source_id, original_url = r.id, ELEMENT_URL + r.id
         updated_at = r.updated_at.astimezone(timezone.utc)
         region = clean.region_from_place(None, r.city, r.latitude, r.longitude)
@@ -207,7 +205,7 @@ def to_normalized(picked: dict[str, Any]) -> NormalizedRecord:
         "skills": [],
         # The kind's own word, plus the phrases businesses need that this kind provides
         # (an accountant: bookkeeping, tax filing...): partner matching compares whole phrases.
-        "services": clean.text_list([*services, *vocabulary.osm_services(kind)]),
+        "services": services,
         "needs": [],  # OpenStreetMap says what a business is, not what it is looking for
         "languages": [],
         "website": website,

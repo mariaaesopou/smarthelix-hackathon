@@ -163,14 +163,31 @@ def test_every_branch_of_a_chain_is_one_record_named_by_the_brand():
     assert a.model_dump(mode="json") == b.model_dump(mode="json")      # the branch seen last changes nothing
     assert (a.source, a.source_id, a.name, a.type) == ("osm", "chain/Q1", "ΔΕΗ", "sme")
     assert str(a.original_url) == "https://www.openstreetmap.org/search?query=%CE%94%CE%95%CE%97"
-    # only what every branch shares: no region, no description, no timestamp, the site without its page
+    # only the brand: no region, description, website, sector, services or timestamp
     assert (a.region, a.description, a.source_updated_at) == (None, "", None)
-    assert str(a.website) == "https://www.dei.gr/"
+    assert (a.website, a.sector, a.services) == (None, None, [])
 
 
 def test_a_chain_record_keeps_the_same_hash_whichever_branch_came_last():
     assert (record_hash(to_normalized(pick(DEI_ATHENS)).model_dump(mode="json"))
             == record_hash(to_normalized(pick(DEI_PATRAS)).model_dump(mode="json")))
+
+
+def test_branches_that_differ_in_website_or_kind_still_give_the_same_record():
+    # One branch lists a site and is a company, the other lists none and is a telecommunication office:
+    # whichever an incremental run sees, the chain record must not change (or it would start an ML batch).
+    a = to_normalized(pick(branch(20, name="ΟΤΕ 1", brand="ΟΤΕ", website="https://www.cosmote.gr/shop/1",
+                                  **{"brand:wikidata": "Q9"})))
+    b = to_normalized(pick({**branch(21, name="ΟΤΕ 2", brand="ΟΤΕ", **{"brand:wikidata": "Q9"}),
+                            "tags": {"office": "telecommunication", "name": "ΟΤΕ 2", "brand": "ΟΤΕ",
+                                     "brand:wikidata": "Q9"}}))
+    assert a.model_dump(mode="json") == b.model_dump(mode="json")
+    assert record_hash(a.model_dump(mode="json")) == record_hash(b.model_dump(mode="json"))
+
+
+def test_an_independent_business_keeps_its_kind_and_website():
+    r = to_normalized(pick(branch(22, name="Alpha Telecom", office="telecommunication", website="https://a.gr/x")))
+    assert (r.sector, r.services, str(r.website)) == ("it_services", ["telecommunications"], "https://a.gr/x")
 
 
 def test_a_wikidata_id_joins_spellings_of_one_brand_and_splits_two_brands():
@@ -208,6 +225,9 @@ def test_only_the_brand_tags_are_kept_not_the_operator():
 @pytest.mark.parametrize("name", [
     "Λογιστικό-φοροτεχνικό γραφείο", "Λογιστικό γραφείο", "ΛΟΓΙΣΤΙΚΟ ΓΡΑΦΕΙΟ", "Λογιστής",
     "Γραφείο Μηχανικών και Αρχιτεκτόνων", "Accounting office", "Law Office", "Accountant",
+    "Κτηματομεσιτικό γραφείο", "Συμβολαιογραφείο", "Φούρνος", "Ταχυμεταφορές",
+    "Λογιστικό γραφείο ΟΕ", "Τεχνική Εταιρεία ΑΕ", "Λογιστικό γραφείο Ο.Ε.", "Λογιστικό γραφείο Ι.Κ.Ε.",
+    "Μεσιτικό γραφείο", "Δικηγορικό γραφείο", "Ταξιδιωτικό γραφείο",
 ])
 def test_a_name_that_only_says_what_the_business_is_is_skipped(name):
     mapped = OsmConnector(get=None).map(pick(branch(8, name=name, office="accountant")))
@@ -218,6 +238,7 @@ def test_a_name_that_only_says_what_the_business_is_is_skipped(name):
     "Λογιστικό γραφείο Παπαδόπουλος",   # a surname tells it apart
     "Άλφα Λογιστική", "Alpha Accounting", "Τεχνική Εταιρεία Κρήτης", "Taxi Express",
     "2 architects", "Λογιστικό γραφείο 2",   # a number tells it apart
+    "Λογιστικό γραφείο Παπαδόπουλος ΟΕ", "Alpha ΙΚΕ", "Φούρνος Καλαμάτας",   # a legal form tells nothing
 ])
 def test_a_name_with_something_distinctive_is_kept(name):
     assert OsmConnector(get=None).map(pick(branch(9, name=name, office="accountant"))).record.name == name
@@ -230,7 +251,7 @@ def test_the_word_of_the_businesss_own_kind_is_generic_for_that_kind_only():
 
 
 def test_no_word_at_all_is_not_generic():
-    assert not is_generic_name("") and not is_generic_name("και του")
+    assert not is_generic_name("") and not is_generic_name("και του") and not is_generic_name("ΙΚΕ")
 
 
 def test_a_chain_whose_brand_is_generic_is_skipped_too():
