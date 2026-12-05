@@ -36,7 +36,8 @@ COLUMNS = ["item", "kind", "profile_id", "match_id", "run_id", "profile", "match
 N_PER_KIND = 20
 SHOWN = 10  # the API shows the top 10
 SEED = 7
-INFERRED_MARK = "(inferred:"
+# A match through inferred needs: reasons.inferred_from now; "(inferred:" in sheets sampled before.
+INFERRED_MARK = r'"inferred_from"|\(inferred:'
 
 PROFILES = """
 SELECT p.id::text AS id, p.type, p.name, p.description, p.sector, p.region, p.skills, p.services, p.needs,
@@ -93,7 +94,7 @@ def build_sample(profiles: pd.DataFrame, current: dict[str, pd.DataFrame], n: in
         rows.append(("similar profile", r.profile_id, r.match_id, r.run_id, describe(info.loc[r.profile_id]),
                      describe(info.loc[r.match_id]), f"rank {r.rank} of {SHOWN}"))
     par = current["partners"]
-    inferred = par.reasons.str.contains(INFERRED_MARK, regex=False)
+    inferred = par.reasons.str.contains(INFERRED_MARK, regex=True)
     halves = [par[~inferred], par[inferred]] if inferred.any() and (~inferred).any() else [par]
     for i, part in enumerate(halves):
         size = n // len(halves) + (n % len(halves) if i == 0 else 0)
@@ -118,7 +119,7 @@ def summarise(sheet: pd.DataFrame) -> pd.DataFrame:
     rated["group"] = rated["kind"]
     par = rated["kind"] == "potential partner"
     rated.loc[par, "group"] = "potential partner, " + rated.loc[par, "why"].str.contains(
-        INFERRED_MARK, regex=False).map({True: "inferred needs", False: "stated needs"})
+        INFERRED_MARK, regex=True).map({True: "inferred needs", False: "stated needs"})
     rows = [(g, len(x), f"{(x.rating >= 2).mean():.0%}", f"{(x.rating >= 1).mean():.0%}", f"{x.rating.mean():.2f}")
             for g, x in rated.groupby("group", sort=True)]
     return pd.DataFrame(rows, columns=["Kind", "Ratings", "Good (2)", "At least partly (≥1)", "Mean (0-2)"])

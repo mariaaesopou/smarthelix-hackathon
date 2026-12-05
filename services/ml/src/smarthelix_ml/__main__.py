@@ -82,7 +82,8 @@ def main() -> None:
         (partners.where(F.col("profile_id") == p.id).where("rank <= 3")
          .join(info.withColumnRenamed("id", "partner_id"), "partner_id")
          .orderBy("rank").select("rank", F.round("score", 3).alias("score"), "name", "type", "sector",
-                                 "region", F.get_json_object("reasons", "$.matched_needs").alias("matched_needs"))
+                                 "region", F.get_json_object("reasons", "$.matched_needs").alias("matched_needs"),
+                                 F.get_json_object("reasons", "$.inferred_from").alias("inferred_from"))
          .show(truncate=False))
 
     # Clusters: k chosen by silhouette, the label and size of each, and where the 5 profiles land.

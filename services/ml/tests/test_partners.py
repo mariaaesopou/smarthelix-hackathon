@@ -184,15 +184,19 @@ def test_greek_inflection_still_matches(spark):
     assert out["a"][0][0] == "b"
 
 
+YOUNG = "new business (young entrepreneur)"
+
+
 def test_young_entrepreneur_without_needs_gets_inferred_needs_with_the_reason(spark):
     rows = [lang_profile("a", type="young_entrepreneur"), lang_profile("b", services=["bookkeeping"], type="freelancer")]
     df = with_websites(spark, rows, {"a": "https://a.gr"})
     out = {r.profile_id: r for r in compute_partners(df, min_df=1).collect()}
-    assert json.loads(out["a"].reasons)["matched_needs"] == ["bookkeeping (inferred: new business (young entrepreneur))"]
+    assert json.loads(out["a"].reasons) == {"matched_needs": ["bookkeeping"], "inferred_from": [YOUNG]}
     # the same match as a stated need, times the inferred weight
     stated = with_websites(spark, [lang_profile("a", needs=["bookkeeping"], type="young_entrepreneur"), rows[1]],
                            {"a": "https://a.gr"})
     s = {r.profile_id: r for r in compute_partners(stated, min_df=1).collect()}["a"]
+    assert json.loads(s.reasons) == {"matched_needs": ["bookkeeping"]}   # stated: no inferred_from at all
     assert out["a"].score == pytest.approx(s.score * 0.8, rel=1e-6)
 
 
@@ -200,7 +204,7 @@ def test_inferred_wording_follows_a_greek_only_profile(spark):
     rows = [lang_profile("a", type="young_entrepreneur", languages=["el"]),
             lang_profile("b", services=["τήρηση βιβλίων"], type="freelancer")]
     out = compute_partners(with_websites(spark, rows, {"a": "https://a.gr"}), min_df=1).collect()
-    assert json.loads(out[0].reasons)["matched_needs"] == ["τήρηση βιβλίων (inferred: new business (young entrepreneur))"]
+    assert json.loads(out[0].reasons) == {"matched_needs": ["τήρηση βιβλίων"], "inferred_from": [YOUNG]}
 
 
 def test_stated_needs_replace_every_guess(spark):
@@ -212,9 +216,9 @@ def test_stated_needs_replace_every_guess(spark):
 def test_no_website_infers_a_website_unless_the_profile_builds_them(spark):
     rows = [lang_profile("shop"), lang_profile("studio", services=["κατασκευή ιστοσελίδων"]),
             lang_profile("dev", services=["website development"], type="freelancer")]
-    out = {r.profile_id: json.loads(r.reasons)["matched_needs"]
+    out = {r.profile_id: json.loads(r.reasons)
            for r in compute_partners(with_websites(spark, rows, {}), min_df=1).collect()}
-    assert out["shop"] == ["website development (inferred: no website listed)"]
+    assert out["shop"] == {"matched_needs": ["website development"], "inferred_from": ["no website listed"]}
     assert "studio" not in out  # it offers the service itself
     assert "dev" not in out     # freelancers are not asked about a business website
 
@@ -223,9 +227,9 @@ def test_sector_rules_and_switching_inference_off(spark):
     rows = [lang_profile("bakery", sector="Food"), lang_profile("hotel", sector="tourism"),
             lang_profile("dev", services=["online store", "social media management"], type="freelancer")]
     df = with_websites(spark, rows, {"bakery": "x.gr", "hotel": "y.gr"})
-    out = {r.profile_id: json.loads(r.reasons)["matched_needs"] for r in compute_partners(df, min_df=1).collect()}
-    assert out["bakery"] == ["online store (inferred: sells products)"]
-    assert out["hotel"] == ["social media management (inferred: serves visitors)"]
+    out = {r.profile_id: json.loads(r.reasons) for r in compute_partners(df, min_df=1).collect()}
+    assert out["bakery"] == {"matched_needs": ["online store"], "inferred_from": ["sells products"]}
+    assert out["hotel"] == {"matched_needs": ["social media management"], "inferred_from": ["serves visitors"]}
     assert compute_partners(df, min_df=1, infer_needs=False).count() == 0
 
 
@@ -234,7 +238,16 @@ def test_young_entrepreneurs_are_not_offered_company_registration(spark):
     rows = [lang_profile("a", type="young_entrepreneur"),
             lang_profile("b", services=["company registration", "bookkeeping"], type="freelancer")]
     out = compute_partners(with_websites(spark, rows, {"a": "a.gr"}), min_df=1).collect()
-    assert json.loads(out[0].reasons)["matched_needs"] == ["bookkeeping (inferred: new business (young entrepreneur))"]
+    assert json.loads(out[0].reasons) == {"matched_needs": ["bookkeeping"], "inferred_from": [YOUNG]}
+
+
+def test_a_match_through_two_rules_names_both_in_rule_order(spark):
+    # A young entrepreneur with no website; one partner covers a need from each rule.
+    rows = [lang_profile("a", type="young_entrepreneur"),
+            lang_profile("b", services=["website development", "bookkeeping"], type="freelancer")]
+    out = compute_partners(with_websites(spark, rows, {}), min_df=1).collect()
+    assert json.loads(out[0].reasons) == {"matched_needs": ["bookkeeping", "website development"],
+                                          "inferred_from": [YOUNG, "no website listed"]}
 
 
 def test_no_website_is_the_weakest_guess(spark):
