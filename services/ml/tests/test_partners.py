@@ -118,7 +118,7 @@ def test_phrases_offered_by_too_few_are_ignored(spark):
     rows = [profile("a", needs=["seo", "photorgaphy"]), profile("b", services=["photorgaphy"]),
             profile("c", services=["seo"]), profile("d", services=["seo"])]
     out = partners(spark, rows, min_df=2)
-    assert [p for p, *_ in out["a"]] == ["c", "d"]   # the typo is offered by 1 < 2 profiles
+    assert sorted(p for p, *_ in out["a"]) == ["c", "d"]   # the typo is offered by 1 < 2 profiles
 
 
 def test_k_limits_rows_ranks_run_1_to_k_and_ties_are_stable(spark):

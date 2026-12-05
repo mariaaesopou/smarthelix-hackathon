@@ -30,11 +30,13 @@ def test_matches_brute_force_cosine(spark):
 
     vecs = {r.id: r.features.toArray() for r in df.collect()}
     for pid, v in vecs.items():
-        others = sorted(((-float(v @ w), oid) for oid, w in vecs.items() if oid != pid and v @ w > 0))
-        for rank, (neg, oid) in enumerate(others[:5], start=1):
-            assert got[(pid, oid)][0] == rank
-            assert got[(pid, oid)][1] == pytest.approx(-neg, abs=1e-6)
-        assert sum(1 for (p, _) in got if p == pid) == min(5, len(others))
+        best = sorted((float(v @ w) for oid, w in vecs.items() if oid != pid and v @ w > 0), reverse=True)[:5]
+        mine = sorted((rank, score, oid) for (p, oid), (rank, score) in got.items() if p == pid)
+        assert [rank for rank, *_ in mine] == list(range(1, len(best) + 1))
+        # the same top scores; which of exactly tied candidates comes first is up to the tie order
+        assert [score for _, score, _ in mine] == pytest.approx(best, abs=1e-6)
+        for _, score, oid in mine:
+            assert score == pytest.approx(float(v @ vecs[oid]), abs=1e-6)
 
 
 def test_never_lists_itself_and_identical_profiles_score_one(spark):
