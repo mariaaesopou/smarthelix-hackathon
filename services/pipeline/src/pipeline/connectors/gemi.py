@@ -53,13 +53,39 @@ MAX_COMPANIES = 2000
 PAUSE_S = 1.6  # 40 requests a minute at most
 TIMEOUT_S = 120  # the sorted search takes about 40 seconds a page, whatever its size
 YOUNG_YEARS = 3
-MAX_ACTIVITY_SERVICES = 8
+MAX_ACTIVITY_SERVICES = 5  # the main activity and the first few others; the rest is noise for matching
+MAX_DESCRIPTION_CHARS = 300
 SOLE_TRADER = "ατομικη"
 
 
 def legal_form(legal_type: str) -> str:
     """The legal form, normalised, with dotted abbreviations joined: "Ο.Ε." and "ΟΕ" both give "οε"."""
     return re.sub(r"\b(\w) (?=\w\b)", r"\1", clean.normalise(legal_type))
+
+
+# The registry's "objective" is often not prose but the company's activity list, each item
+# led by its ΚΑΔ number: "47110000 - ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ ..., 47520507 - ΛΙΑΝΙΚΟ ...". A code is 4+ digits
+# (dots allowed) followed by " - "; the same words recur in every company, so they carry no signal.
+_CODE_SPLIT = re.compile(r"\s*,?\s*(?<![\d.])(?=\d[\d.]{3,}\s+-\s)")
+_CODE_PREFIX = re.compile(r"^\d[\d.]{3,}\s+-\s+")
+
+
+def describe(objective: str | None) -> str:
+    """The objective as a short description: code numbers and repeats removed, at most
+    MAX_DESCRIPTION_CHARS characters, cut between items (or words) with an ellipsis."""
+    text = clean.text(objective)
+    if not text:
+        return ""
+    items = clean.text_list(_CODE_PREFIX.sub("", part) for part in _CODE_SPLIT.split(text))
+    out = ""
+    for item in items:
+        candidate = f"{out}; {item}" if out else item
+        if len(candidate) > MAX_DESCRIPTION_CHARS:
+            if not out:  # one long item: cut at a word
+                out = item[:MAX_DESCRIPTION_CHARS].rsplit(" ", 1)[0].rstrip(" ,;.")
+            return out + "…"
+        out = candidate
+    return out
 
 
 def names_a_partner(legal_type: str) -> bool:
@@ -179,7 +205,7 @@ def to_normalized(picked: dict[str, Any], today: date | None = None) -> Normaliz
         "source_updated_at": None,  # the search has no modified date
         "type": "young_entrepreneur" if is_young(g, today) else "sme",
         "name": clean.text(g.title) or clean.text(g.name),
-        "description": clean.text(g.objective) or "",
+        "description": describe(g.objective),
         "sector": sector_of(g),
         "region": PREFECTURE_REGIONS.get(g.prefecture_id) if g.prefecture_id is not None else None,
         "skills": [],
