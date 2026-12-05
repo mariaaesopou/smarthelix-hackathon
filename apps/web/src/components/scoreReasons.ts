@@ -80,3 +80,9 @@ export function partnerReasons(open: Profile, item: Recommendation): PartnerReas
         otherType: open.type !== item.profile.type ? TYPE_LABELS[item.profile.type] : null,
     };
 }
+
+// The rules that guessed a partner's matched needs, when the open profile states none
+// (inferred_from). Empty when the needs are the profile's own.
+export function suggestedFrom(item: Recommendation): string[] {
+    return item.inferred_from;
+}

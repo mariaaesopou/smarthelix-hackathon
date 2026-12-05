@@ -151,9 +151,12 @@ company founded in the last three years is a `young_entrepreneur`, an older one 
   may keep a founder's surname that is part of their public company name.
   Branches are skipped too.
 - **Mapping.** The distinctive title (else the registered name) is the name; the
-  stated objective is the description; the prefecture gives the region; the main
+  stated objective is the description, cleaned: the registry often gives it as a list
+  of activities led by their ΚΑΔ numbers ("47110000 - ..., 47520507 - ..."), so the
+  numbers and repeats are dropped and the text is cut between items to at most 300
+  characters (`describe()`); the prefecture gives the region; the main
   activity code (ΚΑΔ, a NACE code) gives the sector, in the other sources' names.
-  Services are the current activity descriptions plus the phrases needs use
+  Services are the main activity and the next four, plus the phrases needs use
   (ΚΑΔ 6920, accounting, offers "bookkeeping", "tax filing"...; see
   `etl/vocabulary.py`). The registry says nothing about needs.
 - **Credit.** Data © Κεντρική Υπηρεσία ΓΕΜΗ, open data; each profile links to its

@@ -1119,7 +1119,7 @@ a.similar-item:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
 /* The score sits on top of the row's link, as its own button (it opens why). The link keeps
    room for it on the right. */
 .similar-row { position: relative; }
-.similar-row .similar-item { padding-right: 58px; }
+.similar-row .similar-item { padding-right: 92px; }
 .similar-score {
     position: absolute;
     top: 50%;
@@ -1173,6 +1173,9 @@ a.similar-item:focus-visible { box-shadow: 0 0 0 3px var(--primary-ring); }
 }
 .score-why-title { margin-bottom: 4px; font-size: 0.86rem; color: var(--text-main); }
 .score-why-title strong { color: var(--primary-color); }
+.score-why-exact { color: var(--text-muted); font-size: 0.76rem; }
+.score-why-suggested { margin-bottom: 8px; color: var(--text-body); }
+.score-why-suggested .suggested-badge { margin-right: 2px; }
 .score-why-text { margin-bottom: 8px; color: var(--text-muted); }
 .score-why-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .score-why-label {
@@ -1301,6 +1304,18 @@ a.trail-item:hover { border-color: var(--primary-color); }
 }
 .match-reason svg { flex-shrink: 0; margin-top: 2px; color: var(--type-sme); }
 .match-reason strong { color: var(--text-main); font-weight: 600; }
+.match-because { color: var(--text-muted); }
+/* A need the profile does not state: a rule guessed it. */
+.suggested-badge {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border: 1px dashed var(--text-muted);
+    border-radius: var(--radius-xs);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
 /* One column, so the reason reads on one line. minmax(0, ...) lets long rows shrink
    instead of widening the page on phones. */
 .partner-list { grid-template-columns: minmax(0, 1fr); }

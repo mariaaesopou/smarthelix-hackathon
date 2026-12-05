@@ -1,7 +1,8 @@
 import {useEffect, useId, useRef, useState, type MouseEvent, type ReactNode} from "react";
 import {Link, useLocation, useNavigate, useOutletContext, useParams} from "react-router";
 import {sourceLabel, type Profile, type Recommendation} from "../api";
-import {partnerReasons, similarReasons} from "../components/scoreReasons";
+import {partnerReasons, similarReasons, suggestedFrom} from "../components/scoreReasons";
+import {closeness} from "../components/numbers";
 import {
     formatDate,
     initials,
@@ -132,7 +133,10 @@ export default function ProfilePage() {
                 </div>
             </header>
 
-            <p className="detail-description">{profile.description}</p>
+            {/* Many live profiles (OpenStreetMap, ΓΕΜΗ) come with no description at all. */}
+            <p className="detail-description">
+                {profile.description || <span className="empty-note">No description from the source</span>}
+            </p>
 
             <dl className="detail-sections">
                 <Row title="Skills">
@@ -280,6 +284,7 @@ function RecommendationItem({
     onOpen: (target: Recommendation["profile"]) => void;
 }) {
     const p = item.profile;
+    const guessedBy = suggestedFrom(item);
     return (
         <li className="similar-row">
             <Link
@@ -296,13 +301,31 @@ function RecommendationItem({
                         <TypePill type={p.type} />
                     </span>
                     <Meta sector={p.sector} region={p.region} />
-                    {/* Why this partner: the needs of the open profile that it offers. */}
+                    {/* Why this partner: the needs of the open profile that it offers. A need the
+                        profile does not state but a rule guessed is marked as a suggestion. */}
                     {kind === "partners" && item.matched_needs.length > 0 && (
                         <span className="match-reason">
-                            <Icon path="M20 6 9 17l-5-5" size={12} />
-                            <span>
-                                Covers: <strong>{item.matched_needs.join(", ")}</strong>
-                            </span>
+                            {guessedBy.length > 0 ? (
+                                <>
+                                    <span
+                                        className="suggested-badge"
+                                        title={`Not stated by this profile: guessed from ${guessedBy.map((rule) => `"${rule}"`).join(" and ")}`}
+                                    >
+                                        Suggested
+                                    </span>
+                                    <span>
+                                        <strong>{item.matched_needs.join(", ")}</strong>
+                                        <span className="match-because"> · {guessedBy.join(" · ")}</span>
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <Icon path="M20 6 9 17l-5-5" size={12} />
+                                    <span>
+                                        Covers: <strong>{item.matched_needs.join(", ")}</strong>
+                                    </span>
+                                </>
+                            )}
                         </span>
                     )}
                 </span>
@@ -322,6 +345,9 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
     const popId = useId();
     const button = useRef<HTMLButtonElement>(null);
     const pct = Math.round(item.score * 100);
+    // A percentage for partners; a label for similar profiles, since thin or generated texts tie
+    // at 100%, which would read as "identical business". The exact value is inside the window.
+    const shown = kind === "partners" ? `${pct}%` : closeness(item.score);
 
     // Next to the button: below it, right edges lined up, kept on screen; above it if there is
     // no room below. It is fixed on screen, so it closes when anything scrolls underneath.
@@ -366,13 +392,14 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
                 type="button"
                 className="similar-score"
                 popoverTarget={popId}
-                aria-label={`${pct}%: why this score`}
+                aria-label={`${shown}, ${pct}%: why this score`}
             >
-                {pct}%
+                {shown}
             </button>
-            <div id={popId} popover="auto" className="score-why" role="dialog" aria-label={`Why ${pct}%`}>
+            <div id={popId} popover="auto" className="score-why" role="dialog" aria-label={`Why ${shown}`}>
                 <p className="score-why-title">
-                    Why <strong>{pct}%</strong>
+                    Why <strong>{shown}</strong>
+                    {kind === "similar" && <span className="score-why-exact"> · {pct}% text similarity</span>}
                 </p>
                 {kind === "similar" ? <SimilarWhy open={open} item={item} /> : <PartnerWhy open={open} item={item} />}
             </div>
@@ -406,21 +433,32 @@ function SimilarWhy({open, item}: {open: Profile; item: Recommendation}) {
             {skills.length === 0 && words.length === 0 && (
                 <p className="score-why-text">They share few exact words; the match comes from how they are written.</p>
             )}
-            <p className="score-why-note">100% would mean the same words, used in the same proportions.</p>
+            <p className="score-why-note">
+                {item.score >= 0.995
+                    ? "100% means the same words in the same proportions. Short or generated texts can match fully, so it does not mean the same business."
+                    : "Very close from 90%, close from 60%, related below that. 100% would mean the same words, used in the same proportions."}
+            </p>
         </>
     );
 }
 
 function PartnerWhy({open, item}: {open: Profile; item: Recommendation}) {
     const {covered, notCovered, sameRegion, otherType} = partnerReasons(open, item);
+    const guessedBy = suggestedFrom(item);
     return (
         <>
             <p className="score-why-text">
                 Mostly how much of what {open.name} is looking for this profile offers. Rarer needs count for more.
             </p>
+            {guessedBy.length > 0 && (
+                <p className="score-why-suggested">
+                    <span className="suggested-badge">Suggested</span> {open.name} lists no needs, so these were guessed
+                    from: {guessedBy.join(", ")}.
+                </p>
+            )}
             {covered.length > 0 && (
                 <div className="score-why-group">
-                    <span className="score-why-label">Offers</span>
+                    <span className="score-why-label">{guessedBy.length > 0 ? "Would offer" : "Offers"}</span>
                     <ul className="score-why-list">
                         {covered.map((n) => (
                             <li key={n} className="is-yes">

@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.log
+
+# App screenshots for the report (kept locally, not in the repo)
+docs/report/figures/ui/

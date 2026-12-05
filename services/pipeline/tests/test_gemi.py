@@ -236,3 +236,50 @@ def test_an_error_answer_is_not_taken_for_an_empty_registry():
     connector = GemiConnector(api_key="k", get=lambda url, params, headers, **_: {"message": "error"})
     with pytest.raises(ValueError, match="unexpected answer"):
         list(connector.pages(None))
+
+
+CODE_LIST = ("46130200 - ΥΠΗΡΕΣΙΕΣ ΧΟΝΔΡΙΚΟΥ ΕΜΠΟΡΙΟΥ, ΑΠΟ ΣΙΔΗΡΟ, ΧΑΛΥΒΑ Η ΑΛΟΥΜΙΝΙΟ, "
+             "43230000 - ΕΓΚΑΤΑΣΤΑΣΗ ΜΟΝΩΣΗΣ, 47.11.10.01 - ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ, 43230000 - ΕΓΚΑΤΑΣΤΑΣΗ ΜΟΝΩΣΗΣ")
+
+
+def test_a_code_list_objective_loses_its_code_numbers_and_repeats():
+    from pipeline.connectors.gemi import describe
+    assert describe(CODE_LIST) == ("ΥΠΗΡΕΣΙΕΣ ΧΟΝΔΡΙΚΟΥ ΕΜΠΟΡΙΟΥ, ΑΠΟ ΣΙΔΗΡΟ, ΧΑΛΥΒΑ Η ΑΛΟΥΜΙΝΙΟ; "
+                                   "ΕΓΚΑΤΑΣΤΑΣΗ ΜΟΝΩΣΗΣ; ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ")
+
+
+def test_a_long_description_is_cut_between_items_with_an_ellipsis():
+    from pipeline.connectors.gemi import MAX_DESCRIPTION_CHARS, describe
+    objective = ", ".join(f"{47000000 + i} - ΔΡΑΣΤΗΡΙΟΤΗΤΑ ΥΠΗΡΕΣΙΩΝ ΥΠ{i}" for i in range(80))
+    out = describe(objective)
+    assert out.endswith("…") and len(out) <= MAX_DESCRIPTION_CHARS + 1
+    assert "4700" not in out and not out.endswith("; …")
+    assert describe("Α" * 50 + " " + "Β" * 400).endswith("…")
+
+
+def test_plain_prose_and_empty_objectives_pass_through():
+    from pipeline.connectors.gemi import describe
+    assert describe("  Ανάπτυξη λογισμικού   και ιστοσελίδων. ") == "Ανάπτυξη λογισμικού και ιστοσελίδων."
+    assert describe(None) == "" and describe("   ") == ""
+
+
+def test_a_company_with_a_code_list_gets_a_short_clean_description():
+    r = to_normalized(pick({**API_COMPANY, "objective": CODE_LIST}, TODAY), TODAY)
+    assert r.description.startswith("ΥΠΗΡΕΣΙΕΣ ΧΟΝΔΡΙΚΟΥ ΕΜΠΟΡΙΟΥ") and "46130200" not in r.description
+    assert len(r.services) <= 5 + 6  # at most 5 activities, plus the phrases their codes stand for
+
+
+@pytest.mark.parametrize("prose", [
+    "Η εταιρεία ιδρύθηκε το 1995 - 2000 στην Αθήνα.",
+    "Εμπορία 2000 - 3000 τεμαχίων",
+    "1995 - 2000: εμπορία ειδών",
+])
+def test_prose_with_a_number_range_is_not_taken_for_a_code_list(prose):
+    from pipeline.connectors.gemi import describe
+    assert describe(prose) == prose
+
+
+def test_a_number_range_inside_a_code_list_item_stays_in_its_item():
+    from pipeline.connectors.gemi import describe
+    text = "46130200 - ΕΜΠΟΡΙΟ ΠΕΡΙΟΔΟΥ 1995 - 2000, 47110000 - ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ"
+    assert describe(text) == "ΕΜΠΟΡΙΟ ΠΕΡΙΟΔΟΥ 1995 - 2000; ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ"
