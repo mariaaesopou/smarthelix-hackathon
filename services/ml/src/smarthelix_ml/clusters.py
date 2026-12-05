@@ -20,11 +20,25 @@ data sets. The near-perfect score is partly the synthetic data, whose sectors fo
 the fields closely; real industry fields are messier.
 
 Method: KMeans with cosine distance (the measure used everywhere else), k from
-4 to 12, N_INIT random starts per k; the start with the best cosine silhouette
+4 to 20, N_INIT random starts per k; the start with the best cosine silhouette
 wins, then the k with the best silhouette. Why 10 starts: with 5, two of three
 seeds missed the best k=10 solution (silhouette 0.204 or 0.208 instead of 0.228),
 so a k=11 that splits one field by language won instead. With 10, all three seeds
 pick k=10 at 0.228 (k=11 scores 0.227: silhouette prefers 10 only narrowly).
+
+Why up to 20: the range was 4 to 12, enough for the seed's 10 fields, but on the live
+sources (7,633 profiles with words, 2026-12-05) the silhouette rose at every k up to
+the cap (0.156 at k=4, 0.307 at k=12), so 12 was the cap, not the best k. Squeezed
+into 12, Freelancer developers, writers and marketers shared one cluster
+("software · development · writing"); with up to 20 the same data picks k=20
+(silhouette 0.335, flat from k=17 at 0.330) and they split into "software ·
+development · website", "writing · data · translator" and "design · logo · graphic",
+with "advertising · marketing · media" on its own. Clustering took 297 s instead of 89 s.
+Not higher, because past about 20 the extra clusters mostly split a field by language
+("workshops · craft · handmade" next to "χειροποίητα · εργαστήρια · δημιουργίας"),
+which the sector token cannot bridge when both halves share a sector, and each k adds
+N_INIT fits. On the seed the wider range changes nothing: no k above 12 scores higher
+(dev seed 42 and fresh seeds 1-3 keep k = 10, 11, 10, 10).
 
 Same profiles, same result, on any machine. Spark's KMeans draws its random starting
 centres from the rows partition by partition, so with a fixed seed the result still
@@ -58,7 +72,7 @@ from .features import DEFAULT_MIN_DF, build_features, vocabulary
 from .preprocess import DEFAULT_TEXT_COLUMNS, SPLIT_PATTERN, normalize, preprocess
 from .schema import to_profile_frame
 
-K_RANGE = (4, 12)
+K_RANGE = (4, 20)
 N_INIT = 10
 SECTOR_WEIGHT = 3
 LABEL_WORDS = 3

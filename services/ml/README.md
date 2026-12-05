@@ -89,8 +89,13 @@ partner for that reason), and needs and offers in different languages do not mat
 - Features: the TF-IDF tokens plus the sector as a token repeated 3 times (the brief asks for
   "sector, content and skills"). With text alone, TF-IDF splits some fields into a Greek and
   an English cluster; the sector is an English code in both, so it bridges them.
-- KMeans with cosine distance, k from 4 to 12, 10 random starts per k; the best cosine
+- KMeans with cosine distance, k from 4 to 20, 10 random starts per k; the best cosine
   silhouette picks the start and then k. With 5 starts, the result depended on the seed.
+  The range was 4 to 12 until the live sources arrived: their silhouette was still rising
+  at 12, and the cap squeezed Freelancer developers, writers and marketers into one
+  "software · development · writing" cluster. Up to 20 they get a cluster each; beyond
+  that, the extra clusters mostly split one field into a Greek and an English half. The
+  seed is unaffected: no k above 12 scores higher, so it keeps k=10.
 - Cluster ids are renumbered by size (0 = largest). Labels are the 3 most distinctive words
   of each cluster (centroid minus the other centroids), in their usual spelling with
   accents; a sector token shows as the sector name. Names are never used.

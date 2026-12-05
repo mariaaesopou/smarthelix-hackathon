@@ -44,8 +44,10 @@ score  = (base + 0.05 · [same region] + 0.05 · [different profile type]) / 1.1
 
 **Clusters.** KMeans with cosine distance on the same words, plus the sector code added as a
 word 3 times (tuned on the seed): the brief asks for clusters by "sector, content and
-skills", and the code also bridges Greek and English profiles. k runs from 4 to 12 with 10
-random starts each; the best silhouette picks the start and then k. Each cluster is named
+skills", and the code also bridges Greek and English profiles. k runs from 4 to 20 with 10
+random starts each; the best silhouette picks the start and then k. (The range was 4 to 12,
+enough for the seed's 10 fields; on the live sources the silhouette was still rising at 12,
+and developers, writers and marketers shared one cluster.) Each cluster is named
 after the 3 words where its centre stands furthest above the others. A fixed row layout and
 an alphabetical vocabulary make the result independent of row order and CPU cores.
 
