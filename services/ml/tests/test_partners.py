@@ -81,18 +81,18 @@ def boost_case(spark, **kw):
 
 def test_score_is_cosine_plus_the_documented_boosts_scaled_to_0_1(spark):
     s = {p: score for p, _, score, _ in boost_case(spark)}
-    # each partner offers exactly a's one need, so the cosine is 1; raw / (1 + 0.05 + 0.05)
-    assert s["near_other"] == pytest.approx(1.10 / 1.10)
-    assert s["near_same"] == pytest.approx(1.05 / 1.10)
-    assert s["far_other"] == pytest.approx(1.05 / 1.10)
-    assert s["unknown"] == pytest.approx(1.00 / 1.10)   # an unknown region gets no boost
+    # each partner offers exactly a's one need, so the cosine is 1; raw / (1 + 0.10 + 0.05)
+    assert s["near_other"] == pytest.approx(1.15 / 1.15)
+    assert s["near_same"] == pytest.approx(1.10 / 1.15)
+    assert s["far_other"] == pytest.approx(1.05 / 1.15)
+    assert s["unknown"] == pytest.approx(1.00 / 1.15)   # an unknown region gets no boost
 
 
 def test_scores_never_exceed_1_and_scaling_keeps_the_ranking(spark):
     scaled = boost_case(spark)
     assert max(score for _, _, score, _ in scaled) <= 1.0 + 1e-6
     # same order as ranking by the unscaled raw score (cosine 1 + boosts)
-    raw = {"near_other": 1.10, "near_same": 1.05, "far_other": 1.05, "unknown": 1.00}
+    raw = {"near_other": 1.15, "near_same": 1.10, "far_other": 1.05, "unknown": 1.00}
     assert [p for p, *_ in scaled] == sorted(raw, key=lambda p: (-raw[p], p))
 
 
@@ -145,3 +145,82 @@ def test_nothing_offered_often_enough_is_a_clear_error(spark):
 def test_k_must_be_positive(spark):
     with pytest.raises(ValueError):
         compute_partners(spark.createDataFrame([profile("a")], PROFILE_SCHEMA), k=0)
+
+
+# ---------------------------------------------------------------- both languages, inferred needs
+def lang_profile(pid, needs=(), skills=(), services=(), type="sme", sector=None, languages=()):
+    p = dict(id=pid, type=type, name=f"Name {pid}", description="", sector=sector, region=None,
+             skills=list(skills), services=list(services), needs=list(needs), languages=list(languages))
+    return tuple(p[c] for c in PROFILE_COLUMNS)
+
+
+def with_websites(spark, rows, sites):
+    from pyspark.sql import functions as F
+    df = spark.createDataFrame(rows, PROFILE_SCHEMA)
+    site = F.lit(None).cast("string")
+    for k, v in sites.items():
+        site = F.when(F.col("id") == k, F.lit(v)).otherwise(site)
+    return df.withColumn("website", site)
+
+
+def test_a_greek_need_meets_an_english_offer_of_the_same_service(spark):
+    out = partners(spark, [profile("a", needs=["Τήρηση βιβλίων"]), profile("b", services=["bookkeeping"])],
+                   infer_needs=False)
+    assert [(p, needs) for p, _, _, needs in out["a"]] == [("b", ["Τήρηση βιβλίων"])]
+
+
+def test_greek_inflection_still_matches(spark):
+    out = partners(spark, [profile("a", needs=["κατασκευή ιστοσελίδας"]),
+                           profile("b", services=["κατασκευή ιστοσελίδων"])], infer_needs=False)
+    assert out["a"][0][0] == "b"
+
+
+def test_young_entrepreneur_without_needs_gets_inferred_needs_with_the_reason(spark):
+    rows = [lang_profile("a", type="young_entrepreneur"), lang_profile("b", services=["bookkeeping"], type="freelancer")]
+    df = with_websites(spark, rows, {"a": "https://a.gr"})
+    out = {r.profile_id: r for r in compute_partners(df, min_df=1).collect()}
+    assert json.loads(out["a"].reasons)["matched_needs"] == ["bookkeeping (inferred: new business (young entrepreneur))"]
+    # the same match as a stated need, times the inferred weight
+    stated = with_websites(spark, [lang_profile("a", needs=["bookkeeping"], type="young_entrepreneur"), rows[1]],
+                           {"a": "https://a.gr"})
+    s = {r.profile_id: r for r in compute_partners(stated, min_df=1).collect()}["a"]
+    assert out["a"].score == pytest.approx(s.score * 0.8, rel=1e-6)
+
+
+def test_inferred_wording_follows_a_greek_only_profile(spark):
+    rows = [lang_profile("a", type="young_entrepreneur", languages=["el"]),
+            lang_profile("b", services=["τήρηση βιβλίων"], type="freelancer")]
+    out = compute_partners(with_websites(spark, rows, {"a": "https://a.gr"}), min_df=1).collect()
+    assert json.loads(out[0].reasons)["matched_needs"] == ["τήρηση βιβλίων (inferred: new business (young entrepreneur))"]
+
+
+def test_stated_needs_replace_every_guess(spark):
+    rows = [lang_profile("a", needs=["fresh bread"], type="young_entrepreneur"),
+            lang_profile("b", services=["bookkeeping"], type="freelancer")]
+    assert compute_partners(with_websites(spark, rows, {}), min_df=1).where("profile_id = 'a'").count() == 0
+
+
+def test_no_website_infers_a_website_unless_the_profile_builds_them(spark):
+    rows = [lang_profile("shop"), lang_profile("studio", services=["κατασκευή ιστοσελίδων"]),
+            lang_profile("dev", services=["website development"], type="freelancer")]
+    out = {r.profile_id: json.loads(r.reasons)["matched_needs"]
+           for r in compute_partners(with_websites(spark, rows, {}), min_df=1).collect()}
+    assert out["shop"] == ["website development (inferred: no website listed)"]
+    assert "studio" not in out  # it offers the service itself
+    assert "dev" not in out     # freelancers are not asked about a business website
+
+
+def test_sector_rules_and_switching_inference_off(spark):
+    rows = [lang_profile("bakery", sector="Food"), lang_profile("hotel", sector="tourism"),
+            lang_profile("dev", services=["online store", "social media management"], type="freelancer")]
+    df = with_websites(spark, rows, {"bakery": "x.gr", "hotel": "y.gr"})
+    out = {r.profile_id: json.loads(r.reasons)["matched_needs"] for r in compute_partners(df, min_df=1).collect()}
+    assert out["bakery"] == ["online store (inferred: sells products)"]
+    assert out["hotel"] == ["social media management (inferred: serves visitors)"]
+    assert compute_partners(df, min_df=1, infer_needs=False).count() == 0
+
+
+def test_inferred_weight_must_be_a_share(spark):
+    df = spark.createDataFrame([profile("a")], PROFILE_SCHEMA)
+    with pytest.raises(ValueError):
+        compute_partners(df, inferred_weight=0)

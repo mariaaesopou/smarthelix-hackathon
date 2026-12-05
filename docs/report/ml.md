@@ -10,6 +10,8 @@ approximate (LSH) search on one million vectors.
 services and skills are joined and lowercased; Greek accents are removed (final ς becomes σ),
 so "Ιστοσελίδες" and "ιστοσελιδες" match; the text is split into words, and words under 2
 letters, pure numbers, the profile's own name and English and Greek stopwords are dropped.
+Greek words then lose their inflectional ending (a light stemmer of endings only), so
+"ιστοσελίδα", "ιστοσελίδας" and "ιστοσελίδων" are one word.
 
 **Features.** Words → CountVectorizer → IDF → L2 normaliser.
 
@@ -24,22 +26,33 @@ Names and the seed's true fields are never features; the fields are used only to
 ## 2. Scoring logic
 
 **Similar profiles.** The cosine similarity of two TF-IDF vectors, computed exactly as a
-sparse join on shared words. The top 20 are stored (the API shows 10); ties go to the lower id.
+sparse join on shared words. The top 20 are stored (the API shows 10). Equal scores go to the
+profile with the same sector, then the same region, then the same type, then the lower id;
+these only order ties. Profiles with fewer than 3 distinct words are left out of the lists:
+on the live sources, short identical texts all matched each other at 100%.
 
 **Potential partners.** A partner offers what a profile needs. Needs and offers are whole
-phrases ("website maintenance"), normalised as above, and a phrase counts only if at least 4
+phrases ("website maintenance"), normalised and stemmed as above, with a Greek wording replaced
+by its English pair ("τήρηση βιβλίων" = "bookkeeping"), and a phrase counts only if at least 4
 profiles offer it. For a profile A and a candidate B:
 
 ```
 idf(p) = log((n + 1) / (df(p) + 1))          df(p) = number of profiles offering p
 w_A(p) = idf(p) / ‖idf of A's needs‖         w_B(p) = idf(p) / ‖idf of B's offers‖
 base   = Σ over p in needs(A) ∩ offers(B) of w_A(p) · w_B(p)       (cosine, 0 to 1)
-score  = (base + 0.05 · [same region] + 0.05 · [different profile type]) / 1.10
+score  = (base + 0.10 · [same region] + 0.05 · [different profile type]) / 1.15
+         × 0.8 when A's needs were inferred
 ```
 
 - **Rare needs weigh more,** and dividing by B's offers favours focused providers.
 - **The boosts** prefer a nearby partner and a different kind of business. They reorder close
-  candidates but never outweigh a covered need; dividing by 1.10 keeps the score in 0–1.
+  candidates but never outweigh a covered need; dividing by 1.15 keeps the score in 0–1.
+  The region boost was raised from 0.05 to 0.10: on the seed, same-region partners in the
+  top 10 rise from 41% to 59% for 0.3 points of quality.
+- **Inferred needs.** The live sources state no needs, so a profile without any gets a few
+  guessed from its type, sector and missing website (a young entrepreneur needs bookkeeping,
+  a business without a website needs one). The reason is shown with the match, and a stated
+  need always replaces the guesses.
 - **Every match carries `reasons`:** the matched needs in A's own words ("why this partner").
 
 **Clusters.** KMeans with cosine distance on the same words, plus the sector code added as a

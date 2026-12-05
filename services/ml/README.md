@@ -21,8 +21,14 @@ loads `profiles`, calls them and writes the ML tables.
 
 description + services + skills -> lowercase -> Greek accents stripped (ς -> σ) ->
 split on non-letters -> tokens under 2 characters and digit-only tokens dropped ->
-the profile's own name tokens dropped -> English (Spark) and Greek stopwords removed.
-Built-in Spark functions only, no Python UDFs.
+the profile's own name tokens dropped -> English (Spark) and Greek stopwords removed ->
+Greek words stemmed. Built-in Spark functions only, no Python UDFs.
+
+The stemmer cuts the longest inflectional ending (`GREEK_ENDINGS`) off Greek words of 5
+letters or more, keeping at least 3: "ιστοσελίδα", "ιστοσελίδας", "ιστοσελίδων" all become
+"ιστοσελιδ". Before it, TF-IDF saw them as different words. Endings only, no derivational
+suffixes, so different words are not merged. Cluster labels still show real words: each stem
+is shown in its most common spelling in the profiles.
 
 ## Features
 
@@ -42,6 +48,12 @@ product of the unit vectors, computed as a sparse join on shared words (exact, b
 Spark only; pairs with no shared word are never generated). Ties are broken by
 `similar_id`. The plan's top 10 is what the API shows; 20 are stored so the API can drop
 merged or deleted profiles (docs/architecture.md, items 15 and 21).
+
+Equal scores are ordered by same sector, then same region, then same type, then id (they
+only order ties, they are not features: a nearby but different business never outranks a
+closer text). Profiles with fewer than 3 distinct words are left out of every list: on the
+live sources, many OpenStreetMap businesses share one short generated text and all matched
+each other at 100%.
 
 Hand check on the 2k seed (`python -m smarthelix_ml`): 5 profiles from 5 sectors all get
 neighbours from their own field; about 4 s for all 2,004 profiles. Known limit: TF-IDF
@@ -77,8 +89,36 @@ of top-10 partners from an archetype A really needs is 95.8% for cosine, 93.9% f
 rule in `db/seeds/003_dev_partners.sql`, 92.7% for idf-weighted coverage. Cosine favours
 focused providers (5.8 offers on average) over padded lists (8.5). The 0.05 boosts raise
 same-region partners in the top 10 from 14% to 34% and different-type from 62% to 84%,
-at 94.4%. Known limits: a need with a typo never matches (19 of 1,806 profiles get no
-partner for that reason), and needs and offers in different languages do not match.
+at 94.4%. Known limit: a need with a typo never matches (19 of 1,806 profiles get no
+partner for that reason).
+
+Changes for the live sources (2026-12-05):
+
+- **Both languages.** A Greek wording is replaced by its English pair (`phrases.PAIRS`, the
+  26 service phrases the ETL also translates), so "τήρηση βιβλίων" meets "bookkeeping".
+  Greek words in phrases are stemmed like the tokens, so "κατασκευή ιστοσελίδας" meets
+  "κατασκευή ιστοσελίδων". On the seed this lifts the needed-field share from 94.5% to 96.2%
+  (at the old region boost); part of that is circular, since the pairs are also the seed
+  generator's own pairs.
+- **Inferred needs.** The live sources state no needs, so their profiles had no partners.
+  A profile without stated needs now gets a few guessed ones: a young entrepreneur needs
+  company registration, bookkeeping, tax filing and legal support; a business with no
+  website needs a website; a retail, food or crafts business needs an online store; a
+  tourism business needs social media management. A need it offers itself is skipped.
+  The reason travels in the text ("bookkeeping (inferred: no website listed)") because the
+  shared contract allows only `matched_needs`; such matches score ×0.8, and any stated need
+  replaces all guesses.
+- **Region boost 0.10** (was 0.05): same-region partners in the top 10 go from 41% to 59%
+  for 0.3 points of needed-field share (table in `partners.py`).
+
+## Rating real matches
+
+The seed labels exist only for synthetic data. For the live sources, people have to judge:
+`python -m smarthelix_ml.rate_live sample` writes 20 similar profiles, 20 partners (half
+through inferred needs) and 20 cluster labels from what the app shows now to
+`data/report/ml-rating-live.csv` (git-ignored: real names). Fill in `rating` (2 good,
+1 partly, 0 bad), then `python -m smarthelix_ml.rate_live summary` gives the share rated good
+per kind. Rate again after a change, on a new sheet, to see whether it helped.
 
 ## Clusters
 

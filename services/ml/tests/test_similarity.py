@@ -95,3 +95,39 @@ def test_compute_similar_runs_from_raw_profiles(spark):
     web = {f"p{i}" for i in range(4)}
     assert rows and all((p in web) == (s in web) for p, s, _, _ in rows)  # web shops match web shops
     assert np.isclose(rows[0][3], 1.0)
+
+
+# ---------------------------------------------------------------- ties and near-empty profiles
+def test_equal_scores_prefer_same_sector_then_region_then_type(spark):
+    from smarthelix_ml.schema import PROFILE_COLUMNS as COLS, PROFILE_SCHEMA as SCHEMA
+    text = ["bookkeeping", "tax", "payroll"]
+
+    def p(pid, sector, region, type_):
+        d = dict(id=pid, type=type_, name=pid, description="", sector=sector, region=region,
+                 skills=text, services=[], needs=[], languages=[])
+        return tuple(d[c] for c in COLS)
+    rows = [p("q", "finance", "Attica", "sme"),
+            p("a1", "other", "Crete", "freelancer"),   # identical text: all four tie at 1.0
+            p("a2", "other", "Attica", "freelancer"),
+            p("a3", "finance", "Crete", "freelancer"),
+            p("a4", "finance", "Crete", "sme")]
+    # Profiles with other words, so the shared words are not in every profile (IDF 0).
+    rows += [tuple({**dict(zip(COLS, p(f"x{i}", None, None, "sme"))), "skills": ["bread", "cakes", "flour"]}[c]
+                   for c in COLS) for i in range(3)]
+    from smarthelix_ml.similarity import compute_similar
+    out = compute_similar(spark.createDataFrame(rows, SCHEMA), min_words=1, min_df=1).where("profile_id = 'q'")
+    assert [r.similar_id for r in out.orderBy("rank").collect()] == ["a4", "a3", "a2", "a1"]
+
+
+def test_profiles_with_too_few_words_are_left_out_on_both_sides(spark):
+    from smarthelix_ml.schema import PROFILE_COLUMNS as COLS, PROFILE_SCHEMA as SCHEMA
+    from smarthelix_ml.similarity import compute_similar
+
+    def p(pid, skills):
+        d = dict(id=pid, type="sme", name=pid, description="", sector=None, region=None,
+                 skills=skills, services=[], needs=[], languages=[])
+        return tuple(d[c] for c in COLS)
+    rows = [p("full1", ["bookkeeping", "tax", "payroll"]), p("full2", ["bookkeeping", "tax", "audit"]),
+            p("thin", ["bookkeeping"])]
+    out = compute_similar(spark.createDataFrame(rows, SCHEMA), min_words=3, min_df=1).collect()
+    assert {(r.profile_id, r.similar_id) for r in out} == {("full1", "full2"), ("full2", "full1")}
