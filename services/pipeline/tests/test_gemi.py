@@ -267,3 +267,19 @@ def test_a_company_with_a_code_list_gets_a_short_clean_description():
     r = to_normalized(pick({**API_COMPANY, "objective": CODE_LIST}, TODAY), TODAY)
     assert r.description.startswith("ΥΠΗΡΕΣΙΕΣ ΧΟΝΔΡΙΚΟΥ ΕΜΠΟΡΙΟΥ") and "46130200" not in r.description
     assert len(r.services) <= 5 + 6  # at most 5 activities, plus the phrases their codes stand for
+
+
+@pytest.mark.parametrize("prose", [
+    "Η εταιρεία ιδρύθηκε το 1995 - 2000 στην Αθήνα.",
+    "Εμπορία 2000 - 3000 τεμαχίων",
+    "1995 - 2000: εμπορία ειδών",
+])
+def test_prose_with_a_number_range_is_not_taken_for_a_code_list(prose):
+    from pipeline.connectors.gemi import describe
+    assert describe(prose) == prose
+
+
+def test_a_number_range_inside_a_code_list_item_stays_in_its_item():
+    from pipeline.connectors.gemi import describe
+    text = "46130200 - ΕΜΠΟΡΙΟ ΠΕΡΙΟΔΟΥ 1995 - 2000, 47110000 - ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ"
+    assert describe(text) == "ΕΜΠΟΡΙΟ ΠΕΡΙΟΔΟΥ 1995 - 2000; ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ"

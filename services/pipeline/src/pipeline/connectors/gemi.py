@@ -64,10 +64,12 @@ def legal_form(legal_type: str) -> str:
 
 
 # The registry's "objective" is often not prose but the company's activity list, each item
-# led by its ΚΑΔ number: "47110000 - ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ ..., 47520507 - ΛΙΑΝΙΚΟ ...". A code is 4+ digits
-# (dots allowed) followed by " - "; the same words recur in every company, so they carry no signal.
-_CODE_SPLIT = re.compile(r"\s*,?\s*(?<![\d.])(?=\d[\d.]{3,}\s+-\s)")
-_CODE_PREFIX = re.compile(r"^\d[\d.]{3,}\s+-\s+")
+# led by its ΚΑΔ number: "47110000 - ΛΙΑΝΙΚΟ ΕΜΠΟΡΙΟ ..., 47520507 - ΛΙΑΝΙΚΟ ...". A code is 6+ digits
+# (dots allowed; real ones have 8, a year has 4) followed by " - "; the same words recur in every company, so they carry no signal.
+# Only a text that starts with a code is such a list, and its items are separated by commas.
+# Prose is left alone: "founded in 1995 - 2000" is a year range, not a code.
+_CODE_SPLIT = re.compile(r",\s*(?=\d[\d.]{5,}\s+-\s)")
+_CODE_PREFIX = re.compile(r"^\d[\d.]{5,}\s+-\s+")
 
 
 def describe(objective: str | None) -> str:
@@ -76,7 +78,8 @@ def describe(objective: str | None) -> str:
     text = clean.text(objective)
     if not text:
         return ""
-    items = clean.text_list(_CODE_PREFIX.sub("", part) for part in _CODE_SPLIT.split(text))
+    parts = _CODE_SPLIT.split(text) if _CODE_PREFIX.match(text) else [text]
+    items = clean.text_list(_CODE_PREFIX.sub("", part) for part in parts)
     out = ""
     for item in items:
         candidate = f"{out}; {item}" if out else item
