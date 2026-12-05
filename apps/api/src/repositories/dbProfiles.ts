@@ -43,7 +43,24 @@ const WHERE = `
         JOIN cluster_assignments ca ON ca.run_id = mc.run_id
         WHERE mc.kind = 'clustering' AND ca.profile_id = p.id AND ca.cluster_id = ANY($7::int[])))`;
 
-/** Rank (rule 24): 0.7 full-text rank + 0.3 name similarity; name order without q. */
+/**
+ * How complete a profile is, 0 to 6: one point each for a description of at least
+ * 8 words, skills, services, a website, a sector and a region. Browsing without q
+ * shows the fuller profiles first, so the first page is not the live sources' bare
+ * entries in alphabetical order. Keep in step with completeness() in fixtureProfiles.ts.
+ */
+export const COMPLETENESS_SQL = `(
+    (coalesce(array_length(regexp_split_to_array(btrim(p.description), '[[:space:]]+'), 1), 0) >= 8)::int
+  + (cardinality(p.skills) > 0)::int
+  + (cardinality(p.services) > 0)::int
+  + (p.website IS NOT NULL)::int
+  + (p.sector IS NOT NULL)::int
+  + (p.region IS NOT NULL)::int)`;
+
+/**
+ * Rank (rule 24): 0.7 full-text rank + 0.3 name similarity. Without q: the most
+ * complete profiles first, then by name. Thin profiles are only lower, never hidden.
+ */
 const PAGE_SQL = `
   SELECT ${CARD_COLUMNS}
   FROM profiles p
@@ -53,6 +70,7 @@ const PAGE_SQL = `
       0.7 * coalesce(ts_rank_cd(p.search, public.f_tsq($1), 1 | 32), 0)
       + 0.3 * word_similarity(public.f_norm($1), public.f_norm(p.name))
     END DESC NULLS LAST,
+    CASE WHEN $1::text IS NULL THEN ${COMPLETENESS_SQL} END DESC NULLS LAST,
     CASE WHEN $1::text IS NULL THEN p.name END,
     p.id
   LIMIT $8 OFFSET $9`;

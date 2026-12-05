@@ -3,7 +3,7 @@ import { after, before, describe, test } from "node:test";
 import type { Analytics, AnalyticsCount, ProfilePage, Recommendation } from "@smarthelix/shared/generated";
 import pg from "pg";
 import { buildApp } from "../src/app.ts";
-import { createDbProfileRepository } from "../src/repositories/dbProfiles.ts";
+import { COMPLETENESS_SQL, createDbProfileRepository } from "../src/repositories/dbProfiles.ts";
 import { assertMatches } from "./helpers.ts";
 
 // The local compose database by default. An unreachable database FAILS these tests,
@@ -152,6 +152,16 @@ describe("profiles API on the database", { skip }, () => {
   test("a card lists its sources", async () => {
     const body = await page("/profiles?q=Zzqtest&source=source_a");
     assert.deepEqual(body.items.find((p) => p.id === ids.live)?.sources, ["source_a"]);
+  });
+
+  test("without q the most complete profiles come first, across pages", async () => {
+    const order = [...(await page("/profiles?per_page=100")).items, ...(await page("/profiles?per_page=100&page=2")).items]
+      .map((p) => p.id);
+    const { rows } = await client.query<{ id: string; c: number }>(
+      `SELECT p.id, ${COMPLETENESS_SQL} AS c FROM profiles p WHERE p.id = ANY($1::uuid[])`, [order]);
+    const score = new Map(rows.map((r) => [r.id, r.c]));
+    const scores = order.map((id) => score.get(id)!);
+    assert.ok(scores.every((s, i) => i === 0 || scores[i - 1] >= s), `not in completeness order: ${scores}`);
   });
 
   test("total counts every page", async () => {

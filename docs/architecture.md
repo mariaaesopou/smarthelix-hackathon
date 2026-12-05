@@ -168,6 +168,9 @@ search tsvector NOT NULL GENERATED ALWAYS AS (
    - Match: `search @@ f_tsq(:q) OR f_norm(:q) <% f_norm(name)`.
    - Rank: `0.7 * coalesce(ts_rank_cd(search, f_tsq(:q), 1|32), 0) + 0.3 *
      word_similarity(f_norm(:q), f_norm(name))`, then `id`. Tune on about 20 queries.
+   - Without `:q`: completeness first (0–6, a point each for a description of at least
+     8 words, skills, services, website, sector, region), then `name`, then `id`. The
+     live sources' bare entries sort lower; nothing is hidden.
    - `f_tsq` ORs greek, english and simple per token and ANDs the tokens. Combining
      three whole queries misses mixed-language searches.
    - Without Greek support, fall back to `simple` + trigram and an accent
