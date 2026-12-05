@@ -19,7 +19,15 @@ Formula (documented for the report):
     base     = sum over p in needs(A) and offers(B) of w_A(p) * w_B(p)    (cosine, 0..1)
     raw      = base + region_boost * [same region] + type_boost * [different type]
     score    = raw / (1 + region_boost + type_boost)                       (0..1)
-    score   *= INFERRED_WEIGHT (0.8) when A's needs were inferred, not stated
+    score   *= the rule's weight when A's needs were inferred, not stated (0.5 or 0.8,
+               the highest of the matched needs; see phrases.INFERRED_RULES)
+
+Equal scores are ordered by a fixed hash of the pair, not by partner id: with the id,
+every profile with the same guessed need saw the same lowest-id providers first. And a
+partner fills at most MAX_INFERRED_LISTS (100) inferred lists, keeping the profiles it
+scores best for. Measured on the live data before these two (2026-12-05): 3,300 profiles
+matched through "no website" shared 68 partners, one partner was in 2,629 lists, and the
+10 most frequent partners held 31% of all top-10 slots.
 
 Dividing by the largest possible raw value keeps the score in 0..1, on the same
 scale as similar-profile scores, so the UI can show either as a percentage. It
@@ -87,7 +95,7 @@ def canonical(df: DataFrame, key: str = "key") -> DataFrame:
 
 
 def inferred_needs(p: DataFrame) -> DataFrame:
-    """(profile_id, key, pos, need) guessed for profiles with no stated needs (see phrases.py).
+    """(profile_id, key, pos, need, weight) guessed for profiles with no stated needs (see phrases.py).
 
     `need` is the wording shown in reasons: the profile's language (Greek when it lists
     only Greek), followed by "(inferred: <the rule>)". Needs the profile offers itself
@@ -104,21 +112,23 @@ def inferred_needs(p: DataFrame) -> DataFrame:
     }
     greek_only = F.array_contains("languages", "el") & ~F.array_contains("languages", "en")
     rows, pos = None, 0
-    for rule, reason, needs in phrases.INFERRED_RULES:
+    for rule, reason, weight, needs in phrases.INFERRED_RULES:
         for en, el in needs:
             part = p.where((F.size("needs") == 0) & conditions[rule]).select(
                 F.col("id").alias("profile_id"),
                 phrase_key(F.lit(en)).alias("key"),
                 F.lit(pos).alias("pos"),
                 F.concat(F.when(greek_only, F.lit(el)).otherwise(F.lit(en)), F.lit(f" (inferred: {reason})")).alias("need"),
+                F.lit(float(weight)).alias("weight"),
             )
             rows = part if rows is None else rows.unionByName(part)
             pos += 1
     own = canonical(p.select(F.col("id").alias("profile_id"), F.explode(F.concat("skills", "services")).alias("o"))
                     .select("profile_id", phrase_key("o").alias("key")))
     rows = canonical(rows).join(own.distinct(), ["profile_id", "key"], "left_anti")
-    return rows.groupBy("profile_id", "key").agg(F.min(F.struct("pos", "need")).alias("first")) \
-        .select("profile_id", "key", F.col("first.pos").alias("pos"), F.col("first.need").alias("need"))
+    return rows.groupBy("profile_id", "key").agg(F.min(F.struct("pos", "need", "weight")).alias("first")) \
+        .select("profile_id", "key", F.col("first.pos").alias("pos"), F.col("first.need").alias("need"),
+                F.col("first.weight").alias("weight"))
 
 
 def compute_partners(
@@ -128,7 +138,7 @@ def compute_partners(
     region_boost: float = REGION_BOOST,
     type_boost: float = TYPE_BOOST,
     infer_needs: bool = True,
-    inferred_weight: float = phrases.INFERRED_WEIGHT,
+    max_inferred_lists: int | None = phrases.MAX_INFERRED_LISTS,
 ) -> DataFrame:
     """profiles (the agreed columns) -> (profile_id, partner_id, rank, score, reasons), top k each.
 
@@ -138,8 +148,8 @@ def compute_partners(
         raise ValueError("k must be at least 1")
     if region_boost < 0 or type_boost < 0:
         raise ValueError("boosts must be zero or positive, or scores could leave 0..1")
-    if not 0 < inferred_weight <= 1:
-        raise ValueError("inferred_weight must be in (0, 1]")
+    if max_inferred_lists is not None and max_inferred_lists < 1:
+        raise ValueError("max_inferred_lists must be at least 1, or None for no cap")
     p = to_profile_frame(profiles).cache()
     n = p.count()
 
@@ -151,6 +161,7 @@ def compute_partners(
         .groupBy("profile_id", "key")
         .agg(F.min(F.struct("pos", "need")).alias("first"))
         .select("profile_id", "key", F.col("first.pos").alias("pos"), F.col("first.need").alias("need"))
+        .withColumn("weight", F.lit(1.0))
     )
     if infer_needs:
         needs = needs.unionByName(inferred_needs(p))
@@ -187,6 +198,7 @@ def compute_partners(
         .groupBy("profile_id", "partner_id")
         .agg(
             F.sum(F.col("wa") * F.col("wb")).alias("base"),
+            F.max("weight").alias("weight"),  # 1 for stated needs; else the strongest matched guess
             F.array_sort(F.collect_list(F.struct("pos", "need"))).alias("matched"),
         )
     )
@@ -199,12 +211,19 @@ def compute_partners(
     other_type = (F.col("ta") != F.col("tb")).cast("double")
     # least(): rounding can push a perfect cosine to 1.0000001
     raw = F.least(F.col("base"), F.lit(1.0)) + region_boost * same_region + type_boost * other_type
-    score = raw / (1.0 + region_boost + type_boost) * F.when(F.col("inferred"), F.lit(inferred_weight)).otherwise(1.0)
+    score = raw / (1.0 + region_boost + type_boost) * F.col("weight")
+    # Fixed per pair, unrelated to the ids' order: equal scores spread over the providers.
+    spread = F.xxhash64("profile_id", "partner_id")
 
-    order = Window.partitionBy("profile_id").orderBy(F.desc("score"), F.asc("partner_id"))
+    scored = pairs.join(pa, "profile_id").join(pb, "partner_id").withColumn("score", score)
+    if max_inferred_lists is not None:
+        by_partner = Window.partitionBy("partner_id", "inferred").orderBy(F.desc("score"), spread, F.asc("profile_id"))
+        scored = scored.withColumn("lists", F.row_number().over(by_partner)) \
+            .where(~F.col("inferred") | (F.col("lists") <= max_inferred_lists))
+
+    order = Window.partitionBy("profile_id").orderBy(F.desc("score"), spread, F.asc("partner_id"))
     return (
-        pairs.join(pa, "profile_id").join(pb, "partner_id")
-        .withColumn("score", score)
+        scored
         .withColumn("rank", F.row_number().over(order))
         .where(F.col("rank") <= k)
         .select(

@@ -121,10 +121,19 @@ def test_phrases_offered_by_too_few_are_ignored(spark):
     assert [p for p, *_ in out["a"]] == ["c", "d"]   # the typo is offered by 1 < 2 profiles
 
 
-def test_k_limits_rows_ranks_run_1_to_k_and_ties_go_by_partner_id(spark):
+def test_k_limits_rows_ranks_run_1_to_k_and_ties_are_stable(spark):
     rows = [profile("a", needs=["seo"])] + [profile(p, services=["seo"]) for p in ("z", "m", "b", "q")]
     a = partners(spark, rows, k=3)["a"]
-    assert [(p, rank) for p, rank, *_ in a] == [("b", 1), ("m", 2), ("q", 3)]
+    assert [rank for _, rank, *_ in a] == [1, 2, 3] and len({score for *_, score, _ in a}) == 1
+    assert a == partners(spark, rows[::-1], k=3)["a"]      # same ties, same order, whatever the row order
+
+
+def test_equal_scores_are_spread_over_the_providers_not_given_to_the_lowest_id(spark):
+    # 40 profiles with the same need and 10 equal providers: by id, all 40 would list p0 first.
+    rows = [profile(f"a{i:02d}", needs=["seo"]) for i in range(40)]
+    rows += [profile(f"p{i}", services=["seo"]) for i in range(10)]
+    firsts = {lst[0][0] for lst in partners(spark, rows, k=1, infer_needs=False).values()}
+    assert len(firsts) >= 5
 
 
 def test_output_columns_types_and_reasons_json(spark):
@@ -220,7 +229,33 @@ def test_sector_rules_and_switching_inference_off(spark):
     assert compute_partners(df, min_df=1, infer_needs=False).count() == 0
 
 
-def test_inferred_weight_must_be_a_share(spark):
-    df = spark.createDataFrame([profile("a")], PROFILE_SCHEMA)
+def test_young_entrepreneurs_are_not_offered_company_registration(spark):
+    # The ΓΕΜΗ ones are registered companies by definition (review, 2026-12-05).
+    rows = [lang_profile("a", type="young_entrepreneur"),
+            lang_profile("b", services=["company registration", "bookkeeping"], type="freelancer")]
+    out = compute_partners(with_websites(spark, rows, {"a": "a.gr"}), min_df=1).collect()
+    assert json.loads(out[0].reasons)["matched_needs"] == ["bookkeeping (inferred: new business (young entrepreneur))"]
+
+
+def test_no_website_is_the_weakest_guess(spark):
+    rows = [lang_profile("shop"), lang_profile("dev", services=["website development"], type="freelancer")]
+    guessed = compute_partners(with_websites(spark, rows, {}), min_df=1).collect()[0].score
+    rows[0] = lang_profile("shop", needs=["website development"])
+    stated = compute_partners(with_websites(spark, rows, {}), min_df=1).collect()[0].score
+    assert guessed == pytest.approx(stated * 0.5, rel=1e-6)
+
+
+def test_one_partner_fills_at_most_the_cap_of_inferred_lists(spark):
+    rows = [lang_profile(f"shop{i}") for i in range(6)]                       # no website: inferred need
+    rows += [lang_profile(f"dev{i}", services=["website development"], type="freelancer") for i in range(3)]
+    rows += [lang_profile("stated", needs=["website development"])]
+    df = with_websites(spark, rows, {"stated": "s.gr"})
+    out = compute_partners(df, min_df=1, max_inferred_lists=2).collect()
+    inferred = [r for r in out if r.profile_id != "stated"]
+    per_partner = {}
+    for r in inferred:
+        per_partner[r.partner_id] = per_partner.get(r.partner_id, 0) + 1
+    assert len(per_partner) == 3 and max(per_partner.values()) <= 2   # without the cap: 6 lists each
+    assert sum(r.profile_id == "stated" for r in out) == 3                                 # stated needs: no cap
     with pytest.raises(ValueError):
-        compute_partners(df, inferred_weight=0)
+        compute_partners(df, max_inferred_lists=0)

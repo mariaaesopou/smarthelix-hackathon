@@ -17,11 +17,16 @@ Output matches the similar_profiles table without run_id, which the runner adds:
 Ties and near-empty profiles (real data, 2026-12-05). Thin texts give many exact ties:
 277 OpenStreetMap accountants share one generated description, so each saw ten others
 at 100%, ordered by id, i.e. at random. Equal scores are now ordered by what a user would
-look at next: same sector, then same region, then same type, then id. These only order
-ties; they are not features, so a nearby but different business never outranks a closer
-text (making region a feature would turn "similar" into "nearby"). Profiles with fewer
-than MIN_WORDS distinct words after preprocessing neither get a list nor appear in one:
-a 1-2 word text matches anything sharing that word at a high score, which says nothing.
+look at next: same sector, then same region, then same type, then a fixed hash of the
+pair (not the id: with the id, every profile listed the same lowest-id ones first). These
+only order ties; they are not features, so a nearby but different business never
+outranks a closer text (making region a feature would turn "similar" into "nearby").
+
+MIN_WORDS can leave out profiles with too few distinct words. It is 1 (off): at 3, 2,679
+of 7,501 live profiles lost their list, and most 1-2 word texts are a trade ("plumber",
+"electrician", "wine", "electronics repair"), for which other plumbers nearby are exactly
+the right answer. The tie order above is what fixes their 100% lists. Runtime on 8,209
+live profiles: 30 s with the tie columns, 26 s without.
 """
 
 from pyspark.ml.functions import vector_to_array
@@ -32,7 +37,7 @@ from .preprocess import preprocess
 from .schema import to_profile_frame
 
 DEFAULT_K = 20
-MIN_WORDS = 3
+MIN_WORDS = 1  # off; see above
 TIE_COLUMNS = ("sector", "region", "type")  # equal scores: same sector first, then region, then type
 
 
@@ -51,7 +56,8 @@ def top_k_similar(
     """Top k most similar other profiles for each profile, by cosine of `features_col`.
 
     Equal scores go first to the profile that matches on tie_columns (in that order),
-    then by similar_id, so results are stable between runs. A profile with an all-zero
+    then by a fixed hash of the pair, so results are stable between runs and equal
+    candidates are spread over the lists. A profile with an all-zero
     vector, or sharing no word with anyone, gets no rows.
     """
     if k < 1:
@@ -80,7 +86,8 @@ def top_k_similar(
         scores = scores.join(left, "profile_id").join(right, "similar_id")
         # Unknown on either side counts as different (NULL = NULL is not a match).
         same = [F.desc(F.coalesce(F.col(f"a_{c}") == F.col(f"b_{c}"), F.lit(False))) for c in tie_columns]
-    order = Window.partitionBy("profile_id").orderBy(F.desc("score"), *same, F.asc("similar_id"))
+    spread = F.xxhash64("profile_id", "similar_id")  # fixed per pair, unrelated to the ids' order
+    order = Window.partitionBy("profile_id").orderBy(F.desc("score"), *same, spread, F.asc("similar_id"))
     return (
         scores.withColumn("rank", F.row_number().over(order))
         .where(F.col("rank") <= k)

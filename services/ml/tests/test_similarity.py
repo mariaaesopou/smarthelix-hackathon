@@ -59,11 +59,16 @@ def test_k_limits_rows_and_ranks_are_1_to_k_by_score(spark):
     assert a[0][3] >= a[1][3] >= a[2][3]
 
 
-def test_ties_are_broken_by_similar_id(spark):
-    df = features(spark, [("a", ["web"]), ("z", ["web"]), ("m", ["web"]), ("b", ["web"]),
-                          ("x", ["bread"])])  # x keeps "web" from being in every profile (IDF 0)
-    a = [r[1] for r in result(top_k_similar(df)) if r[0] == "a"]
-    assert a == ["b", "m", "z"]
+def test_ties_are_stable_and_spread_over_the_candidates(spark):
+    rows = [("a", ["web"]), ("z", ["web"]), ("m", ["web"]), ("b", ["web"]),
+            ("x", ["bread"])]  # x keeps "web" from being in every profile (IDF 0)
+    a = [r[1] for r in result(top_k_similar(features(spark, rows))) if r[0] == "a"]
+    assert sorted(a) == ["b", "m", "z"]
+    assert a == [r[1] for r in result(top_k_similar(features(spark, rows[::-1]))) if r[0] == "a"]
+    # 30 identical profiles: by id, all would list the same lowest-id one first
+    many = features(spark, [(f"p{i:02d}", ["web"]) for i in range(30)] + [("x", ["bread"])])
+    firsts = {r[1] for r in result(top_k_similar(many, k=1))}
+    assert len(firsts) >= 5
 
 
 def test_scores_are_symmetric(spark):

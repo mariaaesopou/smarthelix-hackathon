@@ -15,7 +15,7 @@ Inferred needs (INFERRED_RULES). The live sources state no needs (Freelancer, Op
 and ΓΕΜΗ have no such field), so their profiles had no potential partners at all. For a
 profile with no stated needs, a few transparent rules guess likely needs from its type,
 sector and missing website. Every guess carries its reason, the matches it produces are
-scored lower (INFERRED_WEIGHT), and a stated need always replaces all guesses.
+scored lower (each rule's weight), and a stated need always replaces all guesses.
 """
 
 BOOKKEEPING = ("bookkeeping", "τήρηση βιβλίων")
@@ -52,20 +52,27 @@ PAIRS: list[tuple[str, str]] = [
     ("storage space", "αποθηκευτικός χώρος"),
 ]
 
-# Scores of partners found only through inferred needs are multiplied by this: a guess
-# should never outrank, or look as certain as, a need the profile stated itself.
-INFERRED_WEIGHT = 0.8
+# Scores of partners found only through inferred needs are multiplied by the rule's weight
+# (below): a guess should never outrank, or look as certain as, a need the profile stated.
+# A partner may fill at most MAX_INFERRED_LISTS inferred lists (partners.py): one guess
+# shared by thousands of profiles otherwise sends them all to the same few providers.
+MAX_INFERRED_LISTS = 100
 
 BUSINESS_TYPES = ("sme", "young_entrepreneur")
 PRODUCT_SECTORS = ("retail", "food", "crafts")
 VISITOR_SECTORS = ("tourism", "hospitality")
 
-# (rule id, condition in words, the needs it implies). The condition is evaluated in
-# partners.inferred_needs; the words are what the reason shows.
-INFERRED_RULES: list[tuple[str, str, list[tuple[str, str]]]] = [
-    ("young_entrepreneur", "new business (young entrepreneur)",
-     [COMPANY_REGISTRATION, BOOKKEEPING, TAX_FILING, LEGAL_SUPPORT]),
-    ("no_website", "no website listed", [WEBSITE_DEVELOPMENT]),
-    ("sells_products", "sells products", [ONLINE_STORE]),
-    ("serves_visitors", "serves visitors", [SOCIAL_MEDIA]),
+# (rule id, condition in words, weight, the needs it implies). The condition is evaluated
+# in partners.inferred_needs; the words are what the reason shows.
+#
+# Review of 2026-12-05 on the live data (8,209 profiles):
+# - No company registration for young entrepreneurs: the 793 from ΓΕΜΗ are registered
+#   companies by definition (founded in the last three years).
+# - "No website" weighs 0.5, not 0.8: OpenStreetMap and ΓΕΜΗ often just leave the field
+#   empty, so it fired for 4,124 businesses and is the weakest of the signals.
+INFERRED_RULES: list[tuple[str, str, float, list[tuple[str, str]]]] = [
+    ("young_entrepreneur", "new business (young entrepreneur)", 0.8, [BOOKKEEPING, TAX_FILING, LEGAL_SUPPORT]),
+    ("no_website", "no website listed", 0.5, [WEBSITE_DEVELOPMENT]),
+    ("sells_products", "sells products", 0.8, [ONLINE_STORE]),
+    ("serves_visitors", "serves visitors", 0.8, [SOCIAL_MEDIA]),
 ]

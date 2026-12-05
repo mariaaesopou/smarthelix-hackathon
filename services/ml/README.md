@@ -49,11 +49,13 @@ Spark only; pairs with no shared word are never generated). Ties are broken by
 `similar_id`. The plan's top 10 is what the API shows; 20 are stored so the API can drop
 merged or deleted profiles (docs/architecture.md, items 15 and 21).
 
-Equal scores are ordered by same sector, then same region, then same type, then id (they
-only order ties, they are not features: a nearby but different business never outranks a
-closer text). Profiles with fewer than 3 distinct words are left out of every list: on the
-live sources, many OpenStreetMap businesses share one short generated text and all matched
-each other at 100%.
+Equal scores are ordered by same sector, then same region, then same type, then a fixed
+hash of the pair (they only order ties, they are not features: a nearby but different
+business never outranks a closer text). On the live sources many OpenStreetMap businesses
+have a one-word text ("plumber") and matched each other at 100% in id order; now a
+plumber sees plumbers nearby first, and equal ones are spread over the lists instead of
+always the lowest ids. Short texts keep their list (`MIN_WORDS` = 1): at 3 words, 2,679 of
+7,501 live profiles lost theirs, and other plumbers are the right answer for a plumber.
 
 Hand check on the 2k seed (`python -m smarthelix_ml`): 5 profiles from 5 sectors all get
 neighbours from their own field; about 4 s for all 2,004 profiles. Known limit: TF-IDF
@@ -102,12 +104,17 @@ Changes for the live sources (2026-12-05):
   generator's own pairs.
 - **Inferred needs.** The live sources state no needs, so their profiles had no partners.
   A profile without stated needs now gets a few guessed ones: a young entrepreneur needs
-  company registration, bookkeeping, tax filing and legal support; a business with no
-  website needs a website; a retail, food or crafts business needs an online store; a
-  tourism business needs social media management. A need it offers itself is skipped.
-  The reason travels in the text ("bookkeeping (inferred: no website listed)") because the
-  shared contract allows only `matched_needs`; such matches score ×0.8, and any stated need
-  replaces all guesses.
+  bookkeeping, tax filing and legal support (not company registration: the ΓΕΜΗ ones are
+  registered companies); a business with no website needs a website; a retail, food or
+  crafts business needs an online store; a tourism business needs social media management.
+  A need it offers itself is skipped. The reason travels in the text ("website development
+  (inferred: no website listed)") because the shared contract allows only `matched_needs`.
+  Guessed matches score ×0.8, or ×0.5 for "no website" (OSM and ΓΕΜΗ often leave the field
+  empty, so it fired for 4,124 businesses), and any stated need replaces all guesses.
+- **No crowding.** With one guess shared by thousands of profiles, the same few providers
+  filled every list (on the live data: one partner in 2,629 lists, the top 10 partners in
+  31% of all slots). Now a partner fills at most 100 guessed lists, and equal scores are
+  ordered by a fixed hash of the pair instead of the lowest id.
 - **Region boost 0.10** (was 0.05): same-region partners in the top 10 go from 41% to 59%
   for 0.3 points of needed-field share (table in `partners.py`).
 

@@ -27,9 +27,9 @@ Names and the seed's true fields are never features; the fields are used only to
 
 **Similar profiles.** The cosine similarity of two TF-IDF vectors, computed exactly as a
 sparse join on shared words. The top 20 are stored (the API shows 10). Equal scores go to the
-profile with the same sector, then the same region, then the same type, then the lower id;
-these only order ties. Profiles with fewer than 3 distinct words are left out of the lists:
-on the live sources, short identical texts all matched each other at 100%.
+profile with the same sector, then the same region, then the same type, then a fixed hash of
+the pair; these only order ties. On the live sources, one-word texts ("plumber") all matched
+each other at 100%: a plumber now sees plumbers nearby first, spread over the lists.
 
 **Potential partners.** A partner offers what a profile needs. Needs and offers are whole
 phrases ("website maintenance"), normalised and stemmed as above, with a Greek wording replaced
@@ -41,7 +41,7 @@ idf(p) = log((n + 1) / (df(p) + 1))          df(p) = number of profiles offering
 w_A(p) = idf(p) / ‖idf of A's needs‖         w_B(p) = idf(p) / ‖idf of B's offers‖
 base   = Σ over p in needs(A) ∩ offers(B) of w_A(p) · w_B(p)       (cosine, 0 to 1)
 score  = (base + 0.10 · [same region] + 0.05 · [different profile type]) / 1.15
-         × 0.8 when A's needs were inferred
+         × 0.8 (× 0.5 for "no website") when A's needs were inferred
 ```
 
 - **Rare needs weigh more,** and dividing by B's offers favours focused providers.
@@ -52,7 +52,9 @@ score  = (base + 0.10 · [same region] + 0.05 · [different profile type]) / 1.1
 - **Inferred needs.** The live sources state no needs, so a profile without any gets a few
   guessed from its type, sector and missing website (a young entrepreneur needs bookkeeping,
   a business without a website needs one). The reason is shown with the match, and a stated
-  need always replaces the guesses.
+  need always replaces the guesses. A partner fills at most 100 guessed lists, and equal
+  scores are spread over the providers, so one guess shared by thousands of profiles does
+  not send them all to the same few.
 - **Every match carries `reasons`:** the matched needs in A's own words ("why this partner").
 
 **Clusters.** KMeans with cosine distance on the same words, plus the sector code added as a
