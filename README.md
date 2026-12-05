@@ -93,8 +93,10 @@ one `docker compose up`.
 | `osm` | Named offices and workshops in Greece (OpenStreetMap, Overpass API) | Really incremental (edit times) | Open data, © OpenStreetMap contributors (ODbL) |
 | `gemi` | Active companies, newest first (ΓΕΜΗ open data API) | Full only | Needs a personal `GEMI_API_KEY`; 2,000 per run by default; sole traders skipped |
 
-The live connectors keep only the fields they need before validating: no phones,
-emails, last names, rates, tax numbers or addresses. Details and caps:
+The live connectors keep only the fields they need before validating: no personal
+fields (phones, emails, tax numbers, addresses, rates...). A business name may still
+contain a person's name (an OpenStreetMap entry named after its owner, a founder's
+surname in a ΓΕΜΗ company name). Details and caps:
 [services/pipeline](services/pipeline/README.md).
 
 ### How data moves
@@ -209,10 +211,17 @@ curl -X POST "http://localhost:3000/sync/source_a?mode=incremental"
 # ... or directly, without the queue
 pnpm etl:a --mode full
 pnpm etl:b --mode full
-pnpm etl:freelancer      # live sources: real data, a few minutes each
+pnpm etl:freelancer      # live sources: real data, minutes each
 pnpm etl:osm
-pnpm etl:gemi            # needs GEMI_API_KEY in .env
+pnpm etl:gemi            # needs GEMI_API_KEY in .env; about 30 minutes at the default 2,000
+GEMI_MAX_COMPANIES=200 pnpm etl:gemi   # a few minutes: set it low for a demo
+```
 
+The ΓΕΜΗ API is slow (about 40 s a page), and the worker allows an import 20 minutes, so
+a default `POST /sync/gemi` may time out and resume from its page. For a demo, put a low
+`GEMI_MAX_COMPANIES` in `.env`.
+
+```bash
 # the Spark jobs (similar profiles, partners, clusters) start by themselves; to run them now:
 docker compose --profile tools run --rm pipeline python -m pipeline ml
 ```
