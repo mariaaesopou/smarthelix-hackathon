@@ -219,7 +219,7 @@ describe("profiles API on the database", { skip }, () => {
       await client.query(
         `INSERT INTO potential_partners (run_id, profile_id, partner_id, rank, score, reasons) VALUES
            ($1, $2, $3, 1, 1,
-           '{"matched_needs": ["web development"], "inferred_from": "no website listed"}')`,
+           '{"matched_needs": ["web development"], "inferred_from": ["no website listed", "new business (young entrepreneur)"]}')`,
         [rec.matchingRun, ids.live, rec.other]);
       await client.query(
         `INSERT INTO ml_current (kind, run_id) VALUES ('similarity', $1), ('matching', $2)
@@ -240,13 +240,13 @@ describe("profiles API on the database", { skip }, () => {
       // Only "other" survives: at the best rank of its two rows, renumbered to 1.
       assert.deepEqual(items.map((r) => [r.rank, r.profile.id, r.score]), [[1, rec.other, 0.9]]);
       assert.deepEqual(items[0].matched_needs, []);
-      assert.equal(items[0].inferred_from, null);
+      assert.deepEqual(items[0].inferred_from, []);
     });
 
-    test("partners carry their matched needs and, for guessed needs, the rule", async () => {
+    test("partners carry their matched needs and, for guessed needs, every rule behind them", async () => {
       const items = await list(`/profiles/${ids.live}/partners`);
       assert.deepEqual(items.map((r) => [r.profile.id, r.matched_needs, r.inferred_from]),
-        [[rec.other, ["web development"], "no website listed"]]);
+        [[rec.other, ["web development"], ["no website listed", "new business (young entrepreneur)"]]]);
     });
 
     test("a profile without rows gets an empty list", async () => {

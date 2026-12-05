@@ -261,9 +261,11 @@ export interface PotentialPartner {
   reasons: {
     matched_needs: string[];
     /**
-     * Set only when the profile states no needs and matched_needs were guessed by a rule: the rule in words, for example "new business (young entrepreneur)". Absent when the needs are the profile's own.
+     * Set only when the profile states no needs and matched_needs were guessed by rules: every rule behind the match, in words, for example ["no website listed", "new business (young entrepreneur)"]. Absent when the needs are the profile's own.
+     *
+     * @minItems 1
      */
-    inferred_from?: string;
+    inferred_from?: [string, ...string[]];
   };
 }
 
@@ -348,9 +350,9 @@ export interface Recommendation {
    */
   matched_needs: string[];
   /**
-   * Set when matched_needs were guessed by a rule because the requested profile states no needs: the rule in words, for example "no website listed". Null when the needs are the profile's own, and always null for similar profiles.
+   * The rules that guessed matched_needs, in words, for example ["no website listed"], when the requested profile states no needs. Empty when the needs are the profile's own, and always empty for similar profiles.
    */
-  inferred_from?: string | null;
+  inferred_from: string[];
 }
 
 /**

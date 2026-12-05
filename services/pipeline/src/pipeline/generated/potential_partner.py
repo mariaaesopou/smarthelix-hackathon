@@ -5,7 +5,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, conint, constr
+from pydantic import BaseModel, ConfigDict, Field, RootModel, conint, constr
+
+
+class InferredFromItem(RootModel[constr(min_length=1)]):
+    root: constr(min_length=1)
 
 
 class Reasons(BaseModel):
@@ -13,9 +17,10 @@ class Reasons(BaseModel):
         extra='forbid',
     )
     matched_needs: list[constr(min_length=1)]
-    inferred_from: constr(min_length=1) | None = Field(
+    inferred_from: list[InferredFromItem] | None = Field(
         None,
-        description='Set only when the profile states no needs and matched_needs were guessed by a rule: the rule in words, for example "new business (young entrepreneur)". Absent when the needs are the profile\'s own.',
+        description='Set only when the profile states no needs and matched_needs were guessed by rules: every rule behind the match, in words, for example ["no website listed", "new business (young entrepreneur)"]. Absent when the needs are the profile\'s own.',
+        min_length=1,
     )
 
 

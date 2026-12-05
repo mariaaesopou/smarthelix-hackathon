@@ -53,9 +53,9 @@ never computes them, and a half-written run is never visible.
 
 - **200:** a list of `{ profile: ProfileCard, rank, score, matched_needs, inferred_from }`,
   best first. `matched_needs` lists the needs of the requested profile that a partner
-  offers; it is empty for similar profiles. `inferred_from` is `null` unless the requested
-  profile states no needs and the ML job guessed them by a rule: then it names the rule
-  ("no website listed"), and the web shows the match as a suggestion. No current run, or
+  offers; it is empty for similar profiles. `inferred_from` is `[]` unless the requested
+  profile states no needs and the ML job guessed them by rules: then it names every rule
+  behind the match (["no website listed"]), and the web shows the match as a suggestion. No current run, or
   no rows, gives `[]`; the two cases are not told apart yet.
 - `score` is the job's value at full precision (cosine similarity for similar
   profiles, 0–1 for partners); round it where it is displayed.

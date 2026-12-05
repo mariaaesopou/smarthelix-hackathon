@@ -155,15 +155,15 @@ const CARD_JSON = `
 
 const RECOMMENDATION_SQL: Record<RecommendationKind, { sql: string; mlKind: string }> = {
   similar: {
-    sql: recommendationSql("similar_profiles", "similar_id", "ARRAY[]::text[]", "NULL::text"),
+    sql: recommendationSql("similar_profiles", "similar_id", "ARRAY[]::text[]", "ARRAY[]::text[]"),
     mlKind: "similarity",
   },
   partners: {
-    // reasons holds {"matched_needs": [...], "inferred_from": "..."} (potential-partner.json);
+    // reasons holds {"matched_needs": [...], "inferred_from": [...]} (potential-partner.json);
     // a missing matched_needs means none, a missing inferred_from means the needs are stated.
     sql: recommendationSql("potential_partners", "partner_id",
       "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'matched_needs', '[]')))",
-      "m.reasons ->> 'inferred_from'"),
+      "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'inferred_from', '[]')))"),
     mlKind: "matching",
   },
 };

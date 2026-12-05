@@ -298,17 +298,19 @@ function RecommendationItem({
                         profile does not state but a rule guessed is marked as a suggestion. */}
                     {kind === "partners" && item.matched_needs.length > 0 && (
                         <span className="match-reason">
-                            {item.inferred_from ? (
+                            {item.inferred_from.length > 0 ? (
                                 <>
                                     <span
                                         className="suggested-badge"
-                                        title={`Not stated by this profile: guessed from "${item.inferred_from}"`}
+                                        title={`Not stated by this profile: guessed from ${item.inferred_from
+                                            .map((rule) => `"${rule}"`)
+                                            .join(" and ")}`}
                                     >
                                         Suggested
                                     </span>
                                     <span>
                                         <strong>{item.matched_needs.join(", ")}</strong>
-                                        <span className="match-because"> · {item.inferred_from}</span>
+                                        <span className="match-because"> · {item.inferred_from.join(" · ")}</span>
                                     </span>
                                 </>
                             ) : (

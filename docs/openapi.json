@@ -377,7 +377,8 @@
           "profile",
           "rank",
           "score",
-          "matched_needs"
+          "matched_needs",
+          "inferred_from"
         ],
         "properties": {
           "profile": {
@@ -399,11 +400,12 @@
             }
           },
           "inferred_from": {
-            "description": "Set when matched_needs were guessed by a rule because the requested profile states no needs: the rule in words, for example \"no website listed\". Null when the needs are the profile's own, and always null for similar profiles.",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The rules that guessed matched_needs, in words, for example [\"no website listed\"], when the requested profile states no needs. Empty when the needs are the profile's own, and always empty for similar profiles.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       },
