@@ -107,9 +107,12 @@ def inferred_needs(p: DataFrame) -> DataFrame:
     kind = F.lower(F.coalesce(F.col("type"), F.lit("")))
     sector = F.lower(F.trim(F.coalesce(F.col("sector"), F.lit(""))))
     business = kind.isin(*phrases.BUSINESS_TYPES)
+    # A missing website means something only when the profile tells what the business is (a sector or
+    # services): an OSM chain record keeps only the brand, so its website is left out on purpose.
+    described = (sector != "") | (F.size("services") > 0)
     conditions = {
         "young_entrepreneur": kind == "young_entrepreneur",
-        "no_website": business & (F.coalesce(F.trim(F.col("website")), F.lit("")) == ""),
+        "no_website": business & described & (F.coalesce(F.trim(F.col("website")), F.lit("")) == ""),
         "sells_products": business & sector.isin(*phrases.PRODUCT_SECTORS),
         "serves_visitors": business & sector.isin(*phrases.VISITOR_SECTORS),
     }

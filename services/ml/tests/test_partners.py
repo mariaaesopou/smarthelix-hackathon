@@ -214,13 +214,21 @@ def test_stated_needs_replace_every_guess(spark):
 
 
 def test_no_website_infers_a_website_unless_the_profile_builds_them(spark):
-    rows = [lang_profile("shop"), lang_profile("studio", services=["κατασκευή ιστοσελίδων"]),
+    rows = [lang_profile("shop", sector="consulting"), lang_profile("studio", services=["κατασκευή ιστοσελίδων"]),
             lang_profile("dev", services=["website development"], type="freelancer")]
     out = {r.profile_id: json.loads(r.reasons)
            for r in compute_partners(with_websites(spark, rows, {}), min_df=1).collect()}
     assert out["shop"] == {"matched_needs": ["website development"], "inferred_from": ["no website listed"]}
     assert "studio" not in out  # it offers the service itself
     assert "dev" not in out     # freelancers are not asked about a business website
+
+
+def test_no_website_is_not_guessed_for_a_profile_with_nothing_but_a_name(spark):
+    # An OSM chain record keeps only the brand: no sector, services or website (on purpose).
+    rows = [lang_profile("chain"), lang_profile("shop", services=["bakery"]), lang_profile("store", sector="retail"),
+            lang_profile("dev", services=["website development"], type="freelancer")]
+    out = {r.profile_id for r in compute_partners(with_websites(spark, rows, {}), min_df=1).collect()}
+    assert "chain" not in out and {"shop", "store"} <= out
 
 
 def test_sector_rules_and_switching_inference_off(spark):
@@ -243,7 +251,7 @@ def test_young_entrepreneurs_are_not_offered_company_registration(spark):
 
 def test_a_match_through_two_rules_names_both_in_rule_order(spark):
     # A young entrepreneur with no website; one partner covers a need from each rule.
-    rows = [lang_profile("a", type="young_entrepreneur"),
+    rows = [lang_profile("a", type="young_entrepreneur", sector="consulting"),
             lang_profile("b", services=["website development", "bookkeeping"], type="freelancer")]
     out = compute_partners(with_websites(spark, rows, {}), min_df=1).collect()
     assert json.loads(out[0].reasons) == {"matched_needs": ["bookkeeping", "website development"],
@@ -251,7 +259,7 @@ def test_a_match_through_two_rules_names_both_in_rule_order(spark):
 
 
 def test_no_website_is_the_weakest_guess(spark):
-    rows = [lang_profile("shop"), lang_profile("dev", services=["website development"], type="freelancer")]
+    rows = [lang_profile("shop", sector="consulting"), lang_profile("dev", services=["website development"], type="freelancer")]
     guessed = compute_partners(with_websites(spark, rows, {}), min_df=1).collect()[0].score
     rows[0] = lang_profile("shop", needs=["website development"])
     stated = compute_partners(with_websites(spark, rows, {}), min_df=1).collect()[0].score
@@ -259,7 +267,7 @@ def test_no_website_is_the_weakest_guess(spark):
 
 
 def test_one_partner_fills_at_most_the_cap_of_inferred_lists(spark):
-    rows = [lang_profile(f"shop{i}") for i in range(6)]                       # no website: inferred need
+    rows = [lang_profile(f"shop{i}", sector="consulting") for i in range(6)]                       # no website: inferred need
     rows += [lang_profile(f"dev{i}", services=["website development"], type="freelancer") for i in range(3)]
     rows += [lang_profile("stated", needs=["website development"])]
     df = with_websites(spark, rows, {"stated": "s.gr"})
