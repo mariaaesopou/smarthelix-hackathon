@@ -14,7 +14,7 @@ LOCAL_DATABASE_URL = "postgres://smarthelix:smarthelix_dev@127.0.0.1:5432/smarth
 # The generated `search` tsvector is left out: Spark's JDBC reader cannot map it.
 PROFILES_QUERY = """
 SELECT id::text AS id, type, name, description, sector, region,
-       skills, services, needs, languages
+       skills, services, needs, languages, website
 FROM profiles
 WHERE deleted_at IS NULL AND merged_into IS NULL
 """

@@ -24,9 +24,13 @@ PROFILE_SCHEMA = StructType(
 
 PROFILE_COLUMNS = [f.name for f in PROFILE_SCHEMA.fields]
 
+# Read when present, NULL when not: only the inferred needs use it ("no website listed"),
+# and frames built before it existed, such as the tests', keep working.
+OPTIONAL_COLUMNS = ["website"]
+
 
 def to_profile_frame(df: DataFrame) -> DataFrame:
-    """Select the contract columns in order and replace NULLs with empty values.
+    """Select the contract columns in order (then `website`) and replace NULLs with empty values.
 
     Raises ValueError naming any missing column, so a schema drift fails loudly
     instead of producing empty features.
@@ -44,4 +48,5 @@ def to_profile_frame(df: DataFrame) -> DataFrame:
         "sector",
         "region",
         *[F.coalesce(F.col(c), empty).alias(c) for c in TEXT_ARRAY_COLUMNS],
+        *[(F.col(c) if c in df.columns else F.lit(None)).cast("string").alias(c) for c in OPTIONAL_COLUMNS],
     )
