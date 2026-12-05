@@ -76,7 +76,7 @@ one `docker compose up`.
 
 | Service | What it does |
 |---|---|
-| `web` | Search page with filters and paging, profile page with its sources, similar profiles, potential partners (guessed needs marked "Suggested") and cluster, and an overview page (`/analytics`) with counts and a region map; works on phone widths, with clear loading, empty and error states |
+| `web` | Search page with filters and paging, profile page with its sources, similar profiles, potential partners (guessed needs marked "Suggested", each score with a window that explains it) and cluster, and an overview page (`/analytics`) with counts and a region map; works on phone widths, with clear loading, empty and error states |
 | `api` | REST API: search, profiles, recommendations, clusters, analytics, sync; reads PostgreSQL only and never runs Spark |
 | `worker` | Consumes the `etl` and `ml` queues and starts the Python jobs as child processes (exit codes 0 ok, 75 retry, 65 permanent) |
 | `postgres` | All data: source records, profiles, ML results, sync runs; Greek full-text search |
