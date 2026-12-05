@@ -86,8 +86,10 @@ services:
       ML_QUIET_MS: ${ML_QUIET_MS:-}
       ML_MAX_WAIT_MS: ${ML_MAX_WAIT_MS:-}
       SWEEP_REPAIR_AFTER_MS: ${SWEEP_REPAIR_AFTER_MS:-}
-      # Caps on the live sources for a short demo (POST /sync); empty means no cap.
-      FREELANCER_MAX_PROFILES: ${FREELANCER_MAX_PROFILES:-}
+      # Caps on the live sources (POST /sync). Freelancer defaults to 1000: with it, ML on all
+      # sources took ~4 minutes (7,816 profiles, 2026-12-04); without it the directory adds ~3,300
+      # more. 0 means no cap; OSM is uncapped by default (~4,400 businesses).
+      FREELANCER_MAX_PROFILES: ${FREELANCER_MAX_PROFILES:-1000}
       OSM_MAX_PROFILES: ${OSM_MAX_PROFILES:-}
       # ΓΕΜΗ open data: personal key from .env (never committed); empty cap means 2000, 0 none.
       GEMI_API_KEY: ${GEMI_API_KEY:-}
@@ -162,8 +164,8 @@ services:
       ERASURE_HMAC_SECRET: ${ERASURE_HMAC_SECRET:-}
       SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
       PYTHONDONTWRITEBYTECODE: "1"
-      # Caps on the live sources (pnpm etl:freelancer, pnpm etl:osm); empty means no cap.
-      FREELANCER_MAX_PROFILES: ${FREELANCER_MAX_PROFILES:-}
+      # Caps on the live sources (pnpm etl:*); same defaults as the worker, 0 means no cap.
+      FREELANCER_MAX_PROFILES: ${FREELANCER_MAX_PROFILES:-1000}
       OSM_MAX_PROFILES: ${OSM_MAX_PROFILES:-}
       # ΓΕΜΗ open data: personal key from .env (never committed); empty cap means 2000, 0 none.
       GEMI_API_KEY: ${GEMI_API_KEY:-}

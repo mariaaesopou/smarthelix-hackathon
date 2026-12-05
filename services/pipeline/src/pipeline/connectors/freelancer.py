@@ -126,7 +126,8 @@ class FreelancerConnector:
         self.base_url = (base_url or os.environ.get("FREELANCER_API_URL") or API_URL).rstrip("/")
         self.page_size = page_size
         env_max = os.environ.get("FREELANCER_MAX_PROFILES")
-        self.max_profiles = max_profiles if max_profiles is not None else (int(env_max) if env_max else None)
+        limit = max_profiles if max_profiles is not None else (int(env_max) if env_max else None)
+        self.max_profiles = limit or None  # 0 means no ceiling, like an empty setting
         self.pause_s = pause_s
         self._get = get
         self._sleep = sleep

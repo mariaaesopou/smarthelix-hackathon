@@ -137,3 +137,9 @@ def test_a_nul_character_in_real_text_does_not_fail_the_run():
     r = to_normalized(pick(user(profile_description="Web\u0000 developer", public_name="Nikos\u0000 K.",
                                 jobs=[{"name": "PHP\u0000", "category": {"name": "Websites, IT & Software"}}])))
     assert (r.description, r.name, r.skills) == ("Web developer", "Nikos K.", ["PHP"])
+
+
+def test_a_ceiling_of_zero_means_no_ceiling(monkeypatch):
+    # It used to import nothing at all.
+    monkeypatch.setenv("FREELANCER_MAX_PROFILES", "0")
+    assert FreelancerConnector(get=None).max_profiles is None

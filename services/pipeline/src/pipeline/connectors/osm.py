@@ -140,7 +140,8 @@ class OsmConnector:
         self.urls = urls or env_urls or list(OVERPASS_URLS)
         self.page_size = page_size
         env_max = os.environ.get("OSM_MAX_PROFILES")
-        self.max_profiles = max_profiles if max_profiles is not None else (int(env_max) if env_max else None)
+        limit = max_profiles if max_profiles is not None else (int(env_max) if env_max else None)
+        self.max_profiles = limit or None  # 0 means no ceiling, like an empty setting
         self._get = get
 
     def _fetch(self, since: datetime | None) -> list[dict[str, Any]]:
@@ -159,9 +160,14 @@ class OsmConnector:
         raise SourceUnavailable("no Overpass server answered: " + "; ".join(failures))
 
     def pages(self, since: datetime | None, cursor: str | None = None) -> Iterator[Page]:
-        # A failed run resumes from its cursor; the watermark has not moved, so the same query
-        # returns the same elements in the same order (Overpass sorts by type and id).
-        elements = self._fetch(since)
+        # Oldest edit first. The watermark becomes the newest edit a run imported, so a capped run
+        # must take the oldest edits: then the next incremental run (newer than the watermark)
+        # brings exactly the businesses this one left out. Taking them by id would let a capped
+        # run move the watermark past businesses it never imported, and they would never come.
+        # A failed run resumes from its cursor: the watermark has not moved, so the same query
+        # returns the same elements, and the sort puts them in the same order.
+        elements = sorted(self._fetch(since),
+                          key=lambda e: (str(e.get("timestamp") or ""), str(e.get("type")), int(e.get("id") or 0)))
         if self.max_profiles is not None:
             elements = elements[:self.max_profiles]
         start = int(cursor or 0)
