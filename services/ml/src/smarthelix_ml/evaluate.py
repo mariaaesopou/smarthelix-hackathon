@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from pyspark.sql.types import StringType, StructField, StructType
 
 from .examples import DEFAULT_TRUTH, REPO, _table, fingerprint, generator, need_links, nmi_ari
 from .schema import PROFILE_COLUMNS, PROFILE_SCHEMA
@@ -40,6 +41,7 @@ from .schema import PROFILE_COLUMNS, PROFILE_SCHEMA
 DEFAULT_OUT = REPO / "docs" / "report" / "ml-evaluation.md"
 DEFAULT_SAMPLE = REPO / "docs" / "report" / "ml-rating-sample.csv"
 K = 10                       # top-k judged, as in the report
+INFERRED_MARK = "(inferred:"  # how partners.py marks a match through an inferred need
 NOISE_RATES = (0.1, 0.3)     # share of words given a typo
 SAMPLE_PER_KIND = 10
 SEED = 42
@@ -89,9 +91,11 @@ def fresh_data(spark, seed: int, count: int = FRESH_COUNT):
     gen = generator()
     rng, keys, used = random.Random(seed), list(gen.ARCHETYPES), set()
     made = [gen.make_profile(rng, i, keys[i % len(keys)], used) for i in range(1, count + 1)]
-    rows = [tuple(str(p["id"]) if c == "id" else p[c] for c in PROFILE_COLUMNS) for p in made]
+    rows = [(*(str(p["id"]) if c == "id" else p[c] for c in PROFILE_COLUMNS), p.get("website")) for p in made]
     field = pd.Series({str(p["id"]): p["archetype"] for p in made}, name="archetype")
-    return spark.createDataFrame(rows, PROFILE_SCHEMA), field
+    # As in the database: inferred needs read the website. A copy: add() would change PROFILE_SCHEMA itself.
+    schema = StructType([*PROFILE_SCHEMA.fields, StructField("website", StringType(), True)])
+    return spark.createDataFrame(rows, schema), field
 
 
 # ---------------------------------------------------------------- measures
@@ -187,8 +191,13 @@ def run_models(profiles, cluster_settings: dict | None = None) -> dict:
 def measure(models: dict, field: pd.Series, links: dict, with_needs: int) -> dict:
     sim = models["similar"].query("rank <= @K").rename(columns={"similar_id": "other_id"})
     par = models["partners"].query("rank <= @K").rename(columns={"partner_id": "other_id"})
+    # Stated and inferred needs are judged apart: the main number keeps its old meaning.
+    guessed = par["reasons"].str.contains(INFERRED_MARK, regex=False)
+    inf, par = par[guessed], par[~guessed]
     nmi, ari, purity = cluster_scores(models["assignment"]["cluster_id"], field)
     return {"similar": same_field_share(sim, field), "partners": needed_field_share(par, field, links),
+            "inferred": needed_field_share(inf, field, links) if len(inf) else float("nan"),
+            "inferred_profiles": int(inf.profile_id.nunique()),
             "covered": f"{par.profile_id.nunique():,} of {with_needs:,}", "k": models["clusters"].k,
             "silhouette": models["clusters"].silhouette, "nmi": nmi, "ari": ari, "purity": purity}
 
@@ -375,6 +384,12 @@ def build(profiles, truth: pd.DataFrame, cluster_settings: dict | None = None, n
         "the profiles that offer the most of A's needs, ties to the one with more offers.",
         "",
         _table(base),
+        "",
+        f"Partners are judged on profiles that state needs. The {ours['inferred_profiles']:,} profiles without "
+        "stated needs get needs inferred from their type, sector and missing website (`phrases.py`); "
+        + (f"{pct(ours['inferred'])} of their top-{K} partners are from a field the generator says they need. "
+           if ours["inferred_profiles"] else "")
+        + "The rules were not written from `NEED_LINKS`, so this is a loose check of the guesses, not a target.",
         "",
         "## Noisy text",
         "",

@@ -9,9 +9,20 @@ Steps (guide, Role 2, day 2-3):
 4. drop tokens shorter than 2 characters and digit-only tokens,
 5. drop the profile's own name tokens (the seed descriptions repeat the brand
    name, and names must never drive similarity or cluster labels),
-6. remove English and Greek stopwords.
+6. remove English and Greek stopwords,
+7. cut the inflectional ending off Greek words (stem), so "λογιστική", "λογιστικής"
+   and "λογιστικές" are one word.
 
 Repeated tokens are kept, so term frequency survives for TF-IDF.
+
+Why a Greek stemmer: Greek nouns and adjectives change their ending with case and
+number ("ιστοσελίδα", "ιστοσελίδας", "ιστοσελίδες", "ιστοσελίδων"). TF-IDF compares
+whole words, so two profiles about websites shared no word when one used the genitive.
+English mostly adds -s, and Spark has no stemmer for either language, so this is a
+small rule set in built-in functions: a word of Greek letters only, at least 5 letters
+long, loses the longest ending in GREEK_ENDINGS, and at least 3 letters always remain.
+It is deliberately light (endings only, no suffixes like -ικ- that change the meaning),
+because an over-eager stemmer merges different words.
 """
 
 from collections.abc import Sequence
@@ -30,11 +41,36 @@ SPLIT_PATTERN = r"[^\p{L}\p{N}]+"
 
 DEFAULT_TEXT_COLUMNS = ("description", "services", "skills")
 
+# Inflectional endings of Greek nouns and adjectives, after normalize() (no accents,
+# final sigma as σ). The regex takes the longest one that fits (see stem()).
+GREEK_ENDINGS = (
+    "ματων", "ματοσ", "ματα", "μα", "εωσ", "εων", "εισ", "ιεσ", "ιων", "ιασ", "ιου", "ουσ",
+    "ησ", "εσ", "ασ", "οσ", "ου", "ων", "οι", "αι", "ια", "ιο", "α", "ε", "η", "ι", "ο", "υ", "ω",
+)
+_GREEK_WORD = r"^[α-ω]+$"
+# Lazy stem of at least 3 letters, then an ending up to the end of the word: the
+# shortest stem that leaves a whole ending, so the longest ending is cut.
+_STEM_PATTERN = r"^([α-ω]{3,}?)(?:" + "|".join(GREEK_ENDINGS) + r")$"
+STEM_MIN_LENGTH = 5
+
 
 def normalize(col: Column | str) -> Column:
     """Lowercase and remove Greek accents."""
     c = F.col(col) if isinstance(col, str) else col
     return F.translate(F.lower(c), _ACCENTED, _PLAIN)
+
+
+def stem(col: Column | str) -> Column:
+    """The stem of one normalised word; non-Greek and short words unchanged."""
+    c = F.col(col) if isinstance(col, str) else col
+    return F.when(c.rlike(_GREEK_WORD) & (F.length(c) >= STEM_MIN_LENGTH),
+                  F.regexp_replace(c, _STEM_PATTERN, "$1")).otherwise(c)
+
+
+def stem_words(col: Column | str) -> Column:
+    """Stem every space-separated word of a normalised phrase."""
+    c = F.col(col) if isinstance(col, str) else col
+    return F.array_join(F.transform(F.split(c, " "), stem), " ")
 
 
 def _as_text(df: DataFrame, name: str) -> Column:
@@ -56,6 +92,7 @@ def add_tokens(
     text_columns: Sequence[str] = DEFAULT_TEXT_COLUMNS,
     output_col: str = "tokens",
     drop_name_tokens: bool = True,
+    stem_greek: bool = True,
 ) -> DataFrame:
     """Add `output_col`: the cleaned token array built from `text_columns`."""
     text = F.concat_ws(" ", *[_as_text(df, c) for c in text_columns])
@@ -71,7 +108,9 @@ def add_tokens(
         stopWords=stopwords.all_stopwords(),
         caseSensitive=True,  # tokens are already normalised
     )
-    return remover.transform(df.withColumn(tmp, raw)).drop(tmp)
+    out = remover.transform(df.withColumn(tmp, raw)).drop(tmp)
+    # Stem after the stopwords: the stopword list holds whole words, not stems.
+    return out.withColumn(output_col, F.transform(output_col, stem)) if stem_greek else out
 
 
 def preprocess(df: DataFrame) -> DataFrame:

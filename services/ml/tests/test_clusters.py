@@ -94,7 +94,7 @@ def test_sector_tokens_are_added_weight_times_and_skipped_without_sector(spark):
 def test_surface_forms_pick_the_most_common_accented_spelling(spark):
     rows = [profile("a", ["Ιστοσελίδων"]), profile("b", ["ιστοσελίδων"]), profile("c", ["ιστοσελιδων"])]
     forms = surface_forms(spark.createDataFrame(rows, PROFILE_SCHEMA))
-    assert forms["ιστοσελιδων"] == "ιστοσελίδων"
+    assert forms["ιστοσελιδ"] == "ιστοσελίδων"  # keyed by the stem the vocabulary uses
 
 
 def test_k_range_is_capped_by_the_number_of_profiles(spark):

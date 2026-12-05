@@ -2,7 +2,7 @@ import pytest
 from pyspark.sql import functions as F
 
 from smarthelix_ml.db import jdbc_options
-from smarthelix_ml.preprocess import add_tokens, normalize, preprocess
+from smarthelix_ml.preprocess import add_tokens, normalize, preprocess, stem, stem_words
 from smarthelix_ml.schema import PROFILE_COLUMNS, PROFILE_SCHEMA, to_profile_frame
 
 
@@ -26,12 +26,36 @@ def test_normalize_strips_greek_accents_and_final_sigma(spark):
 def test_tokens_join_description_services_and_skills(spark):
     r = tokens_of(spark, description="Fresh bread daily", services=["home delivery"],
                   skills=["ψήσιμο ψωμιού"])
-    assert r.tokens == ["fresh", "bread", "daily", "home", "delivery", "ψησιμο", "ψωμιου"]
+    assert r.tokens == ["fresh", "bread", "daily", "home", "delivery", "ψησιμ", "ψωμ"]  # Greek stemmed
 
 
 def test_stopwords_removed_in_both_languages(spark):
     r = tokens_of(spark, description="We are the best και η καλύτερη για εσάς στην πόλη")
-    assert r.tokens == ["best", "καλυτερη", "πολη"]
+    assert r.tokens == ["best", "καλυτερ", "πολη"]  # "πολη" is too short to stem
+
+
+def test_greek_inflections_share_one_stem(spark):
+    words = {
+        "ιστοσελιδα": "ιστοσελιδ", "ιστοσελιδασ": "ιστοσελιδ", "ιστοσελιδεσ": "ιστοσελιδ", "ιστοσελιδων": "ιστοσελιδ",
+        "λογιστικη": "λογιστικ", "λογιστικησ": "λογιστικ", "λογιστικεσ": "λογιστικ",
+        "υπηρεσια": "υπηρεσ", "υπηρεσιεσ": "υπηρεσ", "υπηρεσιων": "υπηρεσ",
+        "προγραμμα": "προγραμ", "προγραμματα": "προγραμ", "προγραμματων": "προγραμ",
+        "πολη": "πολη", "ψωμι": "ψωμι",       # under 5 letters: unchanged
+        "web": "web", "react": "react",      # not Greek: unchanged
+        "seo2": "seo2", "ψωμι2": "ψωμι2",    # mixed letters and digits: unchanged
+    }
+    df = spark.createDataFrame([(w,) for w in words], ["w"])
+    assert {r.w: r.s for r in df.select("w", stem("w").alias("s")).collect()} == words
+
+
+def test_stem_words_stems_each_word_of_a_phrase(spark):
+    df = spark.createDataFrame([("τηρηση βιβλιων",), ("tax filing",)], ["p"])
+    assert [r[0] for r in df.select(stem_words("p")).collect()] == ["τηρησ βιβλ", "tax filing"]
+
+
+def test_stemming_can_be_turned_off(spark):
+    df = spark.createDataFrame([row(description="ιστοσελίδων")], PROFILE_SCHEMA)
+    assert add_tokens(df, stem_greek=False).first().tokens == ["ιστοσελιδων"]
 
 
 def test_own_name_tokens_dropped_but_other_names_kept(spark):
