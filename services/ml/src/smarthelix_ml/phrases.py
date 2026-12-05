@@ -70,6 +70,8 @@ VISITOR_SECTORS = ("tourism", "hospitality")
 #   companies by definition (founded in the last three years).
 # - "No website" weighs 0.5, not 0.8: OpenStreetMap and ΓΕΜΗ often just leave the field
 #   empty, so it fired for 4,124 businesses and is the weakest of the signals.
+# - "No website" needs a sector or services: an OSM chain record (one profile per brand, e.g.
+#   ΔΕΗ) holds only the brand, so it has no website on purpose, not because it lacks one.
 INFERRED_RULES: list[tuple[str, str, float, list[tuple[str, str]]]] = [
     ("young_entrepreneur", "new business (young entrepreneur)", 0.8, [BOOKKEEPING, TAX_FILING, LEGAL_SUPPORT]),
     ("no_website", "no website listed", 0.5, [WEBSITE_DEVELOPMENT]),
