@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "typecheck": "tsc && tsc -p e2e",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "report": "node scripts/report.mjs"
   },
   "dependencies": {
     "@smarthelix/shared": "workspace:*",
@@ -22,6 +23,7 @@
     "@types/node": "22.20.5",
     "@types/react": "~19.2.0",
     "@types/react-dom": "~19.2.0",
+    "marked": "15.0.12",
     "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
