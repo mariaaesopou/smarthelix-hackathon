@@ -372,10 +372,6 @@ up, seed loaded and synced):
 MSYS_NO_PATHCONV=1 docker compose --profile tools run --rm -w /repo/services/ml/src pipeline python -m smarthelix_ml.evaluate
 ```
 
-Still open: the team rates the 30 matches in `docs/report/ml-rating-sample.csv`
-(2 good, 1 partly, 0 bad, each in their own copy); the next `evaluate` adds the
-human-rated section.
-
 ## Benchmark
 
 Exact search vs LSH in Spark on 1M vectors; plan in
@@ -448,15 +444,9 @@ The exact top 10 of each query, the answer key LSH is graded against, comes from
 | Role | Person | Owns |
 |---|---|---|
 | 1 · Pipeline and worker | George ([@GTRIANTAF](https://github.com/GTRIANTAF)) | Worker queues and launcher, the sweep that starts ML after syncs, Spark job runner, cross-source dedup, mock sources, live sources (Freelancer.com, OpenStreetMap, ΓΕΜΗ), benchmark data |
-| 2 · Machine learning | Mario ([@marioskoukoutsis](https://github.com/marioskoukoutsis)) | Similarity, matchmaking (with inferred needs), clustering, evaluation, LSH benchmark and charts, ML report |
+| 2 · Machine learning | Marios ([@marioskoukoutsis](https://github.com/marioskoukoutsis)) | Similarity, matchmaking (with inferred needs), clustering, evaluation, LSH benchmark and charts, ML report |
 | 3 · Back-end, DB, connectors and infra | Maria ([@mariaaesopou](https://github.com/mariaaesopou)) | Repository and Compose, database and ER diagram, shared schemas, API and search, mock-source connectors and ETL, partial sync, API docs, CI, README |
 | 4 · Front-end | Taxiarchis ([@TaxiarchisVaxevanis](https://github.com/TaxiarchisVaxevanis)) | React web app: search, filters, profile page, recommendations, overview page, end-to-end tests |
-
-## Contributing
-
-- `main` is protected: work on your branch (`backend`, `pipeline-spark`, `ml`,
-  `frontend`) and open a pull request; it needs 1 approval. CI runs on every pull
-  request: do not merge one with a red check.
 - Merge pull requests with "Create a merge commit". Before opening one, merge `main` into
   your branch so CI tests what will land.
 - Force pushes to `main` and deleting it are blocked.
