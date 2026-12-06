@@ -82,30 +82,33 @@ on real listings.
 | Feature | Measure | Random | Same sector | Needs rule (SQL) | Ours |
 |---|---|---|---|---|---|
 | Similar profiles | top 10 from the same field | 9.7% | 85.4% | – | 97.5% |
-| Potential partners | top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% |
-| Clusters | NMI against the true fields | 0.009 | 0.774 | – | 0.999 |
+| Potential partners | top 10 from a needed field | 26.3% | 6.1% | 90.9% | 95.9% |
+| Clusters | NMI against the true fields | 0.009 | 0.774 | – | 0.997 |
 
 - **Similar profiles.** The sector code is a strong baseline; the text adds 12 points because
   some fields share a code and 9% of profiles have none.
 - **Potential partners.** A business rarely needs its own sector, so same-sector partners do
   worse than random. The fair opponent is the simple rule our dev seed used (the profiles that
-  offer most of A's needs): ours beats it by 3.6 points.
-- **Clusters.** Silhouette picks k = 10 (0.230), matching the ten fields, with labels such as
-  "finance · consulting · funding". All five sets of random starts give 0.999. (Before the
-  vocabulary was sorted, one set gave 0.997: KMeans can tip on tiny numeric changes.)
+  offer most of A's needs): ours beats it by 5 points. These are profiles that state needs; the
+  90 that state none get inferred needs, and 75% of their top-10 partners are from a needed
+  field, a loose check since the rules were not written from the generator.
+- **Clusters.** Silhouette picks k = 10 (0.231), matching the ten fields, with labels such as
+  "finance · consulting · funding". Four of five sets of random starts give k = 10 and NMI
+  0.997–0.999; the fifth picks k = 11 (silhouette 0.229 against 0.231) and gives 0.984, a
+  reminder that KMeans can tip on small differences.
 
 **Robustness.** The same settings on three freshly generated data sets (seeds never used for
 tuning), and on the seed with typos (two neighbouring letters swapped) in 10% or 30% of words:
 
 | Data | Similar profiles | Potential partners | Clusters: NMI |
 |---|---|---|---|
-| Seed, as tuned | 97.5% | 94.5% | 0.999 |
-| Fresh seeds 1–3 | 97.0–97.4% | 93.0–93.9% | 0.985–0.997 |
-| 10% typos | 96.9% | 92.5% | 0.997 |
-| 30% typos | 95.2% | 91.9% | 0.964 |
+| Seed, as tuned | 97.5% | 95.9% | 0.997 |
+| Fresh seeds 1–3 | 97.0–97.5% | 94.7–95.3% | 0.997–1.000 |
+| 10% typos | 96.9% | 94.3% | 0.997 |
+| 30% typos | 95.3% | 92.3% | 0.938 |
 
 Fresh data costs about one point, so the settings were not fitted to one draw. Typos hardly
-move the rankings, but a misspelt need matches no offer (164 more profiles get no partner at
+move the rankings, but a misspelt need matches no offer (163 more profiles get no partner at
 10%). **Limits:** TF-IDF matches identical words only, so Greek-only and English-only
 profiles rarely match (multilingual embeddings would fix this), and misspelt needs need fuzzy
 matching.

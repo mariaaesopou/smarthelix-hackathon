@@ -131,9 +131,14 @@ def build(profiles_spark, truth: pd.DataFrame | None, cluster_settings: dict | N
         out += ["No labels: examples are chosen by score only (highest and lowest), without ✓/✗.", ""]
 
     # ---------------------------------------------------------------- summary
+    # Stated and inferred needs are counted apart, as in evaluate.py: needs are inferred only for
+    # profiles that state none, so mixing them would count more profiles than state needs.
+    guessed = par["inferred_from"].map(len) > 0
     rows = [("Similar profiles", "neighbours per profile (stored)", f"{sim.groupby('profile_id').size().mean():.1f}"),
             ("Potential partners", "profiles with needs that get a partner",
-             f"{par.profile_id.nunique()} of {int((info['needs'].map(len) > 0).sum())}"),
+             f"{par[~guessed].profile_id.nunique()} of {int((info['needs'].map(len) > 0).sum())}"),
+            ("Potential partners", "profiles without needs that get a partner from inferred needs",
+             f"{par[guessed].profile_id.nunique()}"),
             ("Clusters", "k chosen by silhouette", f"{clu.k} (silhouette {clu.silhouette:.3f})")]
     if labelled:
         sim["ok"] = [field(a) == field(b) if field(a) and field(b) else np.nan for a, b in zip(sim.profile_id, sim.similar_id)]
@@ -144,7 +149,9 @@ def build(profiles_spark, truth: pd.DataFrame | None, cluster_settings: dict | N
         nmi, ari = nmi_ari(lab["archetype"], lab["cluster_id"])
         purity = lab.groupby("cluster_id")["archetype"].agg(lambda x: x.value_counts().iloc[0]).sum() / len(lab)
         rows += [("Similar profiles", "top-10 neighbours from the same field", f"{top10(sim):.1%}"),
-                 ("Potential partners", "top-10 partners from a field the profile needs", f"{top10(par):.1%}"),
+                 ("Potential partners", "top-10 partners from a field the profile needs", f"{top10(par[~guessed]):.1%}"),
+                 ("Potential partners", "the same, for inferred needs (a loose check)",
+                  f"{top10(par[guessed]):.1%}" if guessed.any() else "–"),
                  ("Clusters", "NMI / ARI / purity vs the true fields", f"{nmi:.3f} / {ari:.3f} / {purity:.1%}")]
     out += ["## Summary", "", _table(pd.DataFrame(rows, columns=["Feature", "Measure", "Value"])), ""]
 

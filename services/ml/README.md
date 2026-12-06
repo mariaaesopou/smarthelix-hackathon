@@ -226,14 +226,17 @@ Results on the synced seed (2,050 profiles, fingerprint `5f636e22aa26`):
 
 | | Random | Same sector | Needs rule (SQL) | Ours | Fresh seeds 1–3 |
 |---|---|---|---|---|---|
-| Similar: top 10 from the same field | 9.7% | 85.4% | – | 97.5% | 97.0–97.4% |
-| Partners: top 10 from a needed field | 26.3% | 6.1% | 90.9% | 94.5% | 93.0–93.9% |
-| Clusters: NMI | 0.009 | 0.774 | – | 0.999 | 0.985–0.997 |
+| Similar: top 10 from the same field | 9.7% | 85.4% | – | 97.5% | 97.0–97.5% |
+| Partners: top 10 from a needed field | 26.3% | 6.1% | 90.9% | 95.9% | 94.7–95.3% |
+| Clusters: NMI | 0.009 | 0.774 | – | 0.997 | 0.997–1.000 |
 
-All 5 sets of random starts give NMI 0.999 (purity 100.0%). Before the vocabulary was
-sorted, one set gave 0.997 (99.9%), a reminder that KMeans can tip on tiny numeric changes. At 10% and 30% typos, similar profiles fall to 96.9% and 95.2% and
-partners to 92.5% and 91.9%. Profiles with a partner fall from 1,832 to 1,668 and 1,489,
-because a misspelt need matches no offer.
+Partners are judged on profiles that state needs; the 90 that state none get inferred needs,
+and 75.0% of their top-10 partners are from a needed field (a loose check: the rules were not
+written from `NEED_LINKS`). Four of 5 sets of random starts give k=10 and NMI 0.997–0.999;
+the fifth picks k=11 (silhouette 0.229 against 0.231) and gives 0.984, a reminder that
+KMeans can tip on small differences. At 10% and 30% typos, similar profiles fall to 96.9%
+and 95.3% and partners to 94.3% and 92.3%. Profiles with a partner fall from 1,832 to 1,669
+and 1,493, because a misspelt need matches no offer.
 
 ## LSH benchmark: ground truth (day 8)
 
