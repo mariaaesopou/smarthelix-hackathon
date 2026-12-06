@@ -57,7 +57,7 @@ stays the one Spark computed.
 - **Partners:** the needs this partner offers and the ones it does not, the two small boosts
   (same region, different kind of business), and, for guessed needs, that the score is
   weighed down, and that a provider offering many other things scores lower, so focused
-  providers come first. This matches the formula exactly.
+  providers come first. These are the parts the formula adds up, shown without their weights.
 - **Clients:** the same score seen from the freelancer's side: the client's needs this
   freelancer offers, and the same two boosts.
 - **Similar profiles:** the skills and the words both profiles use (the other profile's
