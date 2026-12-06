@@ -97,6 +97,15 @@ def test_surface_forms_pick_the_most_common_accented_spelling(spark):
     assert forms["ιστοσελιδ"] == "ιστοσελίδων"  # keyed by the stem the vocabulary uses
 
 
+def test_surface_forms_prefer_accents_over_capitals_without_them(spark):
+    # ΓΕΜΗ writes in capitals, which have no accents in Greek: three of them must not
+    # outvote the one accented spelling. A word only ever written in capitals stays as it is.
+    rows = [profile(f"g{i}", ["ΥΠΗΡΕΣΙΕΣ", "ΕΜΠΟΡΙΟ"]) for i in range(3)] + [profile("a", ["υπηρεσίες"])]
+    forms = surface_forms(spark.createDataFrame(rows, PROFILE_SCHEMA))
+    assert "υπηρεσίες" in forms.values() and "υπηρεσιες" not in forms.values()
+    assert "εμποριο" in forms.values()
+
+
 def test_k_range_is_capped_by_the_number_of_profiles(spark):
     rows = [profile(f"b{i}", BAKERY) for i in range(2)] + [profile(f"w{i}", WEB) for i in range(2)]
     r = cluster_profiles(spark.createDataFrame(rows, PROFILE_SCHEMA), k_range=(2, 12), n_init=1, min_df=1)

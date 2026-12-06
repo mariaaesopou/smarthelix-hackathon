@@ -69,7 +69,7 @@ from pyspark.ml.functions import vector_to_array
 from pyspark.sql import DataFrame, functions as F
 
 from .features import DEFAULT_MIN_DF, build_features, vocabulary
-from .preprocess import DEFAULT_TEXT_COLUMNS, SPLIT_PATTERN, normalize, preprocess, stem
+from .preprocess import DEFAULT_TEXT_COLUMNS, GREEK_ACCENTS, SPLIT_PATTERN, normalize, preprocess, stem
 from .schema import to_profile_frame
 
 K_RANGE = (4, 20)
@@ -107,12 +107,19 @@ def add_sector_tokens(df: DataFrame, weight: int = SECTOR_WEIGHT) -> DataFrame:
 
 
 def surface_forms(df: DataFrame, text_columns=DEFAULT_TEXT_COLUMNS) -> dict[str, str]:
-    """Normalised, stemmed word -> its most common lowercase spelling in the profiles (accents kept)."""
+    """Normalised, stemmed word -> how a label shows it: lowercase, accents kept.
+
+    A spelling with Greek accents wins over one without, then the most common one. ΓΕΜΗ
+    writes in capitals, and Greek capitals carry no accents, so lowercased they read
+    "υπηρεσιες"; counted alone, those would outvote the accented "υπηρεσίες" of the other
+    sources. The final ς is not an accent: a capital word lowercases to a plain σ ending.
+    """
     text = F.concat_ws(" ", *[F.array_join(c, " ") if dict(df.dtypes)[c].startswith("array") else F.col(c)
                               for c in text_columns])
     words = df.select(F.explode(F.split(F.lower(text), SPLIT_PATTERN)).alias("surface")).where(F.length("surface") >= 2)
-    counted = words.groupBy(stem(normalize("surface")).alias("key"), "surface").count()
-    best = counted.groupBy("key").agg(F.max(F.struct("count", "surface")).alias("top"))
+    counted = words.groupBy(stem(normalize("surface")).alias("key"), "surface").count() \
+        .withColumn("accented", F.col("surface").rlike(f"[{GREEK_ACCENTS}]"))
+    best = counted.groupBy("key").agg(F.max(F.struct("accented", "count", "surface")).alias("top"))
     return {r["key"]: r["top"]["surface"] for r in best.collect()}
 
 

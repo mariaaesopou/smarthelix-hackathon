@@ -35,6 +35,8 @@ from . import stopwords
 # Lowercase accented Greek -> plain. Applied after lower(), so capitals are covered.
 _ACCENTED = "άέήίόύώϊϋΐΰς"
 _PLAIN = "αεηιουωιυιυσ"
+# The accented letters alone, without the final sigma (which is a letter form, not an accent).
+GREEK_ACCENTS = _ACCENTED.replace("ς", "")
 
 # Split on runs of anything that is not a Unicode letter or digit.
 SPLIT_PATTERN = r"[^\p{L}\p{N}]+"
