@@ -89,8 +89,9 @@ KINDS: dict[str, tuple[str | None, list[str]]] = {
 
 
 # Words that only say what a business is or does, accents and final sigma folded as clean.normalise
-# does. A word of 5+ letters also stands for every word that starts with it (λογιστ: λογιστής,
-# λογιστικό, λογιστικά); a shorter one only for itself. A name is generic when EVERY word is one of
+# does. A Greek word of 5+ letters also stands for every word that starts with it (λογιστ: λογιστής,
+# λογιστικό, λογιστικά); a shorter one, and every Latin one, only for itself (and its plural: a prefix
+# would drop the brands "Consultech", "Designature" and "TravelIdea"). A name is generic when EVERY word is one of
 # these, a word of the business's own kind or a stopword: "Λογιστικό-φοροτεχνικό γραφείο" is,
 # "Λογιστικό γραφείο Παπαδόπουλος" is not (a surname tells it apart). A number is not generic
 # either: "2 architects" is a name, and skipping a real business costs more than keeping a bare one.
@@ -102,7 +103,7 @@ GENERIC_WORDS = frozenset(
      "accountant accounting accounts tax taxes advisor adviser consult office law legal lawyer attorney "
      "architect engineer insurance agency estate real travel courier photograph design studio service "
      "company workshop shop").split())
-GENERIC_PREFIXES = tuple(w for w in GENERIC_WORDS if len(w) >= 5)
+GENERIC_PREFIXES = tuple(w for w in GENERIC_WORDS if len(w) >= 5 and not w.isascii())
 GENERIC_STOPWORDS = frozenset("και του της των το τα η ο οι στο στη στην για με απο σε and the of for".split())
 # Legal forms say nothing about the business ("Λογιστικό γραφείο ΟΕ"). Dotted ones ("Ο.Ε.") fold to
 # single letters first, which the pattern below joins back into "οε".
@@ -111,6 +112,8 @@ _SPLIT_LETTERS = re.compile(r"\b(\w) (?=\w\b)")
 
 
 def is_generic_word(word: str) -> bool:
+    if word.isascii():
+        return word in GENERIC_WORDS or word.removesuffix("es") in GENERIC_WORDS or word.removesuffix("s") in GENERIC_WORDS
     return word in GENERIC_WORDS or word.startswith(GENERIC_PREFIXES)
 
 
