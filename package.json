@@ -8,6 +8,7 @@
     "generate:py": "docker compose --profile tools run --rm codegen-py",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
+    "report": "pnpm --filter @smarthelix/web report",
     "db:migrate": "docker compose run --rm migrate",
     "db:seed": "docker compose exec -T postgres bash /seeds/load.sh",
     "db:test": "docker compose exec -T postgres bash /dbtests/run.sh /dbtests/schema.sql",
