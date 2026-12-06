@@ -50,6 +50,8 @@ SECTORS = {
     "data entry & admin": "consulting",
     "business, accounting, human resources & legal": "consulting",
     "freight, shipping & transportation": "logistics",
+    "health & medicine": "health",
+    "engineering & science": "consulting",  # ΓΕΜΗ files engineering (71) and research (72) there
     "trades & services": "crafts",
     "product sourcing & manufacturing": "retail",
     "jobs for anyone": None,  # says nothing about the sector
