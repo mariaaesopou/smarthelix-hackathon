@@ -227,7 +227,7 @@ def test_only_the_brand_tags_are_kept_not_the_operator():
     "Γραφείο Μηχανικών και Αρχιτεκτόνων", "Accounting office", "Law Office", "Accountant",
     "Κτηματομεσιτικό γραφείο", "Συμβολαιογραφείο", "Φούρνος", "Ταχυμεταφορές",
     "Λογιστικό γραφείο ΟΕ", "Τεχνική Εταιρεία ΑΕ", "Λογιστικό γραφείο Ο.Ε.", "Λογιστικό γραφείο Ι.Κ.Ε.",
-    "Μεσιτικό γραφείο", "Δικηγορικό γραφείο", "Ταξιδιωτικό γραφείο",
+    "Μεσιτικό γραφείο", "Δικηγορικό γραφείο", "Ταξιδιωτικό γραφείο", "Architects", "Law Offices",
 ])
 def test_a_name_that_only_says_what_the_business_is_is_skipped(name):
     mapped = OsmConnector(get=None).map(pick(branch(8, name=name, office="accountant")))
@@ -237,6 +237,7 @@ def test_a_name_that_only_says_what_the_business_is_is_skipped(name):
 @pytest.mark.parametrize("name", [
     "Λογιστικό γραφείο Παπαδόπουλος",   # a surname tells it apart
     "Άλφα Λογιστική", "Alpha Accounting", "Τεχνική Εταιρεία Κρήτης", "Taxi Express",
+    "Consultech", "Designature", "TravelIdea",   # a brand that merely starts with a generic word
     "2 architects", "Λογιστικό γραφείο 2",   # a number tells it apart
     "Λογιστικό γραφείο Παπαδόπουλος ΟΕ", "Alpha ΙΚΕ", "Φούρνος Καλαμάτας",   # a legal form tells nothing
 ])
