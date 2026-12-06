@@ -489,6 +489,7 @@ function PartnerWhy({open, item}: {open: Profile; item: Recommendation}) {
         <>
             <p className="score-why-text">
                 Mostly how much of what {open.name} is looking for this profile offers. Rarer needs count for more.
+                A profile that also offers many other things scores a little lower, so focused providers come first.
             </p>
             {guessedBy.length > 0 && (
                 <p className="score-why-suggested">
@@ -535,7 +536,8 @@ function ClientWhy({open, item}: {open: Profile; item: Recommendation}) {
         <>
             <p className="score-why-text">
                 Mostly how much of what {client} is looking for {open.name} offers. Rarer needs count for more. The
-                same score as {open.name} has in {client}'s potential partners.
+                more other things {open.name} offers, the lower the score, because the score is spread over
+                everything it offers. The same score as {open.name} has in {client}'s potential partners.
             </p>
             {guessedBy.length > 0 && (
                 <p className="score-why-suggested">
