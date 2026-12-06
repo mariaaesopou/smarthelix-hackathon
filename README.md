@@ -323,8 +323,8 @@ Full write-up: [docs/report/ml.md](docs/report/ml.md); numbers in
 | Feature | Measure | Random | Same sector | Ours |
 |---|---|---|---|---|
 | Similar profiles | top 10 from the same field | 9.7% | 85.4% | 97.5% |
-| Potential partners | top 10 from a needed field | 26.3% | 6.1% | 94.5% |
-| Clusters | NMI against the true fields | 0.009 | 0.774 | 0.999 |
+| Potential partners | top 10 from a needed field | 26.3% | 6.1% | 95.9% |
+| Clusters | NMI against the true fields | 0.009 | 0.774 | 0.997 |
 
 The seed's fields come from our own generator, so these show how well the models recover
 what was planted, not quality on real listings. To measure again (about 20 minutes, stack
