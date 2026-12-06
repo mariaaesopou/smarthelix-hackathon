@@ -53,7 +53,8 @@ COMPANY_URL = "https://publicity.businessportal.gr/company/"
 PAGE_SIZE = 200  # the API's maximum per request
 MAX_COMPANIES = 2000
 PAUSE_S = 1.6  # 40 requests a minute at most
-TIMEOUT_S = 120  # the sorted search is slow and varies with load (27 minutes for 2000 companies once), whatever its size
+TIMEOUT_S = 120  # per request: one sorted search is slow and varies with load, whatever its size
+# (the 10 pages of a default 2000 run took 27 minutes in all on 5 Dec 2026, one 200 page 5 seconds on 6 Dec)
 YOUNG_YEARS = 3
 MAX_ACTIVITY_SERVICES = 5  # the main activity and the first few others; the rest is noise for matching
 MAX_DESCRIPTION_CHARS = 300
