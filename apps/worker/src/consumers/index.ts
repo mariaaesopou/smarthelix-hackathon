@@ -12,7 +12,7 @@ async function runJob(job: string, args: string[], timeoutMs: number, signal?: A
   throwUnlessOk(await runPipelineJob(job, args, { timeoutMs, signal }));
 }
 
-// 20 minutes: a capped ΓΕΜΗ run takes about 7 (its search answers in ~40 s a page) plus
+// 20 minutes: a capped ΓΕΜΗ run of 200 takes a few at most (a default 2000 run took 27 when last measured, so it can time out once and resume from its page) plus
 // resolution, so 10 left little room on a slow day. A run stopped here resumes from its cursor.
 export const processEtl = (job: Job<EtlJobData>, _token?: string, signal?: AbortSignal) =>
   runJob("etl", etlArgs(job.data), 20 * MINUTE, signal);

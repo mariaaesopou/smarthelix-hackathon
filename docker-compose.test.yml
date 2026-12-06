@@ -1,0 +1,14 @@
+# Used by `make test`, together with docker-compose.yml, in its own compose project.
+# No published ports, so the test stack can run next to the demo stack without a port clash.
+# `!override` needs Docker Compose 2.24 or newer.
+services:
+  postgres:
+    ports: !override []
+  redis:
+    ports: !override []
+  api:
+    ports: !override []
+  web:
+    ports: !override []
+  mock-sources:
+    ports: !override []

@@ -13,11 +13,15 @@ export MSYS_NO_PATHCONV=1
 COMPOSE  = docker compose
 PIPELINE = $(COMPOSE) --profile tools run --rm pipeline python -m pipeline
 
-# Companies per GEMI import. The default of 2000 takes about 30 minutes.
+# Companies per GEMI import. The default of 2000 took 27 minutes on 5 Dec (26:58 and 26:46), but the
+# API speed varies: 200 companies took 5 seconds on 6 Dec. 200 is plenty for a demo.
 GEMI_MAX ?= 200
 
 .DEFAULT_GOAL := help
-.PHONY: help up down restart logs ps seed sync live live-freelancer live-osm live-gemi ml ml-force demo test reset
+.PHONY: help up down restart logs ps seed sync live live-freelancer live-osm live-gemi ml ml-force demo test test-clean reset
+
+# demo and restart depend on their steps running one after the other, so make -j must not reorder them.
+.NOTPARALLEL:
 
 help:
 	@echo make up            build and start everything
@@ -30,7 +34,7 @@ help:
 	@echo make live          import Freelancer, OpenStreetMap and GEMI, all real data
 	@echo make ml            compute similar profiles, partners and clusters
 	@echo make demo          everything above, from an empty machine
-	@echo make test          run the pipeline tests, never on demo data
+	@echo make test          run the pipeline tests in their own project, demo data untouched
 	@echo make reset CONFIRM=yes   delete ALL data and containers
 
 up:
@@ -81,10 +85,22 @@ demo: up seed sync live-freelancer live-osm
 	-$(MAKE) live-gemi
 	$(MAKE) ml
 
-# These tests write to the RUNNING database: do not run them on data you want to keep.
+# The tests run in their OWN compose project with their own empty database, so they can never touch
+# the demo data. docker-compose.test.yml drops the published ports, so this also works while the demo
+# stack is running (it needs Docker Compose 2.24 or newer, and a few GB of free memory).
+TEST = docker compose -p smarthelix-test -f docker-compose.yml -f docker-compose.test.yml
+
 test:
-	@echo Running against the running database. Do not do this on demo data.
-	$(COMPOSE) --profile tools run --rm pipeline python -m pytest -p no:cacheprovider -q
+	-$(TEST) down -v
+	$(TEST) up -d --build --wait postgres mock-sources
+	$(TEST) run --rm migrate
+	$(TEST) exec -T postgres bash /seeds/load.sh
+	$(TEST) --profile tools run --rm pipeline python -m pytest -p no:cacheprovider -q
+	$(TEST) down -v
+
+# If a test run stops half way, this removes its project. The next make test also starts clean.
+test-clean:
+	$(TEST) down -v
 
 # Deletes every volume, so the database is gone too. It asks for CONFIRM=yes.
 reset:

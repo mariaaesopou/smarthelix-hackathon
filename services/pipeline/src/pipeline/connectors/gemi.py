@@ -6,12 +6,14 @@
 Open data from the Κεντρική Υπηρεσία ΓΕΜΗ (opendata.businessportal.gr), read with a personal
 key. The key lives only in .env, never in the repository. The API allows 40 requests a minute,
 so the connector pauses between pages (and get_json honours Retry-After on a 429). The sorted
-search is slow (about 40 seconds a page), so pages are as large as allowed and wait up to 2 minutes.
+search is slow and its speed varies with the API's load, so pages are as large as allowed and wait up to 2
+minutes. Measured: 27 minutes for the default 2000 companies on 5 Dec 2026 (two full runs, 26:58 and 26:46),
+but a 200-company page took 5 seconds on 6 Dec.
 
 Newest first: ΓΕΜΗ numbers grow over time, so sorting by -arGemi gives the most recently
 registered companies first. A company founded in the last three years is a young_entrepreneur,
 an older one an sme. The registry holds about a million active companies, so a run stops at
-GEMI_MAX_COMPANIES (default 2000, about 7 minutes; 0 means no ceiling, which takes days).
+GEMI_MAX_COMPANIES (default 2000, 27 minutes when last measured but it varies; 0 means no ceiling, which takes days).
 
 Privacy (rules 2 and 29): pick() keeps only the fields in gemi-record.json before anything is
 validated. The `persons` list (partners and managers), the tax number, phone, fax, email and
@@ -51,7 +53,7 @@ COMPANY_URL = "https://publicity.businessportal.gr/company/"
 PAGE_SIZE = 200  # the API's maximum per request
 MAX_COMPANIES = 2000
 PAUSE_S = 1.6  # 40 requests a minute at most
-TIMEOUT_S = 120  # the sorted search takes about 40 seconds a page, whatever its size
+TIMEOUT_S = 120  # the sorted search is slow and varies with load (27 minutes for 2000 companies once), whatever its size
 YOUNG_YEARS = 3
 MAX_ACTIVITY_SERVICES = 5  # the main activity and the first few others; the rest is noise for matching
 MAX_DESCRIPTION_CHARS = 300
