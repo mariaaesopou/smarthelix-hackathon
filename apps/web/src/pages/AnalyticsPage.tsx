@@ -18,7 +18,7 @@ export default function AnalyticsPage() {
         <div className="analytics-page">
             <header className="analytics-head">
                 <h1>Who's in the directory</h1>
-                <p>Live profiles from both platforms; a business listed on both counts once. Select a bar to see its profiles.</p>
+                <p>Live profiles from every source; a business listed in more than one counts once. Select a bar to see its profiles.</p>
             </header>
 
             {error ? (
@@ -41,7 +41,7 @@ export default function AnalyticsPage() {
             ) : data.total === 0 ? (
                 <div className="card state-card">
                     <h2>No profiles yet</h2>
-                    <p>The directory fills up after the first sync from the two platforms. Run the sync, then come back here.</p>
+                    <p>The directory fills up after the first import from any source. Run a sync, then come back here.</p>
                 </div>
             ) : (
                 <>
@@ -63,7 +63,7 @@ export default function AnalyticsPage() {
                                 href={(v) => `/?source=${encodeURIComponent(v)}`}
                             />
                             <p className="analytics-note">
-                                A business listed on both platforms counts under each, so these add up to more than{" "}
+                                A business listed in more than one source counts under each, so these can add up to more than{" "}
                                 {num(data.total)}.
                             </p>
                         </div>
