@@ -32,27 +32,33 @@ source (architecture rule 3), and the human-rated sample of the ML evaluation.
 
 ## Quick start
 
-Needs Docker with Compose and Node 22+ with pnpm (see [Install](#install)).
+Needs only **Docker with Compose** and **make** (see [Install](#install)).
 
 ```bash
-pnpm install
-docker compose up --build -d --wait   # first build takes a few minutes
-pnpm db:seed                          # 2,000 synthetic profiles
+make up      # build and start everything (the first build takes a few minutes)
+make demo    # from an empty database: seed, import every source, compute the ML results
+make down    # stop everything; the data stays
+```
 
-# import both sources through the API (the worker runs the connectors)
+`make demo` takes about 15 minutes from an empty database (7,329 live profiles on a test
+run). Without a `GEMI_API_KEY` in `.env` only the ΓΕΜΗ import is skipped; the rest of the
+demo still loads. Then open http://localhost:5173 for the web app and
+http://localhost:3000/docs for the API reference. `make` on its own lists every command.
+
+The same steps by hand, through the API (the worker runs the connectors):
+
+```bash
+make up && make seed
 curl -X POST "http://localhost:3000/sync/source_a?mode=full"
 curl -X POST "http://localhost:3000/sync/source_b?mode=full"
-
-# optional: the live sources (real data; ΓΕΜΗ needs GEMI_API_KEY in .env, see Install)
-curl -X POST "http://localhost:3000/sync/freelancer?mode=full"
+curl -X POST "http://localhost:3000/sync/freelancer?mode=full"   # live sources: real data
 curl -X POST "http://localhost:3000/sync/osm"
-curl -X POST "http://localhost:3000/sync/gemi?mode=full"
+curl -X POST "http://localhost:3000/sync/gemi?mode=full"         # needs GEMI_API_KEY in .env
 ```
 
 Similar profiles, partners and clusters are computed by Spark by themselves about a
-minute after the last import (a few minutes of work). Then open http://localhost:5173 for
-the web app and http://localhost:3000/docs for the API reference. Each `POST /sync`
-answers with a run id; `GET /sync/runs/{id}` shows its progress and counts.
+minute after the last import (a few minutes of work). Each `POST /sync` answers with a run
+id; `GET /sync/runs/{id}` shows its progress and counts.
 
 ## Architecture
 
@@ -159,16 +165,22 @@ More: [architecture rules and schedule](docs/architecture.md),
 - **Docker with Compose** (Docker Desktop on Windows and macOS). Give Docker at least
   6 GB of memory: the worker is capped at 4 GB for Spark. The images take about 6 GB of
   disk.
-- **Node 22+ and pnpm 12.23.0** (`npm install -g pnpm@12.23.0`), for `pnpm` commands and
-  the API tests.
+- **make**, for the commands in [Run](#run):
+  - Windows: `winget install ezwinports.make --source winget`, then open a new terminal.
+    It works in Git Bash and in PowerShell.
+  - macOS: `xcode-select --install`. Linux: `sudo apt install make` (or your distribution's
+    package).
+- **Only for development:** Node 22+ and pnpm 12.23.0 (`npm install -g pnpm@12.23.0`), for
+  the `pnpm` commands, the API and web tests, and editor support. Running the project
+  does not need them.
 - **No local Python or Java is needed.** Every Python job, Spark included, runs in the
   worker image through `docker compose --profile tools run --rm pipeline ...`.
 
 ```bash
 git clone https://github.com/mariaaesopou/smarthelix-hackathon.git
 cd smarthelix-hackathon
-pnpm install
 cp .env.example .env      # optional: the defaults work as they are
+pnpm install              # only for development
 ```
 
 `.env.example` explains every variable. The database password there is a local
@@ -182,6 +194,22 @@ placeholder; never commit real secrets. `.env` is git-ignored, so it is the plac
   demo; more profiles make each ML batch slower.
 
 ## Run
+
+| Command | What it does |
+|---|---|
+| `make up` | Build and start everything, wait until it is healthy, print the addresses |
+| `make down` | Stop everything; the data stays |
+| `make demo` | From an empty database: `up`, `seed`, `sync`, Freelancer, OpenStreetMap, ΓΕΜΗ (200 companies), then `ml` |
+| `make seed` | Load the 2,000 synthetic profiles, unless they are already loaded |
+| `make sync` | Import the two mock sources (full) |
+| `make live` | Import Freelancer, OpenStreetMap and ΓΕΜΗ (real data). `make live GEMI_MAX=n` (also for `demo`) sets the ΓΕΜΗ companies per import, default 200, and wins over `GEMI_MAX_COMPANIES` in `.env` |
+| `make ml` | Compute what is out of date (`make ml-force`: everything) |
+| `make restart`, `make logs`, `make ps` | Restart, follow the logs, list the containers |
+| `make test` | The pipeline tests, in their own Compose project and database: demo data is never touched |
+| `make test-ml` | The ML tests (Spark), in the same isolated project, no database needed; about 8 minutes |
+| `make reset CONFIRM=yes` | Delete ALL data and containers |
+
+Without make, the same through Docker Compose:
 
 ```bash
 docker compose up --build       # or: pnpm dev
@@ -203,7 +231,7 @@ run `docker compose up --build` again.
 
 ```bash
 pnpm db:migrate     # apply new migrations
-pnpm db:seed        # load the synthetic profiles (safe to run again)
+pnpm db:seed        # load the synthetic profiles (same as make seed; skipped if already loaded)
 pnpm generate       # after editing packages/shared/schemas; commit the result
 
 # import a source: through the API (queued, the worker runs it) ...
@@ -213,11 +241,11 @@ pnpm etl:a --mode full
 pnpm etl:b --mode full
 pnpm etl:freelancer      # live sources: real data, minutes each
 pnpm etl:osm
-pnpm etl:gemi            # needs GEMI_API_KEY in .env; about 30 minutes at the default 2,000
+pnpm etl:gemi            # needs GEMI_API_KEY in .env; 27 minutes for the default 2,000 on 5 Dec
 GEMI_MAX_COMPANIES=200 pnpm etl:gemi   # a few minutes: set it low for a demo
 ```
 
-The ΓΕΜΗ API is slow (about 40 s a page), and the worker allows an import 20 minutes, so
+The ΓΕΜΗ API's speed varies a lot (from 5 s to about 40 s a page), and the worker allows an import 20 minutes, so
 a default `POST /sync/gemi` may time out and resume from its page. For a demo, put a low
 `GEMI_MAX_COMPANIES` in `.env`.
 
@@ -257,6 +285,8 @@ Details, parameters and status codes: [apps/api/README.md](apps/api/README.md).
 ## Tests and CI
 
 ```bash
+make test                               # pipeline tests in their own project (needs Compose 2.24+)
+make test-ml                            # ML tests (Spark), same isolated project, about 8 minutes
 pnpm typecheck
 pnpm --filter @smarthelix/shared test   # schemas against their examples
 pnpm --filter @smarthelix/api test      # API, on fixtures and on the database (stack running)
@@ -293,13 +323,21 @@ container logs when something fails. If the generated-types step fails, run
 
 ## Data and seeds
 
-`pnpm db:seed` loads, in order (all safe to run again):
+`make seed` (or `pnpm db:seed`) runs `db/seeds/load.sh`, which loads, in order:
 
 - `db/seeds/001_dev.sql`: 4 hand-written profiles with hand-made ML results.
 - `db/seeds/002_profiles.sql`: 2,000 generated profiles, plus 40 businesses planted in
   both sources to test dedup.
 - `db/seeds/003_dev_partners.sql`: hand-made partners, shown until the first Spark run
   replaces them.
+
+**The seeds are not safe to load twice.** On a database where they are already loaded and
+synced, they would add the 40 planted duplicate pairs (80 profiles) back as separate,
+unmerged profiles. So `load.sh` checks each file on its own and loads only the ones that
+are missing: 001 if its hand-made dev profile is absent, 002 if there are no seed records
+(ids like `a-seed-184`), 003 if its hand-made partners run is absent. A database with only
+live data gets all three; a load that stopped halfway gets the rest. To start again from
+nothing: `make reset CONFIRM=yes` (deletes ALL data), then `make up` and `make seed`.
 
 The sources themselves come from migrations, so a database without seeds still has
 all five (`source_a`, `source_b`, `freelancer`, `osm`, `gemi`). To regenerate the profiles and the mock-source data (the
@@ -391,6 +429,9 @@ The exact top 10 of each query, the answer key LSH is graded against, comes from
 |---|---|
 | `localhost` is slow on Windows (about 200 ms per request) | Use `127.0.0.1` instead: Windows tries IPv6 first |
 | Port 5432, 6379, 3000, 4000 or 5173 is already in use | Stop the other program, or the other Compose project using it |
+| `make: command not found` | Install make (see [Install](#install)), then open a new terminal |
+| `make seed` says "seed skipped" | The seeds are already loaded; to start over: `make reset CONFIRM=yes` |
+| `make demo` ends with an ML lock message or exit 75 | The worker started the ML results by itself after the imports and is still computing them; `make logs` shows it. Nothing to fix |
 | After `git pull` something behaves like the old version | `docker compose up --build`: the images hold the code (only `apps/web/src` is mounted) |
 | `/similar` or `/partners` return `[]`, or the cluster is `null` | Run the ML command above; a fresh database has no Spark results yet |
 | `POST /sync` answers 409 | A run of that source is already queued or running; the message names it |
