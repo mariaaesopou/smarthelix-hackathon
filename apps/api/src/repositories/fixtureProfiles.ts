@@ -74,6 +74,33 @@ export function createFixtureProfileRepository(
   const live = [...file.profiles].sort((a, b) =>
     completeness(b) - completeness(a) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
+  /**
+   * The partner rows read the other way round, the same steps as clientsSql: rows naming a
+   * profile merged into id count as id's, each client (as its survivor) keeps its best
+   * score, and the list goes best score first, then by id.
+   */
+  function clientsOf(id: string): Recommendation[] {
+    const best = new Map<string, FixtureRow & { client: Profile }>();
+    for (const [subjectId, rows] of Object.entries(file.partners)) {
+      const client = byId.get(file.merged[subjectId] ?? subjectId);
+      if (!client || client.id === id) continue;
+      for (const row of rows) {
+        if ((file.merged[row.id] ?? row.id) !== id) continue;
+        const seen = best.get(client.id);
+        if (!seen || row.score > seen.score) best.set(client.id, { ...row, client });
+      }
+    }
+    return [...best.values()]
+      .sort((a, b) => b.score - a.score || a.client.id.localeCompare(b.client.id))
+      .map((row, i) => ({
+        profile: toCard(row.client),
+        rank: i + 1,
+        score: row.score,
+        matched_needs: row.matched_needs ?? [],
+        inferred_from: row.inferred_from ?? [],
+      }));
+  }
+
   return {
     async search(f: SearchFilters): Promise<SearchResult> {
       const hits = live.filter((p) => matches(p, f));
@@ -120,6 +147,7 @@ export function createFixtureProfileRepository(
       const survivorId = file.merged[id];
       if (survivorId) return { kind: "merged", survivorId };
       if (!byId.has(id)) return { kind: "missing" };
+      if (kind === "clients") return { kind: "found", items: clientsOf(id).slice(0, limit) };
 
       // Rule 21, the same steps as the SQL: survivor for merged targets, drop
       // unknown targets and the profile itself, keep each target's best rank.

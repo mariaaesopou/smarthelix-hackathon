@@ -13,6 +13,7 @@ Through the web app the same routes are under `/api`, for example
 | `GET /profiles/{id}` | `Profile` (`profile.json`) | 307, 400, 404 |
 | `GET /profiles/{id}/similar` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
 | `GET /profiles/{id}/partners` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
+| `GET /profiles/{id}/clients` | `Recommendation[]` (`recommendation.json`) | 307, 400, 404 |
 | `GET /clusters` | `Cluster[]` (`cluster.json`) | — |
 | `GET /analytics` | `Analytics` (`analytics.json`) | — |
 | `GET /docs` | This reference as a Swagger page; the OpenAPI document is `/docs/json` | — |
@@ -68,6 +69,24 @@ never computes them, and a half-written run is never visible.
   ranks restart at 1 (architecture rule 21).
 - **307** for a merged id (`Location: ../{survivor}/similar`), **404** for an
   unknown or deleted one, **400** for a malformed id or limit.
+
+### `GET /profiles/{id}/clients`
+
+Potential clients: the profiles whose potential partners include this one. The same rows
+of `potential_partners` (current `matching` run) as `/partners`, read the other way round,
+so nothing new is computed and the score is the one the client's list has.
+
+- **200:** the same items as `/partners`. `matched_needs` are the client's needs that the
+  requested profile offers; `inferred_from` names the rules when the client states no needs
+  and they were guessed.
+- **Order:** best `score` first, then by id, and ranks restart at 1. Each client ranked its
+  own partners, so ranks from different lists cannot be compared; scores can (all 0–1, one
+  formula).
+- Rows that point at a profile merged into the requested one count as its own (a merge can
+  come after the ML run). A merged client is replaced by its survivor and keeps its best
+  score; deleted clients and the profile itself are dropped.
+- `limit`, 307, 404 and 400 as for `/partners`. The web shows this list on freelancers only,
+  as "Potential clients".
 
 `pnpm db:seed` loads hand-made partners (`db/seeds/003_dev_partners.sql`: a partner
 offers something the profile needs) until the first Spark run replaces them. The

@@ -13,7 +13,7 @@ export interface TrailProfile {
     region: string | null;
 }
 
-export type TrailVia = "similar" | "partners";
+export type TrailVia = "similar" | "partners" | "clients";
 
 // One stop on the way: a profile, and the panel of the previous stop it was opened from
 // (null for the listing we started from).
@@ -22,8 +22,8 @@ export interface TrailStep {
     via: TrailVia | null;
 }
 
-// The whole way from a listing to the open profile through "Similar profiles" and
-// "Potential partners": steps[0] is where we started, the last step is open now.
+// The whole way from a listing to the open profile through "Similar profiles", "Potential
+// partners" and "Potential clients": steps[0] is where we started, the last step is open now.
 export interface Trail {
     steps: TrailStep[];
 }
@@ -31,6 +31,7 @@ export interface Trail {
 const VIA_LABELS: Record<TrailVia, string> = {
     similar: "Similar profiles",
     partners: "Potential partners",
+    clients: "Potential clients",
 };
 
 export function trailCurrent(trail: Trail): TrailProfile {

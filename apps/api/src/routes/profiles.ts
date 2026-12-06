@@ -97,6 +97,9 @@ export function profileRoutes(service: ProfileService) {
     app.get("/profiles/:id/partners",
       { schema: recommendationSchema("Potential partners, from the current matching run") },
       controller.partners);
+    app.get("/profiles/:id/clients",
+      { schema: recommendationSchema("Potential clients: the profiles that list this one among their potential partners") },
+      controller.clients);
     app.get("/clusters", { schema: clustersSchema }, controller.clusters);
     app.get("/analytics", { schema: analyticsSchema }, controller.analytics);
   };

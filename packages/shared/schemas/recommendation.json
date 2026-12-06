@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "recommendation.json",
   "title": "Recommendation",
-  "description": "One item of GET /profiles/{id}/similar or GET /profiles/{id}/partners.",
+  "description": "One item of GET /profiles/{id}/similar, GET /profiles/{id}/partners or GET /profiles/{id}/clients.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -24,7 +24,7 @@
       "type": "number"
     },
     "matched_needs": {
-      "description": "Needs of the requested profile that this one offers. Empty for similar profiles.",
+      "description": "For partners, needs of the requested profile that this one offers; for clients, needs of this profile that the requested one offers. Empty for similar profiles.",
       "type": "array",
       "items": {
         "type": "string",
@@ -32,7 +32,7 @@
       }
     },
     "inferred_from": {
-      "description": "The rules that guessed matched_needs, in words, for example [\"no website listed\"], when the requested profile states no needs. Empty when the needs are the profile's own, and always empty for similar profiles.",
+      "description": "The rules that guessed matched_needs, in words, for example [\"no website listed\"], when the profile they are the needs of states none (the requested profile for partners, this one for clients). Empty when the needs are stated, and always empty for similar profiles.",
       "type": "array",
       "items": {
         "type": "string",

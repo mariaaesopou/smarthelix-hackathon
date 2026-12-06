@@ -31,6 +31,7 @@ describe("OpenAPI document", () => {
       "GET /health health 200 503",
       "GET /profiles profiles 200 400",
       "GET /profiles/{id} profiles 200 400 404",
+      "GET /profiles/{id}/clients profiles 200 400 404",
       "GET /profiles/{id}/partners profiles 200 400 404",
       "GET /profiles/{id}/similar profiles 200 400 404",
       "GET /sync/runs/{id} sync 200 400 404",

@@ -259,6 +259,32 @@ describe("profiles API on the database", { skip }, () => {
         [[rec.other, ["web development"], ["no website listed", "new business (young entrepreneur)"]]]);
     });
 
+    test("clients read the partner rows the other way round, on the real SQL", async () => {
+      // The subject lists "other" (the row above, score 1). Added here:
+      // - a deleted client of "other" (dropped) and one merged into "other" itself (dropped);
+      // - a client merged into the subject with a worse score (the subject keeps its best row);
+      // - "other" listing a profile merged into the subject (counts as the subject's client).
+      await client.query(
+        `INSERT INTO potential_partners (run_id, profile_id, partner_id, rank, score, reasons) VALUES
+           ($1, $2, $3, 1, 0.95, '{}'),
+           ($1, $4, $3, 1, 0.99, '{}'),
+           ($1, $5, $3, 1, 0.5, '{"matched_needs": ["pastry"]}'),
+           ($1, $3, $5, 1, 0.7, '{"matched_needs": ["γλυκά κατά παραγγελία"]}')`,
+        [rec.matchingRun, ids.deleted, rec.other, rec.mergedIntoOther, rec.mergedIntoLive]);
+
+      const ofOther = await list(`/profiles/${rec.other}/clients`);
+      assert.deepEqual(ofOther.map((r) => [r.rank, r.profile.id, r.score, r.matched_needs, r.inferred_from]),
+        [[1, ids.live, 1, ["web development"], ["no website listed", "new business (young entrepreneur)"]]]);
+      const ofLive = await list(`/profiles/${ids.live}/clients`);
+      assert.deepEqual(ofLive.map((r) => [r.rank, r.profile.id, r.score, r.matched_needs]),
+        [[1, rec.other, 0.7, ["γλυκά κατά παραγγελία"]]]);
+
+      const merged = await app.inject(`/profiles/${rec.mergedIntoLive}/clients`);
+      assert.equal(merged.statusCode, 307);
+      assert.equal(merged.headers.location, `../${ids.live}/clients`);
+      assert.equal((await app.inject(`/profiles/${ids.deleted}/clients`)).statusCode, 404);
+    });
+
     test("a profile without rows gets an empty list", async () => {
       assert.deepEqual(await list(`/profiles/${rec.other}/similar`), []);
     });

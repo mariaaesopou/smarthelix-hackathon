@@ -8,6 +8,7 @@ import { assertMatches } from "./helpers.ts";
 
 const BAKERY = "b0000000-0000-4000-8000-000000000001";
 const WEB_STUDIO = "b0000000-0000-4000-8000-000000000003";
+const UX_DESIGNER = "b0000000-0000-4000-8000-000000000004";
 const MERGED = "b0000000-0000-4000-8000-0000000000ff";
 
 describe("profiles API on fixtures", () => {
@@ -164,6 +165,21 @@ describe("profiles API on fixtures", () => {
     assert.equal(first.profile.id, WEB_STUDIO);
     assert.deepEqual(first.matched_needs, ["website development"]);
     assert.deepEqual(first.inferred_from, ["no website listed"]);
+  });
+
+  test("clients are the profiles that list this one as a partner, best score first", async () => {
+    // The UX designer lists the merged id, so it counts as the web studio's client too.
+    const items = await recommendations(`/profiles/${WEB_STUDIO}/clients`);
+    assert.deepEqual(items.map((r) => [r.rank, r.profile.id, r.score, r.matched_needs, r.inferred_from]), [
+      [1, BAKERY, 1, ["web development"], []],
+      [2, UX_DESIGNER, 1, ["web development"], []],
+      [3, "b0000000-0000-4000-8000-000000000002", 0.5, ["website development"], ["no website listed"]],
+    ]);
+    assert.equal((await recommendations(`/profiles/${WEB_STUDIO}/clients?limit=1`)).length, 1);
+    assert.deepEqual(await recommendations(`/profiles/${BAKERY}/clients`), []);
+    const merged = await app.inject(`/profiles/${MERGED}/clients`);
+    assert.equal(merged.statusCode, 307);
+    assert.equal(merged.headers.location, `../${WEB_STUDIO}/clients`);
   });
 
   test("limit caps the list; no rows gives an empty list", async () => {

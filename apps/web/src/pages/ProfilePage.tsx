@@ -1,11 +1,12 @@
 import {useEffect, useId, useRef, useState, type MouseEvent, type ReactNode} from "react";
 import {Link, useLocation, useNavigate, useOutletContext, useParams} from "react-router";
 import {sourceLabel, type Profile, type Recommendation} from "../api";
-import {partnerReasons, similarReasons} from "../components/scoreReasons";
+import {clientReasons, partnerReasons, similarReasons} from "../components/scoreReasons";
 import {CLOSENESS, closeness} from "../components/numbers";
 import {
     formatDate,
     initials,
+    useClients,
     usePartners,
     useProfile,
     useSimilarProfiles,
@@ -168,6 +169,18 @@ export default function ProfilePage() {
                 search={search}
                 onOpen={(target) => openRecommendation(target, profile, "partners")}
             />
+            {/* The partner lists read the other way round: who might hire this freelancer. */}
+            {profile.type === "freelancer" && (
+                <RecommendationsPanel
+                    id={profile.id}
+                    kind="clients"
+                    open={profile}
+                    title="Potential clients"
+                    empty="No profile has this one among its potential partners yet."
+                    search={search}
+                    onOpen={(target) => openRecommendation(target, profile, "clients")}
+                />
+            )}
 
             <footer className="detail-footer">
                 <span>
@@ -182,10 +195,10 @@ export default function ProfilePage() {
 // Shown at first; the rest behind "Show all".
 const SHOWN = 4;
 
-type Kind = "similar" | "partners";
+type Kind = "similar" | "partners" | "clients";
 
-// One list of ML recommendations: potential partners (with why each one matches) or
-// similar profiles. Each row opens that profile.
+// One list of ML recommendations: potential partners or clients (with why each one matches),
+// or similar profiles. Each row opens that profile.
 function RecommendationsPanel({
     id,
     kind,
@@ -205,7 +218,8 @@ function RecommendationsPanel({
     onOpen: (target: Recommendation["profile"]) => void;
 }) {
     // kind is fixed for each panel, so the same hook runs on every render.
-    const {items, failed, retry} = kind === "partners" ? usePartners(id) : useSimilarProfiles(id);
+    const {items, failed, retry} =
+        kind === "partners" ? usePartners(id) : kind === "clients" ? useClients(id) : useSimilarProfiles(id);
     const [showAll, setShowAll] = useState(false);
     // A different profile starts collapsed again.
     const [shownFor, setShownFor] = useState(id);
@@ -246,7 +260,7 @@ function RecommendationsPanel({
         const shown = showAll ? items : items.slice(0, SHOWN);
         body = (
             <>
-                <ul className={`similar-list${kind === "partners" ? " partner-list" : ""}`}>
+                <ul className={`similar-list${kind !== "similar" ? " partner-list" : ""}`}>
                     {shown.map((r) => (
                         <RecommendationItem key={r.profile.id} item={r} kind={kind} open={open} search={search} onOpen={onOpen} />
                     ))}
@@ -301,15 +315,16 @@ function RecommendationItem({
                         <TypePill type={p.type} />
                     </span>
                     <Meta sector={p.sector} region={p.region} />
-                    {/* Why this partner: the needs of the open profile that it offers. A need the
-                        profile does not state but a rule guessed is marked as a suggestion. */}
-                    {kind === "partners" && item.matched_needs.length > 0 && (
+                    {/* Why this partner: the needs of the open profile that it offers. Why this client:
+                        its needs that the open profile offers. A need that was not stated but
+                        guessed by a rule is marked as a suggestion. */}
+                    {kind !== "similar" && item.matched_needs.length > 0 && (
                         <span className="match-reason">
                             {guessedBy.length > 0 ? (
                                 <>
                                     <span
                                         className="suggested-badge"
-                                        title={`Not stated by this profile: guessed from ${guessedBy.map((rule) => `"${rule}"`).join(" and ")}`}
+                                        title={`Not stated by ${kind === "clients" ? p.name : "this profile"}: guessed from ${guessedBy.map((rule) => `"${rule}"`).join(" and ")}`}
                                     >
                                         Suggested
                                     </span>
@@ -322,7 +337,7 @@ function RecommendationItem({
                                 <>
                                     <Icon path="M20 6 9 17l-5-5" size={12} />
                                     <span>
-                                        Covers: <strong>{item.matched_needs.join(", ")}</strong>
+                                        {kind === "clients" ? "Needs" : "Covers"}: <strong>{item.matched_needs.join(", ")}</strong>
                                     </span>
                                 </>
                             )}
@@ -345,9 +360,9 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
     const popId = useId();
     const button = useRef<HTMLButtonElement>(null);
     const pct = Math.round(item.score * 100);
-    // A percentage for partners; a label for similar profiles, since thin or generated texts tie
+    // A percentage for partners and clients; a label for similar profiles, since thin or generated texts tie
     // at 100%, which would read as "identical business". The exact value is inside the window.
-    const shown = kind === "partners" ? `${pct}%` : closeness(item.score);
+    const shown = kind === "similar" ? closeness(item.score) : `${pct}%`;
     // Opened at least once: only then is the other profile loaded in full (see SimilarWhy).
     const [opened, setOpened] = useState(false);
 
@@ -404,7 +419,13 @@ function ScoreWhy({item, kind, open}: {item: Recommendation; kind: Kind; open: P
                     Why <strong>{shown}</strong>
                     {kind === "similar" && <span className="score-why-exact"> · {pct}% text similarity</span>}
                 </p>
-                {kind === "similar" ? <SimilarWhy open={open} item={item} opened={opened} /> : <PartnerWhy open={open} item={item} />}
+                {kind === "similar" ? (
+                    <SimilarWhy open={open} item={item} opened={opened} />
+                ) : kind === "partners" ? (
+                    <PartnerWhy open={open} item={item} />
+                ) : (
+                    <ClientWhy open={open} item={item} />
+                )}
             </div>
         </>
     );
@@ -500,16 +521,57 @@ function PartnerWhy({open, item}: {open: Profile; item: Recommendation}) {
                     </ul>
                 </div>
             )}
-            {(sameRegion || otherType) && (
+            <Boosts sameRegion={sameRegion} otherType={otherType} />
+        </>
+    );
+}
+
+// The same score as in the client's potential partners, explained from this profile's side.
+function ClientWhy({open, item}: {open: Profile; item: Recommendation}) {
+    const {offered, sameRegion, otherType} = clientReasons(open, item);
+    const client = item.profile.name;
+    const guessedBy = item.inferred_from;
+    return (
+        <>
+            <p className="score-why-text">
+                Mostly how much of what {client} is looking for {open.name} offers. Rarer needs count for more. The
+                same score as {open.name} has in {client}'s potential partners.
+            </p>
+            {guessedBy.length > 0 && (
+                <p className="score-why-suggested">
+                    <span className="suggested-badge">Suggested</span> {client} lists no needs, so these were guessed
+                    from: {guessedBy.join(", ")}. A guessed need counts for less than a stated one (half or four fifths,
+                    depending on the rule), so this score is lower than the same match on stated needs.
+                </p>
+            )}
+            {offered.length > 0 && (
                 <div className="score-why-group">
-                    <span className="score-why-label">Small extras</span>
+                    <span className="score-why-label">{guessedBy.length > 0 ? "Might need, and you offer" : "Needs, and you offer"}</span>
                     <ul className="score-why-list">
-                        {sameRegion && <li className="is-plus">+ Same region ({sameRegion})</li>}
-                        {otherType && <li className="is-plus">+ A different kind of business ({otherType})</li>}
+                        {offered.map((n) => (
+                            <li key={n} className="is-yes">
+                                <Icon path="M20 6 9 17l-5-5" size={12} /> {n}
+                            </li>
+                        ))}
                     </ul>
                 </div>
             )}
+            <Boosts sameRegion={sameRegion} otherType={otherType} />
         </>
+    );
+}
+
+// The two small boosts of the partner score; they work both ways.
+function Boosts({sameRegion, otherType}: {sameRegion: string | null; otherType: string | null}) {
+    if (!sameRegion && !otherType) return null;
+    return (
+        <div className="score-why-group">
+            <span className="score-why-label">Small extras</span>
+            <ul className="score-why-list">
+                {sameRegion && <li className="is-plus">+ Same region ({sameRegion})</li>}
+                {otherType && <li className="is-plus">+ A different kind of business ({otherType})</li>}
+            </ul>
+        </div>
     );
 }
 

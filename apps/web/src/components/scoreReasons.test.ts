@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import type {Profile, Recommendation} from "../api/types";
 import {CLOSENESS, closeness} from "./numbers";
-import {partnerReasons, similarReasons} from "./scoreReasons";
+import {clientReasons, partnerReasons, similarReasons} from "./scoreReasons";
 
 function profile(over: Partial<Profile>): Profile {
     return {
@@ -91,6 +91,15 @@ test("partners: the two boosts, same region and a different kind of business", (
 test("partners: no region on either side is not the same region", () => {
     const r = partnerReasons(profile({region: null}), partner(profile({id: "b", region: null})));
     assert.equal(r.sameRegion, null);
+});
+
+test("clients: the client's needs this profile offers, and the same two boosts seen from here", () => {
+    // The open profile is the freelancer; the client is an SME in the same region that needs bookkeeping.
+    const open = profile({type: "freelancer", region: "Crete", needs: ["office space"]});
+    const r = clientReasons(open, partner(profile({id: "b", type: "sme", region: "Crete"}), {matched_needs: ["bookkeeping"]}));
+    assert.deepEqual(r.offered, ["bookkeeping"]);   // never the open profile's own needs
+    assert.equal(r.sameRegion, "Crete");
+    assert.equal(r.otherType, "SME");
 });
 
 test("closeness labels change exactly at the exported thresholds", () => {

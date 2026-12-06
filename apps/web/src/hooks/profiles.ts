@@ -241,9 +241,9 @@ export function useProfile(id: string) {
     return {profile: cachedProfile(id), error: null, retry};
 }
 
-// Similar profiles or potential partners of one profile. Loads after the profile itself, so it
+// Similar profiles, potential partners or potential clients of one profile. Loads after the profile itself, so it
 // never holds up the detail card; an empty list means the ML job has not produced any yet.
-export function useRecommendations(id: string, kind: "similar" | "partners") {
+export function useRecommendations(id: string, kind: "similar" | "partners" | "clients") {
     const [state, setState] = useState<{id: string; items: Recommendation[] | null; failed: boolean}>({
         id,
         items: null,
@@ -254,7 +254,7 @@ export function useRecommendations(id: string, kind: "similar" | "partners") {
 
     useEffect(() => {
         let cancelled = false;
-        (kind === "similar" ? api.getSimilar(id) : api.getPartners(id))
+        (kind === "similar" ? api.getSimilar(id) : kind === "partners" ? api.getPartners(id) : api.getClients(id))
             .then((items) => {
                 if (!cancelled) setState({id, items, failed: false});
             })
@@ -283,6 +283,12 @@ export function useSimilarProfiles(id: string) {
 // Potential partners, with matched_needs: the needs of this profile each partner offers.
 export function usePartners(id: string) {
     return useRecommendations(id, "partners");
+}
+
+// Potential clients: the profiles whose partners include this one. matched_needs are the
+// client's needs that this profile offers.
+export function useClients(id: string) {
+    return useRecommendations(id, "clients");
 }
 
 // The clusters of the current run, loaded once per page load and shared by every caller.

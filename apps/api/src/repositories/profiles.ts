@@ -34,14 +34,18 @@ export type ProfileLookup =
   | { kind: "merged"; survivorId: string }
   | { kind: "missing" };
 
-/** similar: the similar_profiles table; partners: potential_partners. */
-export type RecommendationKind = "similar" | "partners";
+/**
+ * similar: the similar_profiles table; partners: potential_partners. clients reads
+ * potential_partners the other way round: the profiles that list this one as a partner.
+ */
+export type RecommendationKind = "similar" | "partners" | "clients";
 
 /**
  * Result of asking for a profile's recommendations. Items follow rule 21: a merged
  * target is replaced by its survivor, deleted targets and the profile itself are
  * dropped, each target appears once at its best rank, and ranks restart at 1.
- * No current ML run, or no rows, gives an empty list.
+ * No current ML run, or no rows, gives an empty list. Clients come from many lists, so
+ * their ranks are not comparable: they are ordered by score instead (see clientsSql).
  */
 export type RecommendationLookup =
   | { kind: "found"; items: Recommendation[] }

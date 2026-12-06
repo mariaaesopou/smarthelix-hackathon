@@ -66,6 +66,10 @@ export const httpClient: ApiClient = {
         getProfileJson<Recommendation[]>(
             `/profiles/${encodeURIComponent(id)}/partners${limit ? `?limit=${limit}` : ""}`,
         ),
+    getClients: (id, limit) =>
+        getProfileJson<Recommendation[]>(
+            `/profiles/${encodeURIComponent(id)}/clients${limit ? `?limit=${limit}` : ""}`,
+        ),
     getClusters: () => getJson<Cluster[]>("/clusters"),
     getAnalytics: () => getJson<Analytics>("/analytics"),
 };
