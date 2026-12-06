@@ -25,9 +25,10 @@ three things no single source gives:
 | Web app | Search, profile page with recommendations, overview of the directory, on desktop and phone | The web app |
 
 The whole project runs from a fresh clone with Docker only (`make up`, then `make demo`), and
-CI runs every test on every pull request. On the demo database it serves about 7,400 live
-profiles: 4,400 from OpenStreetMap, 955 from Freelancer.com, 2,084 from the two mock
-platforms, and up to 200 ΓΕΜΗ companies when a key is set.
+CI runs every test on every pull request. A fresh `make demo` on 6 December, without a ΓΕΜΗ
+key, loaded 7,218 profiles: 4,232 from OpenStreetMap, 937 from Freelancer.com and 2,084 from
+the two mock platforms, less 35 duplicates merged across sources. A ΓΕΜΗ key adds up to 200
+companies. The live sources change from day to day, so other runs differ by a few dozen.
 
 ## 3. Scope
 

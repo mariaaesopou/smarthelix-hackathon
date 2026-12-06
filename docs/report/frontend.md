@@ -78,7 +78,7 @@ region in the lightest shade.
 
 ![The Overview page](figures/ui-overview.png)
 
-*Figure 4. The Overview page on the demo database: 7,404 profiles from four sources.*
+*Figure 4. The Overview page during development, on an earlier run with 7,404 profiles.*
 
 ![The app on a phone](figures/ui-phone.png)
 
