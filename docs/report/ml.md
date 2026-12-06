@@ -56,6 +56,11 @@ score  = (base + 0.10 · [same region] + 0.05 · [different profile type]) / 1.1
   scores are spread over the providers, so one guess shared by thousands of profiles does
   not send them all to the same few.
 - **Every match carries `reasons`:** the matched needs in A's own words ("why this partner").
+- **Potential clients** read the same results the other way round: for a freelancer, the
+  profiles whose partner lists include them, best score first, with the same score and
+  reasons. No model runs for this, so the partner evaluation covers these pairs too. A
+  freelancer appears only where it ranks in a profile's top 20, so a provider that many
+  focused providers outrank has few or no clients listed.
 
 **Clusters.** KMeans with cosine distance on the same words, plus the sector code added as a
 word 3 times (tuned on the seed): the brief asks for clusters by "sector, content and
