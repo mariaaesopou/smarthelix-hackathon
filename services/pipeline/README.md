@@ -166,11 +166,13 @@ company founded in the last three years is a `young_entrepreneur`, an older one 
   commit it; `.env.example` has the empty line). A missing or refused key fails
   the run at once (exit 65) instead of retrying.
 - **Rate limit and speed.** 40 requests a minute: the connector pauses 1.6 s
-  between pages and honours Retry-After on a 429. The sorted search takes about
-  40 seconds a page whatever its size, so pages hold the maximum of 200.
-  `GEMI_MAX_COMPANIES` caps a run (default 2000, about 7 minutes; 0 means no
-  ceiling, which would take days for the ~1 million active companies). The worker
-  allows an import 20 minutes; one stopped earlier resumes from its page.
+  between pages and honours Retry-After on a 429. The sorted search is slow
+  whatever its size, so pages hold the maximum of 200. `GEMI_MAX_COMPANIES` caps a
+  run (default 2000: 27 minutes on 5 Dec 2026, two full runs at 26:58 and 26:46, but
+  a 200-company page took 5 seconds on 6 Dec, so it varies with the API's load; 0 means
+  no ceiling, which would take days for the ~1 million active companies; 200 takes a few
+  minutes at most, use it for a demo). The worker allows an import 20 minutes, so a slow
+  default 2000 run times out once and resumes from its page.
 - **Wrong address.** The search answers "no results" with an empty 404. A 404 on
   the first page, or one with an HTML page (a typo in `GEMI_API_URL`), fails the
   run instead of looking like an empty registry.
