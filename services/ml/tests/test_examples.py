@@ -1,3 +1,5 @@
+import re
+
 import pandas as pd
 import pytest
 
@@ -55,6 +57,21 @@ def test_document_with_labels_judges_matches_and_skips_unlabelled_profiles(spark
     assert "**Demo Web**" not in doc   # never picked as an example: it has no true field
     assert "top-10 neighbours from the same field" in doc
     assert "| 1.000 / 1.000 / 100.0% |" in doc   # the unlabelled profile does not count as a wrong cluster
+
+
+def test_summary_counts_stated_and_inferred_needs_apart(spark):
+    df, labels = profiles(spark)
+    extra = [dict(id=f"acc{i}", type="freelancer", name=f"Accountant {i}", description="", sector="finance",
+                  region="Attica", languages=[], skills=["accounting"], services=["bookkeeping"], needs=[])
+             for i in range(4)]  # offered by 4 profiles, so the default min_df keeps the phrase
+    extra.append(dict(id="young", type="young_entrepreneur", name="Young Shop", description="", sector="retail",
+                      region="Attica", languages=[], skills=["retail"], services=["gift shop"], needs=[]))
+    df = df.unionByName(spark.createDataFrame([tuple(p[c] for c in PROFILE_COLUMNS) for p in extra], PROFILE_SCHEMA))
+    doc = build(df, labels, cluster_settings=FAST)
+    got, total = map(int, re.search(r"\| profiles with needs that get a partner \| (\d+) of (\d+) \|", doc).groups())
+    assert total == 18 and got <= total   # the young entrepreneur states no needs, so it is not counted here
+    inferred = int(re.search(r"\| profiles without needs that get a partner from inferred needs \| (\d+) \|", doc).group(1))
+    assert inferred >= 1
 
 
 def test_document_without_labels_falls_back_to_scores(spark):
