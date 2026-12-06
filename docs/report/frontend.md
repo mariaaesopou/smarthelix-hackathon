@@ -33,7 +33,7 @@ explains why a similar profile is "Close".*
 
 A profile shows its type, sector, region and cluster, its skills, services and needs ("Looking
 for"), and a link to the page at its source. When a source gives no description, the page says
-so instead of leaving a gap. Below are the two kinds of recommendation from the ML section.
+so instead of leaving a gap. Below are the recommendations from the ML section.
 
 **Similar profiles** show a label (Very close from 90%, Close from 60%, Related below that)
 rather than a bare percentage. A good match often scores only around 50–60% text
@@ -44,18 +44,28 @@ rest of the top 10 are behind "Show all".
 ("Covers: website maintenance"). When the needs were guessed because the source states none,
 a "Suggested" badge says so, and its tooltip names the rule that guessed them.
 
+**Potential clients** appear on freelancer profiles only. They read the partner lists the
+other way round: the profiles that have this freelancer among their potential partners, that
+is, who might hire them ("Needs: web development"). No new ML runs for this: the API reads
+the same matching results, sorted by score, so the evaluation of partners covers these
+pairs too.
+
 **Why this score?** Pressing a label or a score opens a small window that explains it
 (Figure 3). It is worked out in the browser from the two profiles, with no new ML: the score
 stays the one Spark computed.
 
 - **Partners:** the needs this partner offers and the ones it does not, the two small boosts
   (same region, different kind of business), and, for guessed needs, that the score is
-  weighed down. This matches the formula exactly.
+  weighed down, and that a provider offering many other things scores lower, so focused
+  providers come first. This matches the formula exactly.
+- **Clients:** the same score seen from the freelancer's side: the client's needs this
+  freelancer offers, and the same two boosts.
 - **Similar profiles:** the skills and the words both profiles use (the other profile's
-  services are loaded when the window opens). This is a guide, and the window says so: the score also weighs every word by how rare it is and joins forms of a
-  Greek word, which a short list cannot show.
+  services are loaded when the window opens). This is a guide, and the window says so: the
+  score also weighs every word by how rare it is and joins forms of a Greek word, which a
+  short list cannot show.
 
-**Your path.** Opening a similar profile or a partner from a profile keeps a trail of the
+**Your path.** Opening a recommendation from a profile keeps a trail of the
 profiles visited, so a chain of recommendations can be followed and retraced in one click.
 
 ## 3. Overview
