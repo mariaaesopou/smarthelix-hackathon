@@ -347,18 +347,18 @@ export interface Profile {
 }
 
 /**
- * One item of GET /profiles/{id}/similar or GET /profiles/{id}/partners.
+ * One item of GET /profiles/{id}/similar, GET /profiles/{id}/partners or GET /profiles/{id}/clients.
  */
 export interface Recommendation {
   profile: ProfileCard;
   rank: number;
   score: number;
   /**
-   * Needs of the requested profile that this one offers. Empty for similar profiles.
+   * For partners, needs of the requested profile that this one offers; for clients, needs of this profile that the requested one offers. Empty for similar profiles.
    */
   matched_needs: string[];
   /**
-   * The rules that guessed matched_needs, in words, for example ["no website listed"], when the requested profile states no needs. Empty when the needs are the profile's own, and always empty for similar profiles.
+   * The rules that guessed matched_needs, in words, for example ["no website listed"], when the profile they are the needs of states none (the requested profile for partners, this one for clients). Empty when the needs are stated, and always empty for similar profiles.
    */
   inferred_from: string[];
 }

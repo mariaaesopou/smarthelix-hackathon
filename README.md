@@ -274,7 +274,7 @@ docker compose --profile tools run --rm pipeline python -m pipeline ml
 |---|---|
 | `GET /profiles` | Search (`q`, Greek or English) with filters (`type`, `sector`, `region`, `skill`, `source`, `cluster`) and paging; ranked by relevance with `q`, most complete profiles first without it |
 | `GET /profiles/{id}` | One profile with its sources and cluster; 307 for a merged id |
-| `GET /profiles/{id}/similar`, `/partners` | Recommendations from the current Spark runs; partners list the needs they cover and, for guessed needs, the rules behind them (`inferred_from`) |
+| `GET /profiles/{id}/similar`, `/partners`, `/clients` | Recommendations from the current Spark runs; partners list the needs they cover and, for guessed needs, the rules behind them (`inferred_from`). Clients are the same pairs read the other way round: the profiles that list this one as a partner |
 | `GET /clusters` | The clusters of the current run, with labels and sizes |
 | `GET /analytics` | Live profiles counted per source, type, sector and region |
 | `POST /sync/{source}`, `GET /sync/runs/{id}` | Start an import (`source_a`, `source_b`, `freelancer`, `osm`, `gemi`), follow its progress |
@@ -433,7 +433,7 @@ The exact top 10 of each query, the answer key LSH is graded against, comes from
 | `make seed` says "seed skipped" | The seeds are already loaded; to start over: `make reset CONFIRM=yes` |
 | `make demo` ends with an ML lock message or exit 75 | The worker started the ML results by itself after the imports and is still computing them; `make logs` shows it. Nothing to fix |
 | After `git pull` something behaves like the old version | `docker compose up --build`: the images hold the code (only `apps/web/src` is mounted) |
-| `/similar` or `/partners` return `[]`, or the cluster is `null` | Run the ML command above; a fresh database has no Spark results yet |
+| `/similar`, `/partners` or `/clients` return `[]`, or the cluster is `null` | Run the ML command above; a fresh database has no Spark results yet |
 | `POST /sync` answers 409 | A run of that source is already queued or running; the message names it |
 | `POST /sync` answers 503 | Redis is not reachable; `docker compose ps` and start it |
 | The ΓΕΜΗ import fails at once (exit 65) | `GEMI_API_KEY` is missing from `.env` or refused; add it, then `docker compose up -d` so the worker sees it |

@@ -8,7 +8,7 @@ Each file in `schemas/` has an example with the same name in `examples/`.
 | `profile.json` | Full profile: `GET /profiles/{id}` | API, web |
 | `profile-card.json` | Short profile in lists | API, web |
 | `profile-page.json` | One page of results: `GET /profiles` | API, web |
-| `recommendation.json` | One item of `GET /profiles/{id}/similar` and `/partners` | API, web |
+| `recommendation.json` | One item of `GET /profiles/{id}/similar`, `/partners` and `/clients` | API, web |
 | `cluster.json` | One item of `GET /clusters`: a cluster of the current run | API, web |
 | `analytics.json` | `GET /analytics`: live profiles counted per source, type, sector and region | API, web |
 | `analytics-count.json` | One `{ value, count }` item of those lists | API, web |

@@ -85,6 +85,28 @@ export function partnerReasons(open: Profile, item: Recommendation): PartnerReas
     return {
         covered: item.matched_needs,
         notCovered: open.needs.filter((n) => !covered.has(fold(n))),
+        ...boosts(open, item),
+    };
+}
+
+export interface ClientReasons {
+    // Needs of the client that the open profile offers.
+    offered: string[];
+    sameRegion: string | null;
+    // The client's type when it differs from the open profile's.
+    otherType: string | null;
+}
+
+// Potential clients: the same pairs and scores as potential partners, seen from the profile
+// that offers. Mostly how many of the client's needs the open profile offers, plus the same two
+// boosts, which work both ways. The client's other needs are not listed: a list row carries only
+// the client's card, without its needs.
+export function clientReasons(open: Profile, item: Recommendation): ClientReasons {
+    return {offered: item.matched_needs, ...boosts(open, item)};
+}
+
+function boosts(open: Profile, item: Recommendation): Pick<PartnerReasons, "sameRegion" | "otherType"> {
+    return {
         sameRegion: open.region && open.region === item.profile.region ? open.region : null,
         otherType: open.type !== item.profile.type ? TYPE_LABELS[item.profile.type] : null,
     };

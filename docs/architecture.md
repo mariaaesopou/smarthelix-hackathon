@@ -147,7 +147,7 @@ Keys are in `packages/shared/constants.json`.
 ### API
 21. **[MUST D5]** Replace merged ML targets with the survivor, drop deleted targets
     and the profile itself, deduplicate by best rank. Store 20, return 10.
-22. **[MUST D5]** `/profiles/:id`, `/similar` and `/partners` return 307 for a merged
+22. **[MUST D5]** `/profiles/:id`, `/similar`, `/partners` and `/clients` return 307 for a merged
     id (not 308: merges can be undone). Deleted or erased ids return 404.
 23. **[MUST D4]** Capped OFFSET pagination.
 

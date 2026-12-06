@@ -161,6 +161,48 @@ function recommendationSql(table: string, targetColumn: string, matchedNeeds: st
   LIMIT $2`;
 }
 
+/**
+ * Clients of profile $1: the profiles whose potential partners (current matching run)
+ * include $1, limited to $2. The same pairs as /partners, read from the other side.
+ * - Rows pointing at a profile merged into $1 count as $1's, since a merge can come after
+ *   the ML run. The id list keeps the partner_id index usable (an OR or a coalesce would not).
+ * - A client that was merged becomes its survivor and keeps its best row; deleted clients
+ *   and $1 itself are dropped (rule 21, as for the other lists).
+ * - Each client ranked its own partners, so ranks from different lists say nothing about
+ *   each other. Scores are all 0 to 1 from the same formula, so clients go best score
+ *   first and are numbered from 1.
+ */
+function clientsSql(matchedNeeds: string, inferredFrom: string): string {
+  return `
+  WITH rows AS (
+    SELECT coalesce(c.merged_into, c.id) AS client_id, m.score, ${matchedNeeds} AS matched_needs,
+           ${inferredFrom} AS inferred_from
+    FROM ml_current mc
+    JOIN potential_partners m ON m.run_id = mc.run_id
+    JOIN profiles c ON c.id = m.profile_id
+    WHERE mc.kind = $3
+      AND m.partner_id = ANY(ARRAY(SELECT $1::uuid UNION ALL SELECT id FROM profiles WHERE merged_into = $1))
+  ),
+  best AS (
+    SELECT DISTINCT ON (client_id) client_id, score, matched_needs, inferred_from
+    FROM rows
+    ORDER BY client_id, score DESC
+  )
+  SELECT json_build_object(${CARD_JSON}) AS profile,
+         row_number() OVER (ORDER BY b.score DESC, p.id)::int AS rank,
+         b.score, b.matched_needs, b.inferred_from
+  FROM best b
+  JOIN profiles p ON p.id = b.client_id
+  WHERE p.deleted_at IS NULL AND p.merged_into IS NULL AND p.id <> $1
+  ORDER BY b.score DESC, p.id
+  LIMIT $2`;
+}
+
+// reasons holds {"matched_needs": [...], "inferred_from": [...]} (potential-partner.json);
+// a missing matched_needs means none, a missing inferred_from means the needs are stated.
+const MATCHED_NEEDS = "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'matched_needs', '[]')))";
+const INFERRED_FROM = "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'inferred_from', '[]')))";
+
 /** CARD_COLUMNS as a JSON object, for the nested profile of a recommendation. */
 const CARD_JSON = `
   'id', p.id, 'type', p.type, 'name', p.name, 'description', p.description,
@@ -177,11 +219,11 @@ const RECOMMENDATION_SQL: Record<RecommendationKind, { sql: string; mlKind: stri
     mlKind: "similarity",
   },
   partners: {
-    // reasons holds {"matched_needs": [...], "inferred_from": [...]} (potential-partner.json);
-    // a missing matched_needs means none, a missing inferred_from means the needs are stated.
-    sql: recommendationSql("potential_partners", "partner_id",
-      "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'matched_needs', '[]')))",
-      "ARRAY(SELECT jsonb_array_elements_text(coalesce(m.reasons -> 'inferred_from', '[]')))"),
+    sql: recommendationSql("potential_partners", "partner_id", MATCHED_NEEDS, INFERRED_FROM),
+    mlKind: "matching",
+  },
+  clients: {
+    sql: clientsSql(MATCHED_NEEDS, INFERRED_FROM),
     mlKind: "matching",
   },
 };

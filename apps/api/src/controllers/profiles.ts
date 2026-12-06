@@ -37,6 +37,7 @@ export function createProfileController(service: ProfileService) {
 
     similar: recommendations("similar"),
     partners: recommendations("partners"),
+    clients: recommendations("clients"),
 
     clusters() {
       return service.clusters();
