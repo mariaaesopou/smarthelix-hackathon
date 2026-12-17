@@ -152,8 +152,9 @@ docker compose up -d worker       # the log says: scheduler on: ...
   1 hour) or its own period if that is shorter. The queue has already retried the job 3 times.
 - Due sources are queued longest first, by how long their last successful run took, because
   the worker runs two imports at a time and the slowest source then finishes soonest.
-- Check each source's terms before scheduling it: Freelancer.com's permission covers the
-  project's use, and ΓΕΜΗ allows 40 requests a minute per key.
+- Check each source's terms before scheduling it: Freelancer.com is used with written
+  permission (see the pipeline README), so confirm that it allows scheduled runs; ΓΕΜΗ
+  allows 40 requests a minute per key.
 
 ### Main design choices
 

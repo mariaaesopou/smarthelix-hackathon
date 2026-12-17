@@ -93,6 +93,8 @@ export async function runSchedulerOnce(d: SchedulerDeps): Promise<SchedulerRepor
         await d.etl.add("etl", { syncRunId: run.id, source: entry.source, mode: entry.mode }, { jobId: run.id });
       } catch (err) {
         // Not queued: close the row at once, so it does not block the source until the sweep repairs it.
+        // That row counts as the source's last run, so a Redis outage delays the source by the retry
+        // delay (1 h by default) instead of leaving a failed row every pass while Redis is down.
         await d.db.query(
           "UPDATE sync_runs SET status = 'failed', error_code = 'queue_unavailable', finished_at = now()"
           + " WHERE id = $1 AND status = 'queued'", [run.id]);

@@ -28,7 +28,8 @@ export interface Due {
  * source that is down.
  *
  * Longest first: a queue with two lanes (the worker's etl concurrency) finishes soonest when the
- * slowest source starts first, which on this project saves about half a minute per full sync.
+ * slowest source starts first (the project's benchmark projects about half a minute saved per full
+ * sync; that is a projection from a model checked on scaled-down runs, not a measurement).
  * A source with no run to measure goes first, because it is more likely slow than quick.
  */
 export function dueEntries(entries: ScheduleEntry[], states: Map<string, SourceState>,

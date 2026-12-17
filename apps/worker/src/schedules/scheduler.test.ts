@@ -195,7 +195,6 @@ test("one source failing does not stop the others in the same pass", { skip }, a
     const mixed: SchedulerConfig = { ...config("zz_sched_a"), entries: [
       { source: "zz_no_such_source", mode: "full", everyMs: DAY },
       { source: "zz_sched_a", mode: "full", everyMs: DAY }] };
-    await db.query("SAVEPOINT s");
     const report = await runSchedulerOnce({ db: wrapWithSavepoints(db), etl: queue, config: mixed });
     assert.deepEqual(added.map((a) => a.data.source), ["zz_sched_a"]);
     assert.match(report.problems.join(), /zz_no_such_source/);
