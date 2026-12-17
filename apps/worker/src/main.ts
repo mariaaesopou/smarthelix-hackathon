@@ -2,6 +2,8 @@ import { Redis } from "ioredis";
 import pg from "pg";
 import { startWorkers } from "./consumers/index.js";
 import { makeQueue, type EtlJobData, type MlJobData } from "./queues/index.js";
+import { schedulerConfigFromEnv } from "./schedules/config.js";
+import { startScheduler } from "./schedules/scheduler.js";
 import { startSweep, sweepConfigFromEnv } from "./sweep/sweep.js";
 
 const url = process.env.REDIS_URL;
@@ -34,6 +36,16 @@ const mlQueue = makeQueue<MlJobData>("ml", connection);
 const sweep = pool ? startSweep({ db: pool, etl: etlQueue, ml: mlQueue, config: sweepConfigFromEnv() }) : null;
 if (!sweep) console.warn("DATABASE_URL is not set: the sweep is off, so ML will not start after syncs");
 
+// The scheduler starts a sync for each source named in SYNC_SCHEDULE when it is due. Off by default:
+// nothing then calls a live API (Freelancer.com, OpenStreetMap, ΓΕΜΗ) unless it was asked to.
+const scheduleConfig = schedulerConfigFromEnv();
+const scheduler = pool && scheduleConfig ? startScheduler({ db: pool, etl: etlQueue, config: scheduleConfig }) : null;
+if (scheduler && scheduleConfig) {
+  console.log(`scheduler on: ${scheduleConfig.entries.map((e) => `${e.source} ${e.mode} every ${e.everyMs / 60_000} min`).join(", ")}`);
+} else if (scheduleConfig) {
+  console.warn("SYNC_SCHEDULE is set but DATABASE_URL is not: the scheduler is off");
+}
+
 let stopping = false;
 async function shutdown(): Promise<void> {
   if (stopping) return;
@@ -43,8 +55,8 @@ async function shutdown(): Promise<void> {
   // awaiting anything (rule 14): each processor's abort signal stops its process tree, the job
   // fails as retryable and is re-queued with backoff, and close() returns once those settled.
   for (const w of workers) w.cancelAllJobs("worker shutting down");
-  // The sweep adds no new pass from here on; a pass in flight gets a few seconds at most.
-  await Promise.allSettled([sweep?.stop(), ...workers.map((w) => w.close())]);
+  // The sweep and the scheduler add no new pass from here on; a pass in flight gets a few seconds at most.
+  await Promise.allSettled([sweep?.stop(), scheduler?.stop(), ...workers.map((w) => w.close())]);
   await Promise.allSettled([etlQueue.close(), mlQueue.close()]);
   await pool?.end();
   await connection.quit();

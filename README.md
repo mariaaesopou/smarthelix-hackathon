@@ -108,7 +108,9 @@ surname in a ΓΕΜΗ company name). Details and caps:
 ### How data moves
 
 1. **Sync.** `POST /sync/{source}` inserts a `sync_runs` row and adds an `etl` job whose
-   id is that row's id. The worker runs `python -m pipeline etl` for the source.
+   id is that row's id. The worker runs `python -m pipeline etl` for the source. The
+   worker can also do this on a clock: with `SYNC_SCHEDULE` set (see below), its scheduler
+   starts each named source when it is due, the same way, longest source first.
 2. **ETL** ([services/pipeline](services/pipeline/README.md)). The connector reads the
    source page by page; each record is validated against its source schema, mapped to the
    common schema, cleaned (canonical regions, links, lists) and upserted into
@@ -128,6 +130,30 @@ surname in a ΓΕΜΗ company name). Details and caps:
    a batch by itself once the profiles have changed and imports have been quiet for 60 s.
 6. **API** ([apps/api](apps/api/README.md)) reads profiles and the current ML runs and
    serves them to the web app.
+
+### Scheduled syncs
+
+Off by default, so nothing calls a live API (Freelancer.com, OpenStreetMap, ΓΕΜΗ) unasked.
+Set `SYNC_SCHEDULE` in `.env` to the sources the worker should sync by itself, as
+`source:mode:every`, comma separated (`every` is `30m`, `12h` or `7d`, at least `1m`):
+
+```bash
+SYNC_SCHEDULE=osm:incremental:1d,freelancer:full:7d,gemi:full:7d
+docker compose up -d worker       # the log says: scheduler on: ...
+```
+
+- Every `SCHEDULER_INTERVAL_MS` (default 1 minute) the scheduler reads `sync_runs` and starts
+  a sync for each scheduled source whose last run began at least `every` ago, or that never
+  ran. It does what `POST /sync` does: the row first, then the `etl` job with the row's id.
+- The database is the source of truth, not Redis: a restarted worker does not run every
+  source again, and a source with a run still queued, importing or resolving is never
+  started twice (the one-active-run index).
+- After a failed run a source is tried again after `SCHEDULE_RETRY_FAILED_AFTER_MS` (default
+  1 hour) or its own period if that is shorter. The queue has already retried the job 3 times.
+- Due sources are queued longest first, by how long their last successful run took, because
+  the worker runs two imports at a time and the slowest source then finishes soonest.
+- Check each source's terms before scheduling it: Freelancer.com's permission covers the
+  project's use, and ΓΕΜΗ allows 40 requests a minute per key.
 
 ### Main design choices
 
