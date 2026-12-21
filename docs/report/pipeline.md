@@ -29,7 +29,7 @@ incremental run does only the work that changed. Adding a source means writing o
   person's own name.
 - *No source states needs.* So the connectors turn skills and activities into the phrases that
   needs use ("Shopify" becomes "online store"; an accountant's ΚΑΔ offers "bookkeeping"), and
-  the matching job guesses needs for profiles that state none (see `ml.md`).
+  the matching job guesses needs for profiles that state none (see Section 4.2).
 - *OpenStreetMap repeats itself.* One brand appeared as 26 branches. The connector now
   collapses branches that share a brand tag into one profile and skips names that only say what
   the business is ("Λογιστικό γραφείο"): 4,400 records became 4,230. Most real branches carry
