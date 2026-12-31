@@ -50,8 +50,9 @@ one. This layout depends only on the ids, and the work still runs in parallel.
 Cluster ids are renumbered by size (0 = largest, ties by label) so the same data
 gives the same ids. Labels are the cluster's most distinctive words: its centroid
 minus the mean centroid of the other clusters, top LABEL_WORDS, joined with " · ";
-a sector token shows as the sector name, and a word shows in its most common
-spelling in the profiles (with accents: "ιστοσελίδων", not the stem "ιστοσελιδ"). Labels
+a sector token shows as the sector name, and a word shows in its most common accented
+spelling in the profiles, or its most common one if none has accents ("ιστοσελίδων", not
+the stem "ιστοσελιδ", even where ΓΕΜΗ writes it in capitals without accents). Labels
 never use names: each profile's own name tokens are already removed in preprocessing.
 
 A profile whose vector is all zero (no word kept) has no cosine distance, so it

@@ -77,7 +77,7 @@ an alphabetical vocabulary make the result independent of row order and CPU core
 
 Measured on the database after both syncs: 2,050 profiles, id fingerprint `5f636e22aa26`
 (`docs/report/ml-evaluation.md`; good and bad examples, picked by fixed rules, are in
-`ml-examples.md`).
+`docs/report/ml-examples.md`).
 
 **What these scores can show.** The profiles, their true fields and the rule for which field
 needs which all come from our seed generator, and the settings were tuned on this seed. So
@@ -123,7 +123,7 @@ matching.
 **Setup.** 1,000,000 clustered vectors (128 dimensions) from Role 1's generator and 1,000
 held-out queries. In Spark we compare `BucketedRandomProjectionLSH` with a tuned exact search
 (a numpy matrix product per partition) and a naive one (plain Spark SQL), on one batch of
-200 queries (median of 5 cached runs, 12 cores; all numbers in `benchmarks/results/lsh.json`).
+200 queries (median of 5 cached runs, 3 for SQL; 12 cores; numbers in `benchmarks/results/lsh.json`).
 
 ![Recall@10 against time per query](figures/lsh-recall-vs-time.png)
 
